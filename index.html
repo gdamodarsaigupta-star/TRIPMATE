@@ -1,256 +1,96 @@
-<!-- JAVASCRIPT -->
-<script>
-const trips = [
-  {name:"Srisailam", description:"Nature, temple and scenic journey", cost:1200, emoji:"🏞️", places:["Srisailam Temple","Pathala Ganga","Srisailam Dam","Forest viewpoints"]},
-  {name:"Warangal", description:"History, lakes and architecture", cost:900, emoji:"🏛️", places:["Warangal Fort","Thousand Pillar Temple","Bhadrakali Lake","Ramappa Temple"]},
-  {name:"Araku Valley", description:"Mountains, coffee and waterfalls", cost:1800, emoji:"🌄", places:["Borra Caves","Coffee Museum","Tribal Museum","Scenic viewpoints"]},
-  {name:"Hampi", description:"Heritage, temples and landscapes", cost:1600, emoji:"🗿", places:["Virupaksha Temple","Stone Chariot","Vijaya Vittala Temple","Hemakuta Hill"]},
-  {name:"Vijayawada", description:"River, temples and city attractions", cost:1000, emoji:"🌊", places:["Kanaka Durga Temple","Prakasam Barrage","Bhavani Island","Undavalli Caves"]},
-  {name:"Goa", description:"Beaches, sunsets and relaxation", cost:2300, emoji:"🏖️", places:["Calangute Beach","Fort Aguada","Candolim Beach","Baga Beach"]},
-  {name:"Munnar", description:"Tea gardens, hills and waterfalls", cost:2200, emoji:"⛰️", places:["Tea Museum","Mattupetty Dam","Echo Point","Tea plantations"]},
-  {name:"Ooty", description:"Mountain views and gardens", cost:2000, emoji:"🌲", places:["Botanical Garden","Ooty Lake","Doddabetta Peak","Rose Garden"]},
-  {name:"Jaipur", description:"Palaces, forts and culture", cost:2000, emoji:"🏰", places:["Hawa Mahal","Amber Fort","City Palace","Jantar Mantar"]},
-  {name:"Rishikesh", description:"River, adventure and spirituality", cost:1800, emoji:"🧘", places:["Ram Jhula","Lakshman Jhula area","Ganga Ghat","Neer Garh Waterfall"]},
-  {name:"Kodaikanal", description:"Lakes, forests and viewpoints", cost:1900, emoji:"🌳", places:["Kodaikanal Lake","Coaker's Walk","Pillar Rocks","Bryant Park"]},
-  {name:"Pondicherry", description:"Beaches, cafes and French streets", cost:1700, emoji:"🏝️", places:["Promenade Beach","White Town","Auroville area","Paradise Beach"]}
-];
-
-// Travel-mode estimate multipliers (rough planning estimates)
-const travelMultipliers = {
-  "Any Transport": 1,
-  "Bus": 0.9,
-  "Train": 0.85,
-  "Car": 1.35,
-  "Bike": 0.8,
-  "Flight": 2.2
-};
-
-function swapLocations() {
-  const from = document.getElementById("from");
-  const to = document.getElementById("to");
-
-  const temp = from.value;
-  from.value = to.value;
-  to.value = temp;
-}
-
-function chooseDestination(place) {
-  document.getElementById("to").value = place;
-  document.getElementById("planner").scrollIntoView({behavior:"smooth"});
-}
-
-function findTrip() {
-  const from = document.getElementById("from").value.trim();
-  const to = document.getElementById("to").value.trim();
-  const persons = Number(document.getElementById("persons").value);
-  const budget = Number(document.getElementById("budget").value);
-  const days = Number(document.getElementById("days").value);
-  const transport = document.getElementById("transport").value;
-
-  const btn = document.getElementById("searchBtn");
-
-  if (!from) {
-    alert("Please enter your starting point.");
-    return;
-  }
-
-  if (!Number.isFinite(budget) || budget < 500) {
-    alert("Please enter a budget of at least ₹500.");
-    return;
-  }
-
-  if (persons < 1 || days < 1) {
-    alert("Please select travellers and trip duration.");
-    return;
-  }
-
-  btn.disabled = true;
-  btn.innerText = "🔍 Planning your trip...";
-
-  setTimeout(() => {
-    try {
-      const multiplier = travelMultipliers[transport] || 1;
-
-      // Cost is a rough estimate per person per day.
-      function estimate(trip) {
-        return Math.round(trip.cost * persons * days * multiplier);
-      }
-
-      let suggestions;
-
-      if (to !== "") {
-        // If user types a destination, find matching destinations.
-        const matched = trips.filter(t =>
-          t.name.toLowerCase().includes(to.toLowerCase()) ||
-          to.toLowerCase().includes(t.name.toLowerCase())
-        );
-
-        // If destination is not in our sample list,
-        // create a custom destination plan.
-        if (matched.length > 0) {
-          suggestions = matched;
-        } else {
-          suggestions = [{
-            name: to,
-            description: "Your selected destination",
-            cost: 1800,
-            emoji: "📍",
-            places: [
-              "Popular sightseeing places",
-              "Local attractions",
-              "Explore local food",
-              "Nearby viewpoints"
-            ],
-            custom: true
-          }];
-        }
-      } else {
-        // If destination is empty, suggest trips within budget.
-        suggestions = trips
-          .filter(t => estimate(t) <= budget)
-          .sort((a, b) => estimate(a) - estimate(b))
-          .slice(0, 6);
-      }
-
-      // Show only affordable suggestions when searching anywhere.
-      if (!to) {
-        suggestions = suggestions.filter(t => estimate(t) <= budget);
-      }
-
-      const results = document.getElementById("results");
-      const resultList = document.getElementById("resultList");
-      const itinerary = document.getElementById("itinerary");
-
-      document.getElementById("resultsSub").innerText =
-        `${from} · ${persons} traveller(s) · Budget ₹${budget.toLocaleString("en-IN")} · ${days} day(s) · ${transport}`;
-
-      resultList.innerHTML = "";
-      itinerary.innerHTML = "";
-      itinerary.classList.remove("show");
-
-      if (suggestions.length === 0) {
-        resultList.innerHTML = `
-          <div class="result-card">
-            <h3>😔 No trips found within this budget</h3>
-            <p>Try increasing your budget, reducing trip days, or selecting a different travel mode.</p>
-          </div>
-        `;
-      }
-
-      suggestions.forEach((trip, index) => {
-        const total = estimate(trip);
-        const withinBudget = total <= budget;
-        const card = document.createElement("div");
-        card.className = "result-card";
-
-        card.innerHTML = `
-          <h3>${trip.emoji} ${escapeHTML(trip.name)}</h3>
-          <p>${escapeHTML(trip.description)}</p>
-          <div class="price">Estimated total: ₹${total.toLocaleString("en-IN")}</div>
-          <p>👥 ${persons} travellers · 📅 ${days} days</p>
-          <p>${withinBudget ? "✅ Within budget" : "⚠️ Exceeds your budget"}</p>
-          <button class="view-plan-btn" data-index="${index}">
-            View Trip Plan
-          </button>
-        `;
-
-        resultList.appendChild(card);
-
-        card.querySelector(".view-plan-btn").addEventListener("click", () => {
-          showItinerary(trip, days, from, persons, total, budget, transport);
-        });
-      });
-
-      results.classList.add("show");
-      results.scrollIntoView({behavior:"smooth", block:"start"});
-
-    } catch (error) {
-      console.error(error);
-      alert("Something went wrong. Please try again.");
-    }
-
-    btn.disabled = false;
-    btn.innerText = "✨ Find My Perfect Trip";
-  }, 400);
-}
-
-// Escape text before placing it in HTML.
-function escapeHTML(text) {
-  return String(text).replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  }[char]));
-}
-
-function showItinerary(trip, days, from, persons, total, budget, transport) {
-  const itinerary = document.getElementById("itinerary");
-
-  const places = trip.places || [
-    "Popular attractions",
-    "Local sightseeing",
-    "Food and culture",
-    "Nearby places"
-  ];
-
-  const perDay = Math.round(total / days);
-  const remaining = budget - total;
-
-  let html = `
-    <h2>🗓️ ${escapeHTML(trip.name)} — ${days} Day Itinerary</h2>
-
-    <p style="color:#718078;margin:8px 0 15px">
-      Starting from ${escapeHTML(from)} · ${persons} travellers · ${escapeHTML(transport)}
-    </p>
-
-    <div class="result-card" style="margin-bottom:18px">
-      <h3>💰 Estimated Budget Breakdown</h3>
-      <p>Trip estimate: ₹${total.toLocaleString("en-IN")}</p>
-      <p>Your budget: ₹${budget.toLocaleString("en-IN")}</p>
-      <p>${remaining >= 0
-        ? "Estimated remaining: ₹" + remaining.toLocaleString("en-IN")
-        : "Estimated extra required: ₹" + Math.abs(remaining).toLocaleString("en-IN")}
-      </p>
-      <p>Average per day: ₹${perDay.toLocaleString("en-IN")}</p>
-      <p>Average per traveller: ₹${Math.round(total/persons).toLocaleString("en-IN")}</p>
-      <p style="margin-top:10px;color:#718078">
-        * Rough estimates only. Actual transport, hotel and food prices may vary.
-      </p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#146b50">
+<title>TripMate | Your Smart Travel Planner</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root{--green:#146b50;--green2:#0e513d;--ink:#172b23;--muted:#708078;--line:#e5ece7;--soft:#f4f8f5;--orange:#e6a04b;--shadow:0 18px 50px rgba(23,62,43,.08}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font-family:'DM Sans',sans-serif;background:#fff}button,input,select{font:inherit}button{cursor:pointer}a{color:inherit}.wrap{width:min(1160px,92%);margin:auto}.nav{height:72px;border-bottom:1px solid #edf1ee;display:flex;align-items:center;justify-content:space-between}.logo{font-family:Manrope,sans-serif;font-weight:800;font-size:25px;color:var(--green);letter-spacing:-1px}.logo b{color:var(--orange)}.navlinks{display:flex;gap:28px;color:#52645a;font-size:14px}.navlinks a{text-decoration:none}.nav-cta{border:0;border-radius:25px;background:var(--green);color:white;padding:11px 18px;font-weight:700}.hero{background:linear-gradient(180deg,#f3f8f4,#fff);padding:58px 0 42px}.hero-copy{text-align:center;max-width:760px;margin:auto}.tag{display:inline-flex;padding:8px 13px;border-radius:25px;background:#e7f2eb;color:var(--green);font-size:12px;font-weight:800;letter-spacing:.4px}.hero h1{font:800 clamp(36px,5.6vw,64px)/1.1 Manrope,sans-serif;letter-spacing:-2.5px;margin:18px 0 15px}.hero h1 span{color:var(--green)}.hero-copy p{color:var(--muted);font-size:17px;line-height:1.7;margin:0}.planner{max-width:1000px;margin:35px auto 0;padding:27px;background:white;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow)}.planner-title{font:700 20px Manrope,sans-serif;margin-bottom:23px}.fields{display:grid;grid-template-columns:1fr 48px 1fr;gap:13px;align-items:end}.field label{display:block;color:var(--muted);font-size:12px;font-weight:800;margin:0 0 8px;letter-spacing:.3px}.inputbox{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:13px;padding:13px 14px;min-height:51px;background:white}.inputbox:focus-within{border-color:#7bb49b;box-shadow:0 0 0 3px #146b5010}.inputbox input,.inputbox select{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font-weight:600}.inputbox input::placeholder{color:#a1aaa4}.swap{height:46px;width:46px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--green);font-size:20px}.details{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-top:17px}.search{margin-top:22px;width:100%;border:0;background:var(--green);color:#fff;border-radius:14px;padding:17px;font-size:16px;font-weight:800;transition:.2s}.search:hover{background:var(--green2);transform:translateY(-1px)}.search:disabled{opacity:.65;cursor:wait}.hint{color:#829087;font-size:12px;margin:12px 2px 0}.section{padding:48px 0}.section-head{margin-bottom:22px}.section-head h2{font:800 28px Manrope,sans-serif;letter-spacing:-1px;margin:0}.section-head p{color:var(--muted);margin:7px 0 0;font-size:14px}.destgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}.dest{border:1px solid var(--line);border-radius:17px;overflow:hidden;background:white;transition:.22s}.dest:hover{transform:translateY(-4px);box-shadow:var(--shadow)}.dest-img{height:155px;display:grid;place-items:center;font-size:52px;background:linear-gradient(140deg,#dceee2,#f3f8f5)}.dest-body{padding:15px}.dest-body h3{margin:0 0 6px;font:700 17px Manrope,sans-serif}.dest-body p{font-size:13px;color:var(--muted);margin:0;line-height:1.5}.dest-foot{display:flex;align-items:center;justify-content:space-between;margin-top:13px}.dest-foot strong{font-size:13px;color:var(--green)}.dest-foot button{background:#eff6f1;border:1px solid #dce9df;color:var(--green);padding:8px 10px;border-radius:9px;font-weight:700;font-size:12px}.results{display:none;margin-top:30px;padding:24px;border-radius:22px;background:var(--soft);border:1px solid var(--line)}.results.show{display:block}.results h2{font:800 25px Manrope,sans-serif;margin:0 0 8px}.sub{color:var(--muted);font-size:14px;margin-bottom:20px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}.card h3{font:700 18px Manrope,sans-serif;margin:0 0 8px}.card p{color:var(--muted);font-size:13px;line-height:1.55;margin:6px 0}.cost{font-size:19px;color:var(--green);font-weight:800;margin:13px 0 6px}.card .btn{width:100%;border:0;background:var(--green);color:white;border-radius:10px;padding:11px;margin-top:12px;font-weight:700}.card .btn.secondary{background:#edf5ef;color:var(--green)}.itinerary{display:none;margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:17px;padding:22px}.itinerary.show{display:block}.itinerary h2{font:800 22px Manrope,sans-serif;margin:0 0 8px}.budgetbox{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.metric{background:var(--soft);padding:13px;border-radius:12px}.metric small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.metric strong{color:var(--green);font-size:15px}.day{padding:15px 0;border-bottom:1px solid var(--line)}.day:last-child{border:0}.day h4{margin:0 0 9px;color:var(--green)}.day p{margin:6px 0;color:#58685f;font-size:14px;line-height:1.6}.maplink{display:inline-flex;margin-top:14px;padding:11px 14px;border-radius:10px;background:#edf5ef;color:var(--green);text-decoration:none;font-weight:800}.features{background:#153d32;color:white;padding:48px 0}.features h2{font:800 28px Manrope,sans-serif;margin:0 0 22px}.featuregrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.feature{padding:21px;border:1px solid #ffffff20;border-radius:15px;background:#ffffff08}.feature .ico{font-size:26px}.feature h3{margin:10px 0 8px}.feature p{color:#bfd0c8;font-size:13px;line-height:1.7;margin:0}footer{text-align:center;padding:27px 5%;font-size:13px;color:var(--muted)}footer strong{color:var(--green)}
+@media(max-width:850px){.destgrid{grid-template-columns:repeat(2,1fr)}.details{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}.featuregrid{grid-template-columns:1fr}.budgetbox{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:550px){.nav{height:64px}.navlinks{display:none}.hero{padding:37px 0 22px}.hero h1{letter-spacing:-1.5px}.hero-copy p{font-size:15px}.planner{padding:17px;margin-top:24px;border-radius:19px}.planner-title{font-size:18px}.fields{grid-template-columns:1fr 38px 1fr;gap:6px}.inputbox{padding:11px 8px;gap:6px}.swap{width:36px;height:36px}.field label{font-size:10px}.details{gap:9px}.section{padding:36px 0}.section-head h2{font-size:24px}.destgrid{gap:10px}.dest-img{height:125px}.dest-body{padding:11px}.dest-body h3{font-size:15px}.dest-foot{gap:5px;align-items:flex-start;flex-direction:column}.results{padding:15px}.itinerary{padding:15px}.budgetbox{gap:7px}.metric{padding:10px}.metric strong{font-size:13px}}
+</style>
+</head>
+<body>
+<nav class="nav wrap">
+  <div class="logo">TripMate<b>.</b></div>
+  <div class="navlinks"><a href="#destinations">Destinations</a><a href="#features">Features</a><a href="#planner">Plan a trip</a></div>
+  <button class="nav-cta" onclick="document.getElementById('planner').scrollIntoView({behavior:'smooth'})">Plan Trip ↗</button>
+</nav>
+<header class="hero">
+  <div class="hero-copy wrap"><div class="tag">✦ YOUR SMART TRAVEL COMPANION</div>
+    <h1>Your next adventure,<br><span>perfectly planned.</span></h1>
+    <p>Share your budget, starting point and travel style.<br>Discover trip ideas that fit your plans.</p>
+  </div>
+  <section class="planner" id="planner">
+    <div class="planner-title">✈️ Plan your next getaway</div>
+    <div class="fields">
+      <div class="field"><label>STARTING POINT</label><div class="inputbox"><span>📍</span><input id="from" value="Hyderabad" placeholder="Starting city" autocomplete="address-level2"></div></div>
+      <button class="swap" aria-label="Swap locations" onclick="swapLocations()">⇄</button>
+      <div class="field"><label>DESTINATION (OPTIONAL)</label><div class="inputbox"><span>🌍</span><input id="to" placeholder="Place or leave blank for ideas"></div></div>
     </div>
-  `;
-
-  for (let i = 1; i <= days; i++) {
-    const p1 = places[(i * 2 - 2) % places.length];
-    const p2 = places[(i * 2 - 1) % places.length];
-
-    html += `
-      <div class="day">
-        <h4>DAY ${i}</h4>
-        <p>🌅 8:00 AM — Breakfast & start your day</p>
-        <p>📍 9:00 AM — ${escapeHTML(p1)}</p>
-        <p>🍽️ 1:00 PM — Lunch & rest</p>
-        <p>📍 3:00 PM — ${escapeHTML(p2)}</p>
-        <p>🌆 6:00 PM — Evening leisure</p>
-      </div>
-    `;
-  }
-
-  const mapsURL = "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent(trip.name);
-
-  html += `
-    <a class="map-link" target="_blank" rel="noopener noreferrer"
-       href="${mapsURL}">
-       📍 Open ${escapeHTML(trip.name)} in Google Maps
-    </a>
-  `;
-
-  itinerary.innerHTML = html;
-  itinerary.classList.add("show");
-  itinerary.scrollIntoView({behavior:"smooth", block:"start"});
+    <div class="details">
+      <div class="field"><label>TRAVELLERS</label><div class="inputbox"><span>👥</span><select id="persons"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>15</option><option>20</option><option>30</option><option>50</option><option>100</option></select></div></div>
+      <div class="field"><label>TOTAL BUDGET (₹)</label><div class="inputbox"><span>💰</span><input id="budget" type="number" min="500" value="10000"></div></div>
+      <div class="field"><label>DURATION</label><div class="inputbox"><span>📅</span><select id="days"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>10</option><option>14</option><option>21</option><option>30</option></select></div></div>
+      <div class="field"><label>TRAVEL MODE</label><div class="inputbox"><span>🚗</span><select id="transport"><option>Any Transport</option><option>Bus</option><option>Train</option><option>Car</option><option>Bike</option><option>Flight</option></select></div></div>
+    </div>
+    <div class="details" style="grid-template-columns:1fr;margin-top:14px"><div class="field"><label>TRIP STYLE</label><div class="inputbox"><span>✨</span><select id="style"><option value="Any">Any experience</option><option>Nature</option><option>Beach</option><option>Adventure</option><option>Heritage</option><option>Temple & spirituality</option><option>Relaxation</option><option>City & food</option></select></div></div></div>
+    <button class="search" id="searchBtn" onclick="findTrip()">✨ Find My Perfect Trip</button>
+    <p class="hint">Estimates are planning guides, not live ticket or hotel prices.</p>
+  </section>
+</header>
+<main class="wrap section" id="destinations">
+  <div class="section-head"><h2>Popular destination ideas</h2><p>Tap Explore to add a destination to your trip search.</p></div>
+  <div class="destgrid" id="destgrid"></div>
+  <section class="results" id="results"><h2>🎉 Trip ideas for your plans</h2><div class="sub" id="resultsSub"></div><div class="cards" id="resultList"></div><div class="itinerary" id="itinerary"></div></section>
+</main>
+<section class="features" id="features"><div class="wrap"><h2>Travel smarter with TripMate</h2><div class="featuregrid">
+  <div class="feature"><div class="ico">💰</div><h3>Budget-aware ideas</h3><p>Estimate trip costs based on group size, duration and transport style.</p></div>
+  <div class="feature"><div class="ico">🗺️</div><h3>Day-wise suggestions</h3><p>Get a starter itinerary with places to explore and a map search link.</p></div>
+  <div class="feature"><div class="ico">✨</div><h3>Flexible planning</h3><p>Choose a known destination or leave it blank to browse ideas.</p></div>
+</div></div></section>
+<footer>Made with ❤️ for travellers · <strong>TripMate</strong><br><br><small>Independent prototype. Prices and schedules are illustrative estimates; verify before booking.</small></footer>
+<script>
+const destinations=[
+{name:'Srisailam',desc:'Nature, temple and scenic journey',rate:1200,emoji:'🏞️',style:['Nature','Temple & spirituality'],places:['Srisailam Temple','Pathala Ganga','Srisailam Dam','Forest viewpoints']},
+{name:'Warangal',desc:'History, lakes and architecture',rate:900,emoji:'🏛️',style:['Heritage','Temple & spirituality'],places:['Warangal Fort','Thousand Pillar Temple','Bhadrakali Lake','Ramappa Temple']},
+{name:'Araku Valley',desc:'Mountains, coffee and waterfalls',rate:1800,emoji:'🌄',style:['Nature','Adventure'],places:['Borra Caves','Coffee Museum','Tribal Museum','Scenic viewpoints']},
+{name:'Hampi',desc:'Heritage, temples and landscapes',rate:1600,emoji:'🗿',style:['Heritage','Adventure'],places:['Virupaksha Temple','Stone Chariot','Vijaya Vittala Temple','Hemakuta Hill']},
+{name:'Vijayawada',desc:'River, temples and city attractions',rate:1000,emoji:'🌊',style:['Temple & spirituality','City & food'],places:['Kanaka Durga Temple','Prakasam Barrage','Bhavani Island','Undavalli Caves']},
+{name:'Goa',desc:'Beaches, sunsets and relaxation',rate:2300,emoji:'🏖️',style:['Beach','Relaxation'],places:['Calangute Beach','Fort Aguada','Candolim Beach','Baga Beach']},
+{name:'Munnar',desc:'Tea gardens, hills and waterfalls',rate:2200,emoji:'⛰️',style:['Nature','Relaxation'],places:['Tea Museum','Mattupetty Dam','Echo Point','Tea plantations']},
+{name:'Ooty',desc:'Mountain views and gardens',rate:2000,emoji:'🌲',style:['Nature','Relaxation'],places:['Botanical Garden','Ooty Lake','Doddabetta Peak','Rose Garden']},
+{name:'Jaipur',desc:'Palaces, forts and culture',rate:2000,emoji:'🏰',style:['Heritage','City & food'],places:['Hawa Mahal','Amber Fort','City Palace','Jantar Mantar']},
+{name:'Rishikesh',desc:'River, adventure and spirituality',rate:1800,emoji:'🧘',style:['Adventure','Nature','Temple & spirituality'],places:['Ram Jhula area','Ganga Ghat','Neer Garh Waterfall','River-side walks']},
+{name:'Kodaikanal',desc:'Lakes, forests and viewpoints',rate:1900,emoji:'🌳',style:['Nature','Relaxation'],places:['Kodaikanal Lake','Coaker’s Walk','Pillar Rocks','Bryant Park']},
+{name:'Pondicherry',desc:'Beaches, cafes and French streets',rate:1700,emoji:'🏝️',style:['Beach','City & food','Relaxation'],places:['Promenade Beach','White Town','Auroville area','Paradise Beach']}
+];
+const factors={'Any Transport':1,'Bus':.9,'Train':.85,'Car':1.35,'Bike':.8,'Flight':2.2};
+function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function estimate(place,people,days,mode){return Math.round(place.rate*people*days*(factors[mode]||1));}
+function mapsUrl(place){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);}
+function swapLocations(){let a=document.getElementById('from'),b=document.getElementById('to'),v=a.value;a.value=b.value;b.value=v;}
+function chooseDestination(name){document.getElementById('to').value=name;document.getElementById('planner').scrollIntoView({behavior:'smooth'});}
+function renderDestinations(){document.getElementById('destgrid').innerHTML=destinations.slice(0,8).map(d=>`<article class="dest"><div class="dest-img">${d.emoji}</div><div class="dest-body"><h3>${escapeHTML(d.name)}</h3><p>${escapeHTML(d.desc)}</p><div class="dest-foot"><strong>Est. ₹${d.rate.toLocaleString('en-IN')}/person/day*</strong><button onclick="chooseDestination('${d.name.replace(/'/g,"\\'")}')">Explore →</button></div></div></article>`).join('');}
+function findTrip(){
+const from=document.getElementById('from').value.trim(),to=document.getElementById('to').value.trim(),people=Number(document.getElementById('persons').value),budget=Number(document.getElementById('budget').value),days=Number(document.getElementById('days').value),mode=document.getElementById('transport').value,style=document.getElementById('style').value,btn=document.getElementById('searchBtn');
+if(!from){alert('Please enter your starting point.');return;}if(!Number.isFinite(budget)||budget<500){alert('Please enter a total budget of at least ₹500.');return;}if(!people||!days){alert('Please choose travellers and trip duration.');return;}
+btn.disabled=true;btn.textContent='⏳ Finding trip ideas…';
+setTimeout(()=>{try{
+let matches;if(to){const exact=destinations.filter(d=>d.name.toLowerCase()===to.toLowerCase());matches=exact.length?exact:[{name:to,desc:'Custom destination · Verify local attractions',rate:1800,emoji:'📍',style:['Any'],places:['Search popular attractions','Explore local neighbourhoods','Try regional food','Visit a nearby viewpoint'],custom:true}];}else{matches=destinations.filter(d=>(style==='Any'||d.style.includes(style))&&estimate(d,people,days,mode)<=budget).sort((a,b)=>estimate(a,people,days,mode)-estimate(b,people,days,mode)).slice(0,6);}
+const results=document.getElementById('results'),list=document.getElementById('resultList'),it=document.getElementById('itinerary');list.innerHTML='';it.innerHTML='';it.classList.remove('show');document.getElementById('resultsSub').textContent=`${from} → ${to||'Destination ideas'} · ${people} traveller(s) · ₹${budget.toLocaleString('en-IN')} budget · ${days} day(s) · ${mode} · ${style}`;
+if(!matches.length){list.innerHTML='<div class="card"><h3>Budget is too tight for these estimates</h3><p>Try fewer days, a different travel mode, or increase the budget. You can also choose a destination to see a rough plan.</p></div>';}
+matches.forEach((d,i)=>{const total=estimate(d,people,days,mode),per= Math.round(total/people),afford=total<=budget;const card=document.createElement('article');card.className='card';card.innerHTML=`<h3>${d.emoji} ${escapeHTML(d.name)}</h3><p>${escapeHTML(d.desc)}</p><div class="cost">₹${total.toLocaleString('en-IN')} estimated total</div><p>About ₹${per.toLocaleString('en-IN')} per traveller</p><p>${afford?'✅ Within your entered budget':'⚠️ Above entered budget'} · ${people} people · ${days} days</p><button class="btn" type="button">View itinerary</button><a class="maplink" target="_blank" rel="noopener" href="${mapsUrl(d.name)}">Open map ↗</a>`;card.querySelector('button').onclick=()=>showPlan(d,from,people,days,budget,mode,total);list.appendChild(card);});
+results.classList.add('show');results.scrollIntoView({behavior:'smooth',block:'start'});
+}catch(err){console.error(err);alert('Planner had a problem. Please refresh and try again.');}finally{btn.disabled=false;btn.textContent='✨ Find My Perfect Trip';}},350);
 }
+function showPlan(d,from,people,days,budget,mode,total){const it=document.getElementById('itinerary'),places=d.places||['Explore local attractions','Sightseeing','Try local food','Relax and explore'];let out=`<h2>🗓️ ${escapeHTML(d.name)} · ${days}-day starter plan</h2><p class="sub">Starting from ${escapeHTML(from)} · ${people} traveller(s) · ${mode}</p><div class="budgetbox"><div class="metric"><small>Estimated total</small><strong>₹${total.toLocaleString('en-IN')}</strong></div><div class="metric"><small>Budget</small><strong>₹${budget.toLocaleString('en-IN')}</strong></div><div class="metric"><small>Per traveller</small><strong>₹${Math.round(total/people).toLocaleString('en-IN')}</strong></div><div class="metric"><small>Budget balance</small><strong>${total<=budget?'₹'+(budget-total).toLocaleString('en-IN'):'Over by ₹'+(total-budget).toLocaleString('en-IN')}</strong></div></div><p class="hint">Very rough estimate includes a planning allowance for transport, stay, food and local activity. Actual prices vary greatly by distance, season and booking choices.</p>`;
+for(let day=1;day<=days;day++){const a=places[(day*2-2)%places.length],b=places[(day*2-1)%places.length];out+=`<div class="day"><h4>DAY ${day}</h4><p>🌅 8:00 AM — Breakfast and get ready</p><p>📍 9:00 AM — ${escapeHTML(a)}</p><p>🍽️ 1:00 PM — Lunch and rest</p><p>📍 3:00 PM — ${escapeHTML(b)}</p><p>🌇 6:00 PM — Evening walk / free time</p></div>`;}
+out+=`<a class="maplink" target="_blank" rel="noopener" href="${mapsUrl(d.name)}">📍 Search ${escapeHTML(d.name)} on Google Maps</a>`;it.innerHTML=out;it.classList.add('show');it.scrollIntoView({behavior:'smooth',block:'start'});}
+renderDestinations();
 </script>
 </body>
 </html>
