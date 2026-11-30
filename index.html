@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TripMate | Smart Travel Planner</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --green: #176b50;
+  --dark: #153d32;
+  --light: #f5f8f5;
+  --text: #192b24;
+  --muted: #718078;
+  --border: #e5ebe6;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: white;
+  color: var(--text);
+}
+
+button, input, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* NAVBAR */
+
+.navbar {
+  height: 75px;
+  padding: 0 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.logo {
+  font-family: 'Manrope', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--green);
+}
+
+.logo span {
+  color: #e89c46;
+}
+
+.nav-links {
+  display: flex;
+  gap: 30px;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: #52635a;
+  font-size: 14px;
+}
+
+.nav-btn {
+  background: var(--green);
+  color: white;
+  border: 0;
+  border-radius: 30px;
+  padding: 11px 20px;
+}
+
+/* HERO */
+
+.hero {
+  padding: 60px 7% 35px;
+  background: linear-gradient(180deg,#f4f8f4,#ffffff);
+}
+
+.hero-top {
+  text-align: center;
+  max-width: 780px;
+  margin: auto;
+}
+
+.badge {
+  display: inline-block;
+  background: #e7f2eb;
+  color: var(--green);
+  border-radius: 30px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+h1 {
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(35px,5vw,62px);
+  line-height: 1.12;
+  letter-spacing: -2.5px;
+}
+
+h1 span {
+  color: var(--green);
+}
+
+.hero-top p {
+  color: var(--muted);
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+/* PLANNER */
+
+.planner {
+  max-width: 1050px;
+  background: white;
+  margin: 40px auto 0;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 23px;
+  box-shadow: 0 18px 55px #193f2b0d;
+}
+
+.planner-title {
+  font-size: 19px;
+  font-weight: 700;
+  margin-bottom: 22px;
+}
+
+.location-row {
+  display: grid;
+  grid-template-columns: 1fr 50px 1fr;
+  align-items: end;
+  gap: 13px;
+}
+
+.field label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+
+.input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  padding: 14px;
+  border-radius: 13px;
+  background: white;
+}
+
+.input-wrap input,
+.input-wrap select {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.input-wrap input::placeholder {
+  color: #a1aaa4;
+}
+
+.swap-btn {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #f5f8f5;
+  color: var(--green);
+  font-size: 21px;
+}
+
+.details-row {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 13px;
+  margin-top: 20px;
+}
+
+.search-btn {
+  margin-top: 23px;
+  width: 100%;
+  border: 0;
+  border-radius: 13px;
+  background: var(--green);
+  color: white;
+  padding: 17px;
+  font-weight: 700;
+  font-size: 16px;
+  transition: .2s;
+}
+
+.search-btn:hover {
+  background: #10553f;
+  transform: translateY(-1px);
+}
+
+.search-btn:disabled {
+  opacity: .6;
+}
+
+/* DESTINATIONS */
+
+.content {
+  padding: 55px 7%;
+  max-width: 1450px;
+  margin: auto;
+}
+
+.section-heading {
+  margin-bottom: 25px;
+}
+
+.section-heading h2 {
+  font-family: 'Manrope', sans-serif;
+  font-size: 28px;
+  letter-spacing: -1px;
+}
+
+.section-heading p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 7px;
+}
+
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 20px;
+}
+
+.destination {
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  overflow: hidden;
+  transition: .25s;
+  background: white;
+}
+
+.destination:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 35px #193f2b12;
+}
+
+.destination img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+}
+
+.dest-info {
+  padding: 16px;
+}
+
+.dest-info h3 {
+  font-size: 17px;
+  margin-bottom: 6px;
+}
+
+.dest-info p {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dest-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 15px;
+}
+
+.dest-bottom strong {
+  color: var(--green);
+  font-size: 14px;
+}
+
+.dest-bottom button {
+  border: 1px solid #dce8df;
+  background: #f4f8f5;
+  color: var(--green);
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* RESULTS */
+
+.results {
+  display: none;
+  padding: 28px;
+  margin-top: 35px;
+  border-radius: 20px;
+  background: #f5f8f5;
+}
+
+.results.show {
+  display: block;
+}
+
+.results h2 {
+  font-family: 'Manrope', sans-serif;
+  margin-bottom: 8px;
+}
+
+.results-sub {
+  color: var(--muted);
+  margin-bottom: 23px;
+}
+
+.result-list {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 15px;
+}
+
+.result-card {
+  background: white;
+  border-radius: 15px;
+  padding: 18px;
+  border: 1px solid var(--border);
+}
+
+.result-card h3 {
+  margin-bottom: 8px;
+}
+
+.result-card p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.price {
+  color: var(--green);
+  font-weight: 800;
+  margin: 12px 0;
+}
+
+.result-card button {
+  background: var(--green);
+  color: white;
+  border: 0;
+  padding: 11px;
+  border-radius: 9px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* ITINERARY */
+
+.itinerary {
+  margin-top: 25px;
+  padding: 23px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  display: none;
+}
+
+.itinerary.show {
+  display: block;
+}
+
+.day {
+  padding: 17px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.day:last-child {
+  border-bottom: 0;
+}
+
+.day h4 {
+  color: var(--green);
+  margin-bottom: 10px;
+}
+
+.day p {
+  line-height: 1.9;
+  font-size: 14px;
+  color: #52635a;
+}
+
+.map-link {
+  display: inline-block;
+  margin-top: 15px;
+  text-decoration: none;
+  color: var(--green);
+  font-weight: 700;
+}
+
+/* FEATURES */
+
+.features {
+  background: var(--dark);
+  color: white;
+  padding: 55px 7%;
+}
+
+.features-inner {
+  max-width: 1250px;
+  margin: auto;
+}
+
+.features h2 {
+  font-family: 'Manrope',sans-serif;
+  font-size: 29px;
+  margin-bottom: 25px;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 18px;
+}
+
+.feature {
+  background: #ffffff0b;
+  border: 1px solid #ffffff17;
+  border-radius: 15px;
+  padding: 23px;
+}
+
+.feature .icon {
+  font-size: 28px;
+}
+
+.feature h3 {
+  margin: 12px 0 8px;
+}
+
+.feature p {
+  color: #bfd0c8;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* FOOTER */
+
+footer {
+  padding: 28px 7%;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+footer strong {
+  color: var(--green);
+}
+
+/* MOBILE */
+
+@media(max-width:850px) {
+  .destinations {
+    grid-template-columns: repeat(2,1fr);
+  }
+
+  .details-row {
+    grid-template-columns: repeat(2,1fr);
+  }
+
+  .result-list {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media(max-width:550px) {
+  .navbar {
+    padding: 0 5%;
+    height: 65px;
+  }
+
+  .nav-links a {
+    display: none;
+  }
+
+  .hero {
+    padding: 38px 5% 20px;
+  }
+
+  .planner {
+    padding: 18px;
+    margin-top: 25px;
+  }
+
+  .location-row {
+    grid-template-columns: 1fr 40px 1fr;
+    gap: 6px;
+  }
+
+  .input-wrap {
+    padding: 11px 8px;
+  }
+
+  .swap-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .details-row {
+    gap: 9px;
+  }
+
+  .content {
+    padding: 38px 5%;
+  }
+
+  .destinations {
+    gap: 11px;
+  }
+
+  .destination img {
+    height: 140px;
+  }
+
+  .dest-info {
+    padding: 11px;
+  }
+
+  .dest-info h3 {
+    font-size: 15px;
+  }
+
+  .results {
+    padding: 17px;
+  }
+
+  .section-heading h2 {
+    font-size: 23px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<!-- NAVIGATION -->
+
+<nav class="navbar">
+  <div class="logo">TripMate<span>.</span></div>
+
+  <div class="nav-links">
+    <a href="#destinations">Destinations</a>
+    <a href="#features">Features</a>
+    <a href="#planner">Plan a trip</a>
+  </div>
+
+  <button class="nav-btn"
+  onclick="document.getElementById('planner').scrollIntoView({behavior:'smooth'})">
+    Plan Trip ↗
+  </button>
+</nav>
+
+<!-- HERO -->
+
+<section class="hero">
+
+  <div class="hero-top">
+    <div class="badge">✦ YOUR PERSONAL TRAVEL PLANNER</div>
+
+    <h1>Your next adventure,<br>
+    <span>perfectly planned.</span></h1>
+
+    <p>
+      Tell us your budget, days and starting point.<br>
+      Discover beautiful places that fit your pocket.
+    </p>
+  </div>
+
+  <!-- TRIP PLANNER -->
+
+  <div class="planner" id="planner">
+
+    <div class="planner-title">
+      ✈️ Plan your next getaway
+    </div>
+
+    <div class="location-row">
+
+      <div class="field">
+        <label>BOARDING POINT</label>
+
+        <div class="input-wrap">
+          <span>📍</span>
+          <input id="from" value="Hyderabad"
+          placeholder="Starting city">
+        </div>
+      </div>
+
+      <button class="swap-btn" onclick="swapLocations()">
+        ⇄
+      </button>
+
+      <div class="field">
+        <label>DESTINATION</label>
+
+        <div class="input-wrap">
+          <span>🌍</span>
+          <input id="to"
+          placeholder="Anywhere or destination">
+        </div>
+      </div>
+
+    </div>
+
+    <div class="details-row">
+
+      <div class="field">
+        <label>TRAVELLERS</label>
+
+        <div class="input-wrap">
+          <span>👥</span>
+
+          <select id="persons">
+            <option value="1">1 Person</option>
+            <option value="2" selected>2 Persons</option>
+            <option value="3">3 Persons</option>
+            <option value="4">4 Persons</option>
+            <option value="5">5 Persons</option>
+            <option value="6">6 Persons</option>
+            <option value="7">7 Persons</option>
+            <option value="8">8 Persons</option>
+            <option value="9">9 Persons</option>
+            <option value="10">10 Persons</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>TOTAL BUDGET (₹)</label>
+
+        <div class="input-wrap">
+          <span>💰</span>
+          <input id="budget" type="number"
+          min="500" value="5000">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>TRIP DURATION</label>
+
+        <div class="input-wrap">
+          <span>📅</span>
+
+          <select id="days">
+            <option value="1">1 Day</option>
+            <option value="2">2 Days</option>
+            <option value="3" selected>3 Days</option>
+            <option value="4">4 Days</option>
+            <option value="5">5 Days</option>
+            <option value="6">6 Days</option>
+            <option value="7">7 Days</option>
+            <option value="10">10 Days</option>
+            <option value="14">14 Days</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>TRAVEL MODE</label>
+
+        <div class="input-wrap">
+          <span>🚗</span>
+
+          <select id="transport">
+            <option>Any Transport</option>
+            <option>Bus</option>
+            <option>Train</option>
+            <option>Car</option>
+            <option>Bike</option>
+            <option>Flight</option>
+          </select>
+        </div>
+      </div>
+
+    </div>
+
+    <button class="search-btn" id="searchBtn"
+    onclick="findTrip()">
+      ✨ Find My Perfect Trip
+    </button>
+
+  </div>
+</section>
+
+<!-- DESTINATIONS -->
+
+<section class="content" id="destinations">
+
+  <div class="section-heading">
+    <h2>Popular destinations</h2>
+    <p>Places worth exploring in India</p>
+  </div>
+
+  <div class="destinations">
+
+    <!-- ARAKU -->
+
+    <div class="destination">
+      <img src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=700&q=80"
+      alt="Mountain destination">
+
+      <div class="dest-info">
+        <h3>Araku Valley</h3>
+        <p>🌿 Mountains · Coffee · Nature</p>
+
+        <div class="dest-bottom">
+          <strong>From ₹3,500*</strong>
+
+          <button onclick="chooseDestination('Araku Valley')">
+            Explore →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOA -->
+
+    <div class="destination">
+      <img src="https://images.unsplash.com/photo-15123404367-6e7d4b7b5f4c?auto=format&fit=crop&w=700&q=80"
+      alt="Beach destination">
+
+      <div class="dest-info">
+        <h3>Goa</h3>
+        <p>🏖️ Beaches · Fun · Sunset</p>
+
+        <div class="dest-bottom">
+          <strong>From ₹5,000*</strong>
+
+          <button onclick="chooseDestination('Goa')">
+            Explore →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MUNNAR -->
+
+    <div class="destination">
+      <img src="https://images.unsplash.com/photo-1602216056096-3c7e7b4f2c1b?auto=format&fit=crop&w=700&q=80"
+      alt="Munnar">
+
+      <div class="dest-info">
+        <h3>Munnar</h3>
+        <p>⛰️ Tea Gardens · Hills</p>
+
+        <div class="dest-bottom">
+          <strong>From ₹6,000*</strong>
+
+          <button onclick="chooseDestination('Munnar')">
+            Explore →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HAMPI -->
+
+    <div class="destination">
+      <img src="https://images.unsplash.com/photo-1600100592487-8c6b7b0d6b7c?auto=format&fit=crop&w=700&q=80"
+      alt="Hampi">
+
+      <div class="dest-info">
+        <h3>Hampi</h3>
+        <p>🏛️ Heritage · History</p>
+
+        <div class="dest-bottom">
+          <strong>From ₹3,000*</strong>
+
+          <button onclick="chooseDestination('Hampi')">
+            Explore →
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RESULTS -->
+
+  <div class="results" id="results">
+
+    <h2>🎉 Your trip suggestions</h2>
+
+    <p class="results-sub" id="resultsSub"></p>
+
+    <div class="result-list" id="resultList"></div>
+
+    <div class="itinerary" id="itinerary"></div>
+
+  </div>
+
+</section>
+
+<!-- FEATURES -->
+
+<section class="features" id="features">
+
+  <div class="features-inner">
+
+    <h2>Travel smarter with TripMate</h2>
+
+    <div class="feature-grid">
+
+      <div class="feature">
+        <div class="icon">💰</div>
+        <h3>Budget-friendly</h3>
+        <p>
+          Find destinations and plan adventures
+          that fit your total budget.
+        </p>
+      </div>
+
+      <div class="feature">
+        <div class="icon">🗺️</div>
+        <h3>Smart itineraries</h3>
+        <p>
+          Discover places, sightseeing schedules
+          and travel routes.
+        </p>
+      </div>
+
+      <div class="feature">
+        <div class="icon">✨</div>
+        <h3>Personalized trips</h3>
+        <p>
+          Trips based on your days,
+          travellers and interests.
+        </p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+
+<footer>
+  Made with ❤️ for travellers · <strong>TripMate</strong>
+  <br><br>
+  <small>Travel costs are rough estimates, not live prices.</small>
+</footer>
+
+<!-- JAVASCRIPT -->
+
+<script>
+
+const trips = [
+  {
+    name: "Srisailam",
+    description: "Nature, temple and scenic journey",
+    budget: 3500,
+    emoji: "🏞️",
+    places: [
+      "Srisailam Temple",
+      "Pathala Ganga",
+      "Srisailam Dam",
+      "Forest viewpoints"
+    ]
+  },
+
+  {
+    name: "Warangal",
+    description: "History, lakes and architecture",
+    budget: 2500,
+    emoji: "🏛️",
+    places: [
+      "Warangal Fort",
+      "Thousand Pillar Temple",
+      "Bhadrakali Lake",
+      "Ramappa Temple"
+    ]
+  },
+
+  {
+    name: "Araku Valley",
+    description: "Mountains, coffee and waterfalls",
+    budget: 5000,
+    emoji: "🌄",
+    places: [
+      "Borra Caves",
+      "Coffee Museum",
+      "Tribal Museum",
+      "Scenic viewpoints"
+    ]
+  },
+
+  {
+    name: "Hampi",
+    description: "Heritage, temples and landscapes",
+    budget: 4500,
+    emoji: "🗿",
+    places: [
+      "Virupaksha Temple",
+      "Stone Chariot",
+      "Vijaya Vittala Temple",
+      "Hemakuta Hill"
+    ]
+  },
+
+  {
+    name: "Vijayawada",
+    description: "River, temples and city attractions",
+    budget: 3000,
+    emoji: "🌊",
+    places: [
+      "Kanaka Durga Temple",
+      "Prakasam Barrage",
+      "Bhavani Island",
+      "Undavalli Caves"
+    ]
+  },
+
+  {
+    name: "Goa",
+    description: "Beaches, sunsets and relaxation",
+    budget: 6500,
+    emoji: "🏖️",
+    places: [
+      "Calangute Beach",
+      "Fort Aguada",
+      "Candolim Beach",
+      "Sunset Beach"
+    ]
+  }
+];
+
+// SWAP LOCATIONS
+
+function swapLocations() {
+  const from = document.getElementById("from");
+  const to = document.getElementById("to");
+
+  const temp = from.value;
+
+  from.value = to.value;
+  to.value = temp;
+}
+
+// SELECT DESTINATION
+
+function chooseDestination(place) {
+  document.getElementById("to").value = place;
+
+  document.getElementById("planner")
+    .scrollIntoView({behavior:"smooth"});
+}
+
+// FIND TRIP
+
+function findTrip() {
+
+  const from = document.getElementById("from").value.trim();
+  const to = document.getElementById("to").value.trim();
+
+  const persons = Number(document.getElementById("persons").value);
+  const budget = Number(document.getElementById("budget").value);
+  const days = Number(document.getElementById("days").value);
+  const transport = document.getElementById("transport").value;
+
+  if (!from) {
+    alert("Please enter your boarding point.");
+    return;
+  }
+
+  if (!budget || budget < 500) {
+    alert("Please enter a valid budget.");
+    return;
+  }
+
+  const btn = document.getElementById("searchBtn");
+
+  btn.disabled = true;
+  btn.innerText = "🔍 Finding destinations...";
+
+  setTimeout(() => {
+
+    let available = trips.filter(trip =>
+      trip.budget * (persons / 2) <= budget
+    );
+
+    if (to) {
+
+      const exact = trips.filter(trip =>
+        trip.name.toLowerCase().includes(to.toLowerCase())
+      );
+
+      if (exact.length > 0) {
+        available = exact;
+      }
+    }
+
+    if (available.length === 0) {
+      available = trips.slice(0,3);
+    }
+
+    const results = document.getElementById("results");
+    const resultList = document.getElementById("resultList");
+
+    document.getElementById("resultsSub").innerText =
+      `${from} · ${persons} traveller(s) · ₹${budget.toLocaleString("en-IN")} budget · ${days} days · ${transport}`;
+
+    resultList.innerHTML = "";
+
+    available.slice(0,3).forEach(trip => {
+
+      const estimated = Math.round(trip.budget * persons / 2);
+
+      const card = document.createElement("div");
+
+      card.className = "result-card";
+
+      card.innerHTML = `
+        <h3>${trip.emoji} ${trip.name}</h3>
+
+        <p>${trip.description}</p>
+
+        <div class="price">
+          Estimated ₹${estimated.toLocaleString("en-IN")}
+        </div>
+
+        <p>👥 ${persons} travellers · 📅 ${days} days</p>
+
+        <button onclick="showItinerary('${trip.name}',${days},'${from}')">
+          View Trip Plan
+        </button>
+      `;
+
+      resultList.appendChild(card);
+    });
+
+    results.classList.add("show");
+
+    document.getElementById("itinerary")
+      .classList.remove("show");
+
+    btn.disabled = false;
+    btn.innerText = "✨ Find My Perfect Trip";
+
+    results.scrollIntoView({
+      behavior:"smooth",
+      block:"start"
+    });
+
+  }, 700);
+}
+
+// ITINERARY
+
+function showItinerary(place, days, from) {
+
+  const trip = trips.find(t => t.name === place);
+
+  const itinerary = document.getElementById("itinerary");
+
+  let html = `
+    <h2>🗓️ ${place} — ${days} Day Itinerary</h2>
+
+    <p style="color:#718078;margin:8px 0 15px">
+      Starting from ${from} · Suggested schedule
+    </p>
+  `;
+
+  for (let i = 1; i <= days; i++) {
+
+    const places = trip.places;
+
+    const p1 = places[(i * 2 - 2) % places.length];
+    const p2 = places[(i * 2 - 1) % places.length];
+
+    html += `
+      <div class="day">
+
+        <h4>DAY ${i}</h4>
+
+        <p>🌅 8:00 AM — Breakfast & start your day</p>
+
+        <p>📍 9:00 AM — ${p1}</p>
+
+        <p>🍽️ 1:00 PM — Lunch & rest</p>
+
+        <p>📍 3:00 PM — ${p2}</p>
+
+        <p>🌆 6:00 PM — Evening leisure</p>
+
+      </div>
+    `;
+  }
