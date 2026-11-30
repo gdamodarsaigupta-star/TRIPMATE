@@ -18,8 +18,7 @@ h1{font-size:clamp(30px,5vw,47px);line-height:1.12;letter-spacing:-1.7px;margin:
 .field{border:1px solid #e4eae5;border-radius:13px;padding:11px 13px;min-width:0;transition:.15s}.field:focus-within{border-color:#62a487;box-shadow:0 0 0 3px #e7f3ed}
 .field label{display:block;font-size:11px;color:#78867d;font-weight:700;margin-bottom:6px}
 .field input,.field select{width:100%;border:0;outline:0;background:transparent;color:#203027;font:inherit;font-size:14px;padding:0}
-.field input::placeholder{color:#a4afa8}
-.field.full{grid-column:1/-1}
+.field input::placeholder{color:#a4afa8}.field.full{grid-column:1/-1}
 .actionrow{display:flex;align-items:center;gap:12px;margin-top:14px}
 button{border:0;border-radius:12px;background:var(--green);color:white;font-weight:750;font-size:14px;padding:14px 18px;cursor:pointer;transition:.15s}
 button:hover{background:#10553f;transform:translateY(-1px)}button:disabled{opacity:.65;cursor:wait}
@@ -31,8 +30,10 @@ button:hover{background:#10553f;transform:translateY(-1px)}button:disabled{opaci
 .results{display:none;margin:25px auto 0;max-width:850px}.results.show{display:block}.resulttop{background:#e9f4ed;border:1px solid #d7e9dd;border-radius:15px;padding:16px;margin-bottom:13px}.resulttop h2{font-size:19px;margin:0 0 5px}.resulttop p{font-size:13px;color:#53665a;margin:0}
 .day{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;margin:10px 0}.day h3{font-size:15px;margin:0 0 10px}.item{padding:9px 0;border-top:1px solid #f0f3f0;font-size:13px;display:flex;gap:10px}.item .time{color:var(--green);font-weight:700;min-width:75px}.item p{margin:3px 0 0;color:var(--muted);font-size:12px}.maplink{display:inline-block;color:var(--green);font-size:12px;text-decoration:none;margin-top:5px;font-weight:650}
 .budget{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;margin:12px 0}.budget h3{margin:0 0 10px;font-size:15px}.budgetrow{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #f0f3f0;font-size:13px}.budgetrow.total{font-weight:800;color:var(--green)}
+.transport-box{margin-top:13px;border:1px solid #dfeae3;background:#fbfdfb;border-radius:15px;padding:15px}.transport-box h3{font-size:15px;margin:0 0 12px}.transport-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.transport-box .field{background:#fff}.transport-box .full{grid-column:1/-1}.choice-row{display:flex;flex-wrap:wrap;gap:8px}.choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:11px;padding:9px 11px;background:white;font-size:12px;color:#35473b;cursor:pointer}.choice:has(input:checked){border-color:#60a182;background:#eaf4ed;color:var(--green);font-weight:700}.choice input{accent-color:var(--green);margin:0}
+.transport-hint{font-size:11px;color:#79867e;line-height:1.5;margin:9px 0 0}.transport-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.transport-links a,.transport-links button{display:inline-block;background:#176b50;color:white;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700;padding:10px 12px}.transport-links a.secondary{background:#eef5f0;color:#176b50}
 footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
-@media(max-width:680px){nav{height:62px}.navright{gap:10px}.navright a:first-child{display:none}.hero{padding:25px 0 20px}h1{letter-spacing:-1px}.hero p{font-size:13px}.planner{padding:15px;border-radius:17px}.planner-head span{display:none}.grid{gap:9px}.field{padding:10px}.field input,.field select{font-size:13px}.actionrow{display:block}.hint{display:block;text-align:center;margin-top:9px}.destinations{grid-template-columns:1fr 1fr;gap:10px}.dest img{height:105px}.section{margin-top:27px}.section h2{font-size:18px}.item{gap:6px}.item .time{min-width:65px}}
+@media(max-width:680px){nav{height:62px}.navright{gap:10px}.navright a:first-child{display:none}.hero{padding:25px 0 20px}h1{letter-spacing:-1px}.hero p{font-size:13px}.planner{padding:15px;border-radius:17px}.planner-head span{display:none}.grid{gap:9px}.field{padding:10px}.field input,.field select{font-size:13px}.actionrow{display:block}.hint{display:block;text-align:center;margin-top:9px}.destinations{grid-template-columns:1fr 1fr;gap:10px}.dest img{height:105px}.section{margin-top:27px}.section h2{font-size:18px}.item{gap:6px}.item .time{min-width:65px}.transport-grid{gap:8px}.transport-box{padding:12px}}
 </style>
 </head>
 <body>
@@ -42,13 +43,14 @@ footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
 <section class="planner" id="planner">
 <div class="planner-head"><h2>✈️ Plan your trip</h2><span>Fill in the details below</span></div>
 <div class="grid">
-<div class="field"><label>FROM</label><input id="from" placeholder="Starting city (e.g. Hyderabad)"></div>
+<div class="field"><label>FROM</label><input id="from" placeholder="Starting city (e.g. Vijayawada)"></div>
 <div class="field"><label>DESTINATION</label><input id="to" placeholder="Where do you want to go?"></div>
 <div class="field"><label>TRAVELLERS</label><select id="people"><option>1 traveller</option><option selected>2 travellers</option><option>3 travellers</option><option>4 travellers</option><option>5 travellers</option><option>6+ travellers</option></select></div>
 <div class="field"><label>YOUR TOTAL BUDGET (₹)</label><input id="budget" type="number" min="1000" placeholder="e.g. 25000"></div>
 <div class="field"><label>TRIP DURATION</label><select id="days"><option>1 day</option><option>2 days</option><option selected>3 days</option><option>4 days</option><option>5 days</option><option>6 days</option><option>7 days</option><option>10 days</option><option>14 days</option></select></div>
-<div class="field"><label>TRAVEL STYLE</label><select id="mode"><option>Any / suggest best</option><option>Train</option><option>Bus</option><option>Car</option><option>Flight</option></select></div>
+<div class="field"><label>TRAVEL STYLE</label><select id="mode" onchange="showTransportOptions()"><option value="Any / suggest best">Any / suggest best</option><option value="Train">Train</option><option value="Bus">Bus</option><option value="Own vehicle">Own vehicle</option><option value="Flight">Flight</option></select></div>
 </div>
+<div id="transportOptions" class="transport-box" style="display:none"></div>
 <div class="actionrow"><button id="planBtn" onclick="makePlan()">✨ Find my perfect trip</button><span class="hint">Free to use · Personalized suggestions</span></div>
 </section>
 <section class="results" id="results"></section>
@@ -69,14 +71,76 @@ Manali:[["Hadimba Temple","Explore the cedar forest temple."],["Old Manali","Wal
 Jaipur:[["Amber Fort","Explore the historic hilltop fort."],["City Palace","Visit royal courtyards and museum."],["Hawa Mahal","See the iconic facade and nearby markets."]],
 Kerala:[["Fort Kochi","Walk heritage streets and waterfront."],["Alleppey","Explore the backwaters; choose a local boat tour."],["Munnar","Visit tea gardens and scenic viewpoints."]]};
 function money(n){return "₹"+Math.round(n).toLocaleString("en-IN")}
+function timeChoices(){return `<div class="field full"><label>WHEN WOULD YOU LIKE TO TRAVEL?</label><div class="choice-row"><label class="choice"><input type="radio" name="timeBand" value="Morning" checked> 🌅 Morning</label><label class="choice"><input type="radio" name="timeBand" value="Afternoon"> ☀️ Afternoon</label><label class="choice"><input type="radio" name="timeBand" value="Evening"> 🌆 Evening</label><label class="choice"><input type="radio" name="timeBand" value="Night"> 🌙 Night</label></div></div>`}
+function showTransportOptions(){
+ const mode=document.getElementById('mode').value,box=document.getElementById('transportOptions');
+ if(mode==="Any / suggest best"){box.style.display="none";box.innerHTML="";return}
+ box.style.display="block";
+ const time=timeChoices();
+ if(mode==="Train"){
+ box.innerHTML=`<h3>🚆 Train preferences</h3><div class="transport-grid">${time}<div class="field"><label>TRAVEL DATE (OPTIONAL)</label><input id="travelDate" type="date"></div><div class="field"><label>TRAIN CLASS</label><select id="trainClass"><option value="Sleeper (SL)">Sleeper (SL)</option><option value="3 AC (3A)">3 AC (3A)</option><option value="2 AC (2A)">2 AC (2A)</option><option value="1 AC (1A)">1 AC (1A)</option><option value="Chair Car (CC)">Chair Car (CC)</option><option value="Second Sitting (2S)">Second Sitting (2S)</option></select></div><div class="field"><label>APPROX. ROUTE DISTANCE (KM) (OPTIONAL)</label><input id="distance" type="number" min="1" placeholder="Check route in Maps"></div></div><p class="transport-hint">TripMate does not fetch live train timetables or seat availability yet. Search official train schedules and ticket prices using the links after planning.</p>`;
+ }else if(mode==="Bus"){
+ box.innerHTML=`<h3>🚌 Bus preferences</h3><div class="transport-grid">${time}<div class="field"><label>BUS TYPE</label><select id="busType"><option>AC Sleeper</option><option>Non-AC Sleeper</option><option>AC Seater</option><option>Non-AC Seater</option><option>Volvo / Premium</option></select></div><div class="field full"><label>BUS OPERATOR TYPE</label><div class="choice-row"><label class="choice"><input type="radio" name="busOperator" value="Government" checked> Government / RTC</label><label class="choice"><input type="radio" name="busOperator" value="Private"> Private bus</label><label class="choice"><input type="radio" name="busOperator" value="Any"> Either</label></div></div><div class="field"><label>APPROX. ROUTE DISTANCE (KM) (OPTIONAL)</label><input id="distance" type="number" min="1" placeholder="Check route in Maps"></div></div><p class="transport-hint">Live services and ticket fares aren't fetched in this version. Booking/search links will open operator or bus-search sites.</p>`;
+ }else if(mode==="Own vehicle"){
+ box.innerHTML=`<h3>🚗 Road trip estimate</h3><div class="transport-grid"><div class="field"><label>ROUTE DISTANCE (KM)</label><input id="distance" type="number" min="1" placeholder="Enter km from Google Maps" required></div><div class="field"><label>VEHICLE FUEL</label><select id="fuelType"><option value="Petrol">Petrol</option><option value="Diesel">Diesel</option><option value="CNG">CNG</option><option value="Electric">Electric</option></select></div><div class="field"><label>MILEAGE (KM / UNIT)</label><input id="mileage" type="number" min="1" value="15"></div><div class="field"><label>FUEL PRICE (₹ / UNIT)</label><input id="fuelPrice" type="number" min="1" value="105"></div><div class="field"><label>TOLL ESTIMATE (₹)</label><input id="toll" type="number" min="0" value="0"></div></div><p class="transport-hint">Use the Google Maps route link to check distance. Enter it here for a fuel estimate. Round-trip fuel estimate is calculated for your return also.</p>`;
+ }else if(mode==="Flight"){
+ box.innerHTML=`<h3>✈️ Flight preferences</h3><div class="transport-grid">${time}<div class="field"><label>TRAVEL DATE (OPTIONAL)</label><input id="travelDate" type="date"></div></div><p class="transport-hint">No live flight fares in this demo. Use flight-search links below for current fares and schedules.</p>`;
+ }
+}
+function selected(name,defaultVal){return document.querySelector(`input[name="${name}"]:checked`)?.value||defaultVal}
+function getTransportEstimate(mode,budget,people){
+ const km=Number(document.getElementById('distance')?.value)||0;
+ if(mode==="Own vehicle"){
+ const mileage=Number(document.getElementById('mileage')?.value)||15,price=Number(document.getElementById('fuelPrice')?.value)||105,toll=Number(document.getElementById('toll')?.value)||0;
+ const fuel=km>0?(km*2/mileage*price):0;return {amount:fuel+toll,note:`Round trip fuel estimate: ${km?km+" km × 2":"distance not entered"} · ${document.getElementById('fuelType')?.value||"Fuel"}; mileage ${mileage} km/unit. Toll added as entered.`,km};
+ }
+ if(mode==="Train"){
+ const cls=document.getElementById('trainClass')?.value||"Sleeper (SL)",rates={"Sleeper (SL)":0.65,"3 AC (3A)":1.35,"2 AC (2A)":1.9,"1 AC (1A)":2.9,"Chair Car (CC)":1.1,"Second Sitting (2S)":0.35};
+ return {amount:km?km*(rates[cls]||1):0,note:`Very rough planning estimate per passenger for ${cls} using distance ${km||"not entered"} km. Actual fare depends on train, quota, route and fees.`,km,perPassenger:true};
+ }
+ if(mode==="Bus"){
+ const bus=document.getElementById('busType')?.value||"AC Seater",operator=selected("busOperator","Government");
+ const rates={"AC Sleeper":2.5,"Non-AC Sleeper":1.65,"AC Seater":1.8,"Non-AC Seater":1.1,"Volvo / Premium":2.8};
+ return {amount:km?(km*(rates[bus]||1.5)*(operator==="Government"?0.8:1)):0,note:`Approximate per-passenger bus estimate for ${operator} · ${bus}. Actual operator fares vary.`,km,perPassenger:true};
+ }
+ if(mode==="Flight"){return {amount:0,note:"Flight fares are not estimated without live pricing. Search current fares using the flight link."}}
+ return {amount:budget*.3,note:"Transport budget share estimate.",km:0}
+}
+function transportSearchLinks(from,to,mode){
+ const route=encodeURIComponent(from+" to "+to),links=[];
+ if(mode==="Train"){
+ links.push(`<a target="_blank" rel="noopener" href="https://www.irctc.co.in/nget/train-search">IRCTC official train booking ↗</a>`);
+ links.push(`<a class="secondary" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(from+" to "+to+" trains "+selected("timeBand","")+" timetable")}">Search trains & timings ↗</a>`);
+ }else if(mode==="Bus"){
+ links.push(`<a target="_blank" rel="noopener" href="https://www.apsrtconline.in/">APSRTC / Govt bus ↗</a>`);
+ links.push(`<a class="secondary" target="_blank" rel="noopener" href="https://www.redbus.in/">RedBus private & bus search ↗</a>`);
+ links.push(`<a class="secondary" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(from+" to "+to+" "+selected("timeBand","")+" buses")}">Search route & buses ↗</a>`);
+ }else if(mode==="Own vehicle"){
+ links.push(`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}&travelmode=driving">Google Maps route & distance ↗</a>`);
+ }else if(mode==="Flight"){
+ links.push(`<a target="_blank" rel="noopener" href="https://www.google.com/travel/flights?q=${route}">Search flights & fares ↗</a>`);
+ }else{
+ links.push(`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}">View route on Maps ↗</a>`);
+ }
+ return links.join("");
+}
 function makePlan(){
  const dest=document.getElementById('to').value.trim(),from=document.getElementById('from').value.trim()||"your starting city",budget=Number(document.getElementById('budget').value)||20000,days=parseInt(document.getElementById('days').value),people=document.getElementById('people').value,mode=document.getElementById('mode').value;
  if(!dest){alert("Please enter a destination, or choose one from Popular destinations.");return}
  const arr=places[dest]||[[`Explore ${dest}`,"Discover a well-known local attraction and nearby area."],["Local experience","Try a local food spot and explore the city centre."],["Scenic stop","Visit a popular viewpoint, park, museum, or landmark."]];
  let count=parseInt(people)||2;let hotel=budget*.28,food=budget*.22,activities=budget*.20,transport=budget*.30;
+ const estimate=getTransportEstimate(mode,budget,count);
+ if(mode==="Own vehicle"&&estimate.km>0)transport=estimate.amount;
+ else if((mode==="Train"||mode==="Bus")&&estimate.amount>0)transport=estimate.amount*count;
+ else if(mode==="Flight")transport=0;
  const result=document.getElementById('results');result.innerHTML=`<div class="resulttop"><h2>Your ${days}-day ${dest} trip ✨</h2><p>Starting from ${from} · ${people} · Travel style: ${mode}</p></div>`;
- for(let d=1;d<=days;d++){let p=arr[(d-1)%arr.length];let extra=arr[(d)%arr.length];result.innerHTML+=`<div class="day"><h3>Day ${d} · ${d===1?"Arrival & explore":d===days?"Wrap-up & return":"Explore "+dest}</h3><div class="item"><span class="time">Morning</span><div><b>${d===1?"Arrive & check in":p[0]}</b><p>${p[1]}</p><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest+" "+p[0])}">📍 View on Maps</a></div></div><div class="item"><span class="time">Afternoon</span><div><b>${extra[0]}</b><p>${extra[1]}</p><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest+" "+extra[0])}">📍 View on Maps</a></div></div><div class="item"><span class="time">Evening</span><div><b>Local food & free time</b><p>Find a local restaurant or stroll through a nearby market.</p><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest+" restaurants") }">🍽 Find nearby food</a></div></div></div>`}
- result.innerHTML+=`<div class="budget"><h3>Estimated budget breakdown</h3><div class="budgetrow"><span>Transport (${mode})</span><b>${money(transport)}</b></div><div class="budgetrow"><span>Stay / accommodation</span><b>${money(hotel)}</b></div><div class="budgetrow"><span>Food & refreshments</span><b>${money(food)}</b></div><div class="budgetrow"><span>Activities & misc.</span><b>${money(activities)}</b></div><div class="budgetrow total"><span>Estimated total · ${count} traveller(s)</span><b>${money(budget)}</b></div><p style="font-size:11px;color:#859188;margin:9px 0 0">Budget split is an approximate planning guide, not live pricing. Verify fares, hotel rates and attraction hours before booking.</p></div>`;
+ if(mode!=="Any / suggest best"){
+ let time=selected("timeBand","Not selected"),classOrType=mode==="Train"?(document.getElementById('trainClass')?.value||""):(mode==="Bus"?(document.getElementById('busType')?.value||""):"");
+ let info=mode==="Own vehicle"?estimate.note:estimate.note;
+ result.innerHTML+=`<div class="budget"><h3>${mode==="Train"?"🚆 Train search":mode==="Bus"?"🚌 Bus search":mode==="Own vehicle"?"🚗 Road trip cost":"✈️ Flight search"}</h3><div class="budgetrow"><span>Preferred time</span><b>${time}</b></div>${classOrType?`<div class="budgetrow"><span>Class / type</span><b>${classOrType}</b></div>`:""}${estimate.amount>0?`<div class="budgetrow"><span>Estimated transport cost</span><b>${money(estimate.amount*(estimate.perPassenger?count:1))}</b></div>`:`<div class="budgetrow"><span>Estimated cost</span><b>Not available yet</b></div>`}<p class="transport-hint">${info}</p><div class="transport-links">${transportSearchLinks(from,dest,mode)}</div></div>`;
+ }
+ for(let d=1;d<=days;d++){let p=arr[(d-1)%arr.length];let extra=arr[(d)%arr.length];result.innerHTML+=`<div class="day"><h3>Day ${d} · ${d===1?"Arrival & explore":d===days?"Wrap-up & return":"Explore "+dest}</h3><div class="item"><span class="time">Morning</span><div><b>${d===1?"Arrive & check in":p[0]}</b><p>${p[1]}</p><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest+" "+p[0])}">📍 View on Maps</a></div></div><div class="item"><span class="time">Afternoon</span><div><b>${extra[0]}</b><p>${extra[1]}</p><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest+" "+extra[0])}">📍 View on Maps</a></div></div><div class="item"><span class="time">Evening</span><div><b>Local food & free time</b><p>Find a local restaurant or stroll through a nearby market.</p><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest+" restaurants")}">🍽 Find nearby food</a></div></div></div>`}
+ result.innerHTML+=`<div class="budget"><h3>Estimated trip budget breakdown</h3><div class="budgetrow"><span>Transport (${mode})</span><b>${money(transport)}</b></div><div class="budgetrow"><span>Stay / accommodation</span><b>${money(hotel)}</b></div><div class="budgetrow"><span>Food & refreshments</span><b>${money(food)}</b></div><div class="budgetrow"><span>Activities & misc.</span><b>${money(activities)}</b></div><div class="budgetrow total"><span>Estimated total · ${count} traveller(s)</span><b>${money(transport+hotel+food+activities)}</b></div><p style="font-size:11px;color:#859188;margin:9px 0 0">Budget split is an approximate planning guide, not live pricing. Verify fares, hotel rates and attraction hours before booking.</p></div>`;
  result.classList.add('show');result.scrollIntoView({behavior:'smooth',block:'start'});
 }
 </script>
