@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -31,10 +32,19 @@
  </div>
  <div class="section-head"><h2>Popular destinations</h2><p>Get inspired for your next getaway</p></div>
  <div class="destinations">
-  <div class="dest" onclick="chooseCity('Goa')"><img loading="lazy" src="https://images.unsplash.com/photo-1512347714445-6d6f7e3c2c8a?auto=format&fit=crop&w=600&q=70" alt="Goa beach"><div class="dest-info"><strong>Goa</strong><small>Beaches & sunsets</small></div></div>
-  <div class="dest" onclick="chooseCity('Manali')"><img loading="lazy" src="https://images.unsplash.com/photo-1626621341517-bbf6b9a8c8d5?auto=format&fit=crop&w=600&q=70" alt="Manali"><div class="dest-info"><strong>Manali</strong><small>Mountains & adventure</small></div></div>
-  <div class="dest" onclick="chooseCity('Jaipur')"><img loading="lazy" src="https://images.unsplash.com/photo-1599661046827-dacff0c0f2a1?auto=format&fit=crop&w=600&q=70" alt="Jaipur"><div class="dest-info"><strong>Jaipur</strong><small>Culture & heritage</small></div></div>
-  <div class="dest" onclick="chooseCity('Kerala')"><img loading="lazy" src="https://images.unsplash.com/photo-1602216056096-3b40cc5b4b0e?auto=format&fit=crop&w=600&q=70" alt="Kerala"><div class="dest-info"><strong>Kerala</strong><small>Nature & backwaters</small></div></div>
+
+  <!-- FIXED GOA IMAGE + FALLBACK -->
+  <div class="dest" onclick="chooseCity('Goa')"><img loading="lazy" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=70" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70'" alt="Goa beach"><div class="dest-info"><strong>Goa</strong><small>Beaches & sunsets</small></div></div>
+
+  <!-- FIXED MANALI IMAGE + FALLBACK -->
+  <div class="dest" onclick="chooseCity('Manali')"><img loading="lazy" src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=70" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70'" alt="Manali mountains"><div class="dest-info"><strong>Manali</strong><small>Mountains & adventure</small></div></div>
+
+  <!-- FIXED JAIPUR IMAGE + FALLBACK -->
+  <div class="dest" onclick="chooseCity('Jaipur')"><img loading="lazy" src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&q=70" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70'" alt="Jaipur heritage"><div class="dest-info"><strong>Jaipur</strong><small>Culture & heritage</small></div></div>
+
+  <!-- FIXED KERALA IMAGE + FALLBACK -->
+  <div class="dest" onclick="chooseCity('Kerala')"><img loading="lazy" src="https://images.unsplash.com/photo-1602216056096-3b40cc5b4b0e?auto=format&fit=crop&w=600&q=70" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70'" alt="Kerala nature and backwaters"><div class="dest-info"><strong>Kerala</strong><small>Nature & backwaters</small></div></div>
+
  </div>
  <div class="section-head"><h2>Why TripMate?</h2><p>Simple tools for a better-planned journey</p></div>
  <div class="card"><div class="summary-row">🧭 Choose the places you want to visit</div><div class="summary-row">💰 Estimate your trip expenses</div><div class="summary-row">📄 Save your trip plan as PDF</div></div>
