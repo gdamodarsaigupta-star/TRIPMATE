@@ -6,8 +6,8 @@
 <title>TripMate — Plan your next adventure</title>
 <style>
 :root{--green:#176b50;--green2:#22845f;--ink:#17231d;--muted:#718078;--line:#e8eee9;--cream:#f6f8f5;--white:#fff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink)}
+*{box-sizing:border-box;scroll-behavior:smooth}
+body{margin:0;background:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink);padding-bottom:85px}
 .wrap{width:min(1060px,calc(100% - 34px));margin:auto}
 nav{height:72px;display:flex;align-items:center;justify-content:space-between}
 .brand{font-weight:850;font-size:22px;color:var(--green);display:flex;align-items:center;gap:9px}
@@ -98,7 +98,37 @@ button:hover{background:#10553f}
 .return-fare input{width:100%;border:1px solid #e4eae5;border-radius:10px;padding:10px}
 .pdf-button{width:100%;margin:12px 0;background:#245b48}
 footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
+
+/* NEW: Bottom app navigation */
+.app-bottom-nav{
+ position:fixed;left:0;right:0;bottom:0;z-index:999;
+ display:flex;justify-content:space-around;align-items:center;
+ height:72px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));
+ background:rgba(255,255,255,.97);border-top:1px solid #e5ece6;
+ box-shadow:0 -5px 22px rgba(20,50,32,.08);
+ backdrop-filter:blur(12px)
+}
+.app-tab{
+ flex:1;max-width:110px;height:56px;padding:5px 2px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;background:transparent;color:#78867d;border-radius:12px;
+ font-size:10px;font-weight:700
+}
+.app-tab:hover{background:#f2f7f3;color:var(--green)}
+.app-tab.active{background:#eaf4ed;color:var(--green)}
+.app-tab .tab-icon{font-size:19px;line-height:1}
+.app-tab .tab-label{font-size:10px}
+.profile-screen{display:none;max-width:850px;margin:25px auto 20px}
+.profile-screen.show{display:block}
+.profile-card{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:13px}
+.profile-avatar{width:58px;height:58px;border-radius:18px;background:#e6f3eb;color:var(--green);display:grid;place-items:center;font-size:27px;margin-bottom:12px}
+.profile-card h2{font-size:20px;margin:0 0 6px}
+.profile-card p{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
+.profile-item{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid #edf1ed;font-size:13px}
+.profile-item span:last-child{color:var(--muted);text-align:right}
+.profile-note{background:#eef5f0;padding:13px;border-radius:12px;color:#42604e;font-size:12px;line-height:1.6}
 @media(max-width:680px){
+ body{padding-bottom:90px}
  nav{height:62px}.navright{gap:10px}.navright a:first-child{display:none}
  .hero{padding:25px 0 20px}h1{letter-spacing:-1px}.hero p{font-size:13px}
  .planner{padding:15px;border-radius:17px}.planner-head span{display:none}
@@ -112,11 +142,14 @@ footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
  .fare-update,.return-fare{grid-template-columns:1fr}
  .day-explore{padding:12px}
  .meal-grid,.journey-grid,.hotel-grid,.return-grid{grid-template-columns:1fr}
+ .app-bottom-nav{height:76px}
+ .app-tab{height:58px}
+ .profile-card{padding:16px}
 }
 @media print{
- body{background:#fff}
+ body{background:#fff;padding:0}
  .wrap{width:100%;margin:0}
- nav,.hero,.planner,.destinations,#destinations,footer,.no-print{display:none!important}
+ nav,.hero,.planner,.destinations,#destinations,footer,.no-print,.app-bottom-nav,.profile-screen{display:none!important}
  .results{display:block!important;margin:0;max-width:none}
  .budget,.day-explore,.resulttop,.return-box{break-inside:avoid;box-shadow:none}
  button,.transport-links,.place-links,.journey-links,.hotel-links,.explore-search{display:none!important}
@@ -176,6 +209,51 @@ footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
  <div class="dest" onclick="choose('Kerala')"><img src="https://images.unsplash.com/photo-1602216056096-3b40cc5b4b0e?auto=format&fit=crop&w=700&q=80" alt="Kerala backwaters"><div class="dest-info"><strong>Kerala</strong><small>Nature & backwaters</small></div></div>
 </div>
 <footer>Made for curious travellers · TripMate</footer>
+
+<!-- NEW: Profile screen -->
+<section class="profile-screen" id="profileScreen">
+ <div class="profile-card">
+  <div class="profile-avatar">✦</div>
+  <h2>Welcome to TripMate</h2>
+  <p>Your personal travel planning space. Plan trips, explore destinations and keep track of your estimated expenses.</p>
+ </div>
+ <div class="profile-card">
+  <h3>⚙️ App information</h3>
+  <div class="profile-item"><span>App name</span><span>TripMate</span></div>
+  <div class="profile-item"><span>Version</span><span>1.0</span></div>
+  <div class="profile-item"><span>Platform</span><span>Web app</span></div>
+  <div class="profile-item"><span>Account</span><span>Not connected</span></div>
+ </div>
+ <div class="profile-card">
+  <h3>ℹ️ About TripMate</h3>
+  <p>TripMate helps you compare travel options, choose places to visit, record hotel and food costs, add local transport expenses and understand your trip budget.</p>
+  <br>
+  <div class="profile-note">TripMate does not book tickets or hotels. Booking and map links open external websites. Always check the latest prices and details before booking.</div>
+ </div>
+ <div class="profile-card">
+  <h3>💚 Thank you for using TripMate</h3>
+  <p>Made for curious travellers.</p>
+ </div>
+</section>
+</div>
+
+<!-- NEW: Fixed bottom navigation -->
+<div class="app-bottom-nav no-print">
+ <button type="button" class="app-tab active" data-tab="home" onclick="tripTab('home',this)">
+  <span class="tab-icon">⌂</span><span class="tab-label">Home</span>
+ </button>
+ <button type="button" class="app-tab" data-tab="trips" onclick="tripTab('trips',this)">
+  <span class="tab-icon">🧳</span><span class="tab-label">Trips</span>
+ </button>
+ <button type="button" class="app-tab" data-tab="explore" onclick="tripTab('explore',this)">
+  <span class="tab-icon">🧭</span><span class="tab-label">Explore</span>
+ </button>
+ <button type="button" class="app-tab" data-tab="budget" onclick="tripTab('budget',this)">
+  <span class="tab-icon">₹</span><span class="tab-label">Budget</span>
+ </button>
+ <button type="button" class="app-tab" data-tab="profile" onclick="tripTab('profile',this)">
+  <span class="tab-icon">👤</span><span class="tab-label">Profile</span>
+ </button>
 </div>
 
 <script>
@@ -196,6 +274,47 @@ let localTransportTotal=0;
 let foodTotal=0;
 let hotelTotal=0;
 
+/* NEW: Bottom navigation controller */
+function tripTab(tab,button){
+ const profile=document.getElementById('profileScreen');
+ const results=document.getElementById('results');
+ let target=null;
+
+ if(tab==="home"){
+  profile.classList.remove('show');
+  target=document.getElementById('planner');
+ }else if(tab==="trips"){
+  if(!results.classList.contains('show')){
+   alert("First create your trip using the Plan a trip section.");
+   return;
+  }
+  profile.classList.remove('show');
+  target=results;
+ }else if(tab==="explore"){
+  target=document.querySelector('.explore-panel');
+  if(!results.classList.contains('show')||!target){
+   alert("First create your trip. Then you can explore places.");
+   return;
+  }
+  profile.classList.remove('show');
+ }else if(tab==="budget"){
+  target=document.querySelector('.expense-summary');
+  if(!results.classList.contains('show')||!target){
+   alert("First create your trip to view the budget.");
+   return;
+  }
+  profile.classList.remove('show');
+ }else if(tab==="profile"){
+  profile.classList.add('show');
+  target=profile;
+ }
+
+ document.querySelectorAll('.app-tab').forEach(btn=>btn.classList.remove('active'));
+ const activeButton=button||document.querySelector('.app-tab[data-tab="'+tab+'"]');
+ if(activeButton)activeButton.classList.add('active');
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
 function money(n){return "₹"+Math.round(Number(n)||0).toLocaleString("en-IN")}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function travellerCount(){
@@ -204,7 +323,7 @@ function travellerCount(){
 }
 function choose(city){
  document.getElementById('to').value=city;
- document.getElementById('planner').scrollIntoView({behavior:'smooth'});
+ tripTab('home');
 }
 function selected(name,defaultVal){
  return document.querySelector(`input[name="${name}"]:checked`)?.value||defaultVal;
@@ -268,9 +387,7 @@ function transportSearchLinks(from,to,mode){
  }
  return links.join("");
 }
-function returnBookingLinks(from,to,mode){
- return transportSearchLinks(from,to,mode);
-}
+function returnBookingLinks(from,to,mode){return transportSearchLinks(from,to,mode)}
 function categoryQuery(category,dest){
  const words={"Malls":"shopping malls","Beaches":"beaches","Parks":"parks","City exploration":"famous tourist attractions","Other":"popular places to visit"};
  return (words[category]||"places to visit")+" in "+dest;
@@ -282,7 +399,6 @@ function mapsDirections(from,to,mode){
  if(["Cab","Auto","Own vehicle"].includes(mode))travelmode="driving";
  return "https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(from)+"&destination="+encodeURIComponent(to)+"&travelmode="+travelmode;
 }
-
 function renderExplore(dest,days){
  let out=`<section class="explore-panel"><div class="resulttop"><h2>🧭 Explore ${escapeHTML(dest)}</h2><p>Select the places you want to visit. Add meals and local transport amounts if you want them included in your budget.</p></div>`;
  for(let d=1;d<=days;d++){
@@ -527,7 +643,6 @@ function makePlan(){
   </div></div>`;
  }
 
- // Arrival point and nearby hotel search
  result.innerHTML+=`
  <div class="budget">
   <h3>📍 Arrival station / bus stop</h3>
@@ -541,7 +656,6 @@ function makePlan(){
   <p class="small-note">These links open Google Maps search results for the arrival point you enter. Check hotel distance, availability and price before choosing.</p>
  </div>`;
 
- // Hotel total amount
  result.innerHTML+=`
  <div class="budget">
   <h3>🏨 Hotel / stay details</h3>
@@ -556,7 +670,6 @@ function makePlan(){
   <div class="budgetrow total"><span>Total hotel cost</span><b id="hotel-total-display">₹0</b></div>
  </div>`;
 
- // Return journey
  result.innerHTML+=`
  <div class="return-box">
   <h3>🔁 Return journey · ${escapeHTML(dest)} to ${escapeHTML(from)}</h3>
@@ -604,7 +717,10 @@ function makePlan(){
  <p class="small-note no-print">On the print screen, choose “Save as PDF” to save your trip plan as a PDF file.</p>`;
 
  result.classList.add('show');
+ document.getElementById('profileScreen').classList.remove('show');
  result.scrollIntoView({behavior:'smooth',block:'start'});
+ document.querySelectorAll('.app-tab').forEach(btn=>btn.classList.remove('active'));
+ document.querySelector('.app-tab[data-tab="trips"]').classList.add('active');
  updateExpenseSummary();
 }
 
@@ -626,9 +742,7 @@ function searchArrivalRoute(){
  if(!point){alert("First enter your arrival station or bus stop.");return}
  window.open("https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(point)+"&destination="+encodeURIComponent(dest),"_blank","noopener");
 }
-function downloadTripPDF(){
- window.print();
-}
+function downloadTripPDF(){window.print()}
 </script>
 </body>
 </html>
