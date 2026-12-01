@@ -86,6 +86,17 @@ button:hover{background:#10553f}
 .fare-update{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}
 .expense-form{grid-template-columns:1.2fr 1fr 1fr auto}
 .expense-summary{background:#f4f8f4;border-radius:12px;padding:12px;margin-top:12px}
+.hotel-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hotel-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hotel-links a{background:#eef5f0;color:var(--green);padding:9px 11px;border-radius:9px;text-decoration:none;font-size:12px;font-weight:700}
+.return-box{border:1px solid #dfeae3;background:#fbfdfb;border-radius:14px;padding:14px;margin:12px 0}
+.return-box h3{margin:0 0 10px;font-size:15px}
+.return-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.return-grid input,.return-grid select{width:100%;border:1px solid #e4eae5;border-radius:10px;padding:10px;font:inherit;font-size:13px;background:#fff}
+.return-grid label{font-size:10px;color:#718078;font-weight:700;display:block;margin-bottom:5px}
+.return-fare{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+.return-fare input{width:100%;border:1px solid #e4eae5;border-radius:10px;padding:10px}
+.pdf-button{width:100%;margin:12px 0;background:#245b48}
 footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
 @media(max-width:680px){
  nav{height:62px}.navright{gap:10px}.navright a:first-child{display:none}
@@ -98,16 +109,24 @@ footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
  .transport-grid{gap:8px}.transport-box{padding:12px}
  .place-form,.expense-form{grid-template-columns:1fr 1fr}
  .place-form button,.expense-form button{grid-column:1/-1}
- .fare-update{grid-template-columns:1fr}
+ .fare-update,.return-fare{grid-template-columns:1fr}
  .day-explore{padding:12px}
- .meal-grid{grid-template-columns:1fr}
- .journey-grid{grid-template-columns:1fr}
+ .meal-grid,.journey-grid,.hotel-grid,.return-grid{grid-template-columns:1fr}
+}
+@media print{
+ body{background:#fff}
+ .wrap{width:100%;margin:0}
+ nav,.hero,.planner,.destinations,#destinations,footer,.no-print{display:none!important}
+ .results{display:block!important;margin:0;max-width:none}
+ .budget,.day-explore,.resulttop,.return-box{break-inside:avoid;box-shadow:none}
+ button,.transport-links,.place-links,.journey-links,.hotel-links,.explore-search{display:none!important}
+ input,select{border:0!important;padding:2px!important;background:transparent!important}
+ a{color:#176b50!important}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
-
 <nav>
  <div class="brand"><span class="logo">✦</span> TripMate</div>
  <div class="navright"><a href="#destinations">Explore</a><a href="#planner" class="pill">Plan a trip ↗</a></div>
@@ -135,7 +154,7 @@ footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
     <option>1 day</option><option>2 days</option><option selected>3 days</option><option>4 days</option><option>5 days</option><option>6 days</option><option>7 days</option><option>10 days</option><option>14 days</option>
    </select>
   </div>
-  <div class="field"><label>TRAVEL STYLE</label>
+  <div class="field"><label>OUTBOUND TRAVEL STYLE</label>
    <select id="mode" onchange="showTransportOptions()">
     <option value="Any / suggest best">Any / suggest best</option><option value="Train">Train</option><option value="Bus">Bus</option><option value="Own vehicle">Own vehicle</option><option value="Flight">Flight</option>
    </select>
@@ -150,14 +169,12 @@ footer{text-align:center;color:#8a968e;font-size:12px;padding:35px 0}
 <div class="section" id="destinations">
  <div><h2>Popular destinations</h2><p>Get inspired for your next getaway</p></div>
 </div>
-
 <div class="destinations">
  <div class="dest" onclick="choose('Goa')"><img src="https://images.unsplash.com/photo-1512347714445-6d6f7e3c2c8a?auto=format&fit=crop&w=700&q=80" alt="Goa beach"><div class="dest-info"><strong>Goa</strong><small>Beaches & sunsets</small></div></div>
  <div class="dest" onclick="choose('Manali')"><img src="https://images.unsplash.com/photo-1626621341517-bbf6b9a8c8d5?auto=format&fit=crop&w=700&q=80" alt="Mountain landscape"><div class="dest-info"><strong>Manali</strong><small>Mountains & adventure</small></div></div>
  <div class="dest" onclick="choose('Jaipur')"><img src="https://images.unsplash.com/photo-1599661046827-dacff0c0f2a1?auto=format&fit=crop&w=700&q=80" alt="Jaipur palace"><div class="dest-info"><strong>Jaipur</strong><small>Culture & heritage</small></div></div>
  <div class="dest" onclick="choose('Kerala')"><img src="https://images.unsplash.com/photo-1602216056096-3b40cc5b4b0e?auto=format&fit=crop&w=700&q=80" alt="Kerala backwaters"><div class="dest-info"><strong>Kerala</strong><small>Nature & backwaters</small></div></div>
 </div>
-
 <footer>Made for curious travellers · TripMate</footer>
 </div>
 
@@ -172,17 +189,15 @@ const places={
 let expenseTotal=0;
 let currentBudget=0;
 let currentTransportCost=0;
+let returnTransportCost=0;
 let currentTravellerCount=2;
+let returnTravellerCount=2;
 let localTransportTotal=0;
 let foodTotal=0;
-let placeCounters={};
+let hotelTotal=0;
 
-function money(n){
- return "₹"+Math.round(Number(n)||0).toLocaleString("en-IN");
-}
-function escapeHTML(s){
- return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
+function money(n){return "₹"+Math.round(Number(n)||0).toLocaleString("en-IN")}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function travellerCount(){
  const v=document.getElementById('people').value;
  return v.includes("6+")?6:(parseInt(v)||1);
@@ -194,45 +209,38 @@ function choose(city){
 function selected(name,defaultVal){
  return document.querySelector(`input[name="${name}"]:checked`)?.value||defaultVal;
 }
-function timeChoices(){
- return `<div class="field full"><label>WHEN WOULD YOU LIKE TO TRAVEL?</label>
- <div class="choice-row">
- <label class="choice"><input type="radio" name="timeBand" value="Morning" checked> 🌅 Morning</label>
- <label class="choice"><input type="radio" name="timeBand" value="Afternoon"> ☀️ Afternoon</label>
- <label class="choice"><input type="radio" name="timeBand" value="Evening"> 🌆 Evening</label>
- <label class="choice"><input type="radio" name="timeBand" value="Night"> 🌙 Night</label>
+function timeChoices(name="timeBand"){
+ return `<div class="field full"><label>PREFERRED TRAVEL TIME</label><div class="choice-row">
+ <label class="choice"><input type="radio" name="${name}" value="Morning" checked> 🌅 Morning</label>
+ <label class="choice"><input type="radio" name="${name}" value="Afternoon"> ☀️ Afternoon</label>
+ <label class="choice"><input type="radio" name="${name}" value="Evening"> 🌆 Evening</label>
+ <label class="choice"><input type="radio" name="${name}" value="Night"> 🌙 Night</label>
  </div></div>`;
 }
-
 function showTransportOptions(){
  const mode=document.getElementById('mode').value;
  const box=document.getElementById('transportOptions');
- if(mode==="Any / suggest best"){
-  box.style.display="none";box.innerHTML="";return;
- }
+ if(mode==="Any / suggest best"){box.style.display="none";box.innerHTML="";return}
  box.style.display="block";
  const time=timeChoices();
-
  if(mode==="Train"){
   box.innerHTML=`<h3>🚆 Train preferences</h3><div class="transport-grid">${time}
-  <div class="field"><label>TRAVEL DATE</label><input id="travelDate" type="date"></div>
+  <div class="field"><label>OUTBOUND TRAVEL DATE</label><input id="travelDate" type="date"></div>
   <div class="field"><label>TRAIN CLASS</label><select id="trainClass"><option>Sleeper (SL)</option><option>3 AC (3A)</option><option>2 AC (2A)</option><option>1 AC (1A)</option><option>Chair Car (CC)</option><option>Second Sitting (2S)</option></select></div></div>
-  <p class="transport-hint">Check the current fare on the official booking website and enter the actual fare below.</p>`;
+  <p class="transport-hint">Check the current fare on the booking website and enter the actual fare below.</p>`;
  }else if(mode==="Bus"){
   box.innerHTML=`<h3>🚌 Bus preferences</h3><div class="transport-grid">${time}
-  <div class="field"><label>TRAVEL DATE</label><input id="travelDate" type="date"></div>
+  <div class="field"><label>OUTBOUND TRAVEL DATE</label><input id="travelDate" type="date"></div>
   <div class="field"><label>BUS TYPE</label><select id="busType"><option>AC Sleeper</option><option>Non-AC Sleeper</option><option>AC Seater</option><option>Non-AC Seater</option><option>Volvo / Premium</option></select></div>
   <div class="field full"><label>BUS OPERATOR TYPE</label><div class="choice-row">
   <label class="choice"><input type="radio" name="busOperator" value="Government / RTC" checked> Government / RTC</label>
   <label class="choice"><input type="radio" name="busOperator" value="Private"> Private bus</label>
   <label class="choice"><input type="radio" name="busOperator" value="Either"> Either</label>
-  </div></div></div>
-  <p class="transport-hint">Check the actual bus fare on the booking website.</p>`;
+  </div></div></div>`;
  }else if(mode==="Flight"){
   box.innerHTML=`<h3>✈️ Flight preferences</h3><div class="transport-grid">${time}
-  <div class="field"><label>TRAVEL DATE</label><input id="travelDate" type="date"></div>
-  <div class="field"><label>TRAVEL CLASS</label><select id="flightClass"><option>Economy</option><option>Premium Economy</option><option>Business</option></select></div></div>
-  <p class="transport-hint">Check the current fare on a flight-search website.</p>`;
+  <div class="field"><label>OUTBOUND TRAVEL DATE</label><input id="travelDate" type="date"></div>
+  <div class="field"><label>TRAVEL CLASS</label><select id="flightClass"><option>Economy</option><option>Premium Economy</option><option>Business</option></select></div></div>`;
  }else if(mode==="Own vehicle"){
   box.innerHTML=`<h3>🚗 Road trip cost</h3><div class="transport-grid">
   <div class="field"><label>ONE-WAY ROUTE DISTANCE (KM)</label><input id="distance" type="number" min="1" placeholder="Enter Google Maps distance"></div>
@@ -240,10 +248,9 @@ function showTransportOptions(){
   <div class="field"><label>MILEAGE (KM / UNIT)</label><input id="mileage" type="number" min="1" value="15"></div>
   <div class="field"><label>FUEL PRICE (₹ / UNIT)</label><input id="fuelPrice" type="number" min="1" placeholder="Enter current fuel price"></div>
   <div class="field"><label>ROUND-TRIP TOLL (₹)</label><input id="toll" type="number" min="0" value="0"></div></div>
-  <p class="transport-hint">Fuel is estimated for the return journey too. Enter current fuel price, mileage and toll amount.</p>`;
+  <p class="transport-hint">Fuel estimate includes the return journey. Enter your actual mileage, fuel price and toll.</p>`;
  }
 }
-
 function transportSearchLinks(from,to,mode){
  const route=encodeURIComponent(from+" to "+to);
  let links=[];
@@ -261,23 +268,23 @@ function transportSearchLinks(from,to,mode){
  }
  return links.join("");
 }
-
+function returnBookingLinks(from,to,mode){
+ return transportSearchLinks(from,to,mode);
+}
 function categoryQuery(category,dest){
  const words={"Malls":"shopping malls","Beaches":"beaches","Parks":"parks","City exploration":"famous tourist attractions","Other":"popular places to visit"};
  return (words[category]||"places to visit")+" in "+dest;
 }
-function mapsSearch(query){
- return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query);
-}
+function mapsSearch(query){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query)}
 function mapsDirections(from,to,mode){
  let travelmode="transit";
  if(mode==="Walking")travelmode="walking";
- if(mode==="Cab"||mode==="Auto"||mode==="Own vehicle")travelmode="driving";
+ if(["Cab","Auto","Own vehicle"].includes(mode))travelmode="driving";
  return "https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(from)+"&destination="+encodeURIComponent(to)+"&travelmode="+travelmode;
 }
 
 function renderExplore(dest,days){
- let out=`<section class="explore-panel"><div class="resulttop"><h2>🧭 Explore ${escapeHTML(dest)}</h2><p>Select the places you want to visit. Add meals and local transport amounts only if you want them included in your budget.</p></div>`;
+ let out=`<section class="explore-panel"><div class="resulttop"><h2>🧭 Explore ${escapeHTML(dest)}</h2><p>Select the places you want to visit. Add meals and local transport amounts if you want them included in your budget.</p></div>`;
  for(let d=1;d<=days;d++){
   out+=`<div class="day-explore" id="explore-day-${d}">
   <h3>Day ${d} – Choose your places</h3>
@@ -293,7 +300,6 @@ function renderExplore(dest,days){
  }
  return out+`</section>`;
 }
-
 function openCategory(day,category){
  const dest=document.getElementById('to').value.trim();
  const q=categoryQuery(category,dest);
@@ -303,27 +309,20 @@ function openCategory(day,category){
  <div class="explore-search">
  <a target="_blank" rel="noopener" href="${mapsSearch(q)}">Open Google Maps results ↗</a>
  <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("top "+q)}">Search web suggestions ↗</a>
- </div>
- <span class="small-note">Search results are external links. Check the place details before visiting.</span>`;
+ </div><span class="small-note">Search results are external links. Check place details before visiting.</span>`;
 }
-
 function addPlace(day){
  const name=document.getElementById('place-name-'+day).value.trim();
  const time=document.getElementById('place-time-'+day).value;
  const dest=document.getElementById('to').value.trim();
- if(!name){alert("Please enter the place name you selected.");return;}
-
+ if(!name){alert("Please enter the place name you selected.");return}
  const list=document.getElementById('saved-places-'+day);
  const previousPlaces=list.querySelectorAll('.saved-place');
  const idx=previousPlaces.length+1;
- const id="d"+day+"p"+Date.now()+Math.floor(Math.random()*1000);
  const card=document.createElement('div');
  card.className='saved-place';
- card.dataset.placeId=id;
  card.dataset.placeName=name;
-
  let foodQuery=time==="Morning"?"breakfast tiffin":time==="Afternoon"?"lunch restaurants":time==="Evening"?"cafes snacks":"dinner restaurants";
-
  card.innerHTML=`
  <strong>${idx===1?"First place":idx===2?"Second place":idx+" place"} · ${escapeHTML(name)}</strong>
  <span class="small-note">${escapeHTML(time)}</span>
@@ -332,18 +331,13 @@ function addPlace(day){
  <a target="_blank" rel="noopener" href="${mapsSearch("hotels near "+name+" "+dest)}">🏨 Nearby hotels</a>
  <a target="_blank" rel="noopener" href="${mapsSearch(foodQuery+" near "+name+" "+dest)}">🍽 Nearby food options</a>
  </div>
-
  <div class="meal-panel">
- <h4>🍽 Set your food amount per person (optional)</h4>
+ <h4>🍽 Food amount per person (optional)</h4>
  <div class="meal-grid">
-  <div><label>BREAKFAST ₹ / PERSON</label><input class="meal-input" data-meal="Breakfast" type="number" min="0" placeholder="Skip if not needed" oninput="updateExpenseSummary()"></div>
-  <div><label>LUNCH ₹ / PERSON</label><input class="meal-input" data-meal="Lunch" type="number" min="0" placeholder="Skip if not needed" oninput="updateExpenseSummary()"></div>
-  <div><label>DINNER ₹ / PERSON</label><input class="meal-input" data-meal="Dinner" type="number" min="0" placeholder="Skip if not needed" oninput="updateExpenseSummary()"></div>
- </div>
- <div class="meal-total">This place food total: <span class="place-food-total">₹0</span></div>
- </div>`;
-
- // Create a journey from the previously selected place to this new place.
+  <div><label>BREAKFAST ₹ / PERSON</label><input class="meal-input" type="number" min="0" placeholder="Optional" oninput="updateExpenseSummary()"></div>
+  <div><label>LUNCH ₹ / PERSON</label><input class="meal-input" type="number" min="0" placeholder="Optional" oninput="updateExpenseSummary()"></div>
+  <div><label>DINNER ₹ / PERSON</label><input class="meal-input" type="number" min="0" placeholder="Optional" oninput="updateExpenseSummary()"></div>
+ </div><div class="meal-total">This place food total: <span class="place-food-total">₹0</span></div></div>`;
  if(previousPlaces.length>0){
   const previous=previousPlaces[previousPlaces.length-1];
   const previousName=previous.dataset.placeName;
@@ -352,59 +346,40 @@ function addPlace(day){
   journey.innerHTML=`
    <h4>🚍 Journey: ${escapeHTML(previousName)} → ${escapeHTML(name)}</h4>
    <div class="journey-grid">
-    <div><label>TRANSPORT OPTION</label>
-     <select class="journey-mode" onchange="updateJourneyLink(this)">
-      <option value="">Choose transport (optional)</option>
-      <option>Bus</option><option>Metro</option><option>Train</option>
-      <option>Auto</option><option>Cab</option><option>Own vehicle</option><option>Walking</option><option>Other</option>
-     </select>
-    </div>
-    <div><label>AMOUNT ₹ (OPTIONAL)</label>
-     <input class="journey-amount" type="number" min="0" placeholder="Leave blank if unknown" oninput="updateExpenseSummary()">
-    </div>
-    <div><label>AMOUNT TYPE</label>
-     <select class="journey-type" onchange="updateExpenseSummary()">
-      <option value="person">Per person</option><option value="ride">Per ride / total</option>
-     </select>
-    </div>
+    <div><label>TRANSPORT OPTION</label><select class="journey-mode" onchange="updateJourneyLink(this)">
+      <option value="">Choose transport</option><option>Bus</option><option>Metro</option><option>Train</option><option>Auto</option><option>Cab</option><option>Own vehicle</option><option>Walking</option><option>Other</option>
+     </select></div>
+    <div><label>AMOUNT ₹ (OPTIONAL)</label><input class="journey-amount" type="number" min="0" placeholder="Enter fare" oninput="updateExpenseSummary()"></div>
+    <div><label>AMOUNT TYPE</label><select class="journey-type" onchange="updateExpenseSummary()"><option value="person">Per person</option><option value="ride">Per ride / total</option></select></div>
    </div>
    <div class="journey-links">
     <a class="journey-map" target="_blank" rel="noopener" href="${mapsDirections(previousName+" "+dest,name+" "+dest,"Bus")}">🗺️ Directions & route ↗</a>
-    <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("bus metro transport from "+previousName+" to "+name+" "+dest)}">🔎 Search local transport ↗</a>
+    <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("local transport from "+previousName+" to "+name+" "+dest)}">🔎 Search local transport ↗</a>
    </div>
-   <p class="small-note">Choose a transport mode and check available routes, timings and fares. Enter the amount only if you want it counted in your budget.</p>
-  `;
+   <p class="small-note">Choose a transport mode, check available routes and fares, then enter the amount to include it in your budget. Empty amount is not treated as free.</p>`;
   card.appendChild(journey);
  }
-
  list.appendChild(card);
  document.getElementById('place-name-'+day).value="";
  updateExpenseSummary();
 }
-
 function updateJourneyLink(select){
  const panel=select.closest('.journey-panel');
  const card=select.closest('.saved-place');
- const dayList=card.parentElement;
- const cards=Array.from(dayList.querySelectorAll('.saved-place'));
+ const cards=Array.from(card.parentElement.querySelectorAll('.saved-place'));
  const index=cards.indexOf(card);
  const previous=cards[index-1];
  if(!previous)return;
- const from=previous.dataset.placeName+" "+document.getElementById('to').value;
- const to=card.dataset.placeName+" "+document.getElementById('to').value;
- const mode=select.value||"Bus";
- panel.querySelector('.journey-map').href=mapsDirections(from,to,mode);
+ const dest=document.getElementById('to').value;
+ panel.querySelector('.journey-map').href=mapsDirections(previous.dataset.placeName+" "+dest,card.dataset.placeName+" "+dest,select.value||"Bus");
  updateExpenseSummary();
 }
-
 function calculateFood(){
  let total=0;
  document.querySelectorAll('.saved-place').forEach(card=>{
   let placeTotal=0;
   card.querySelectorAll('.meal-input').forEach(input=>{
-   if(input.value!==""&&Number(input.value)>=0){
-    placeTotal+=Number(input.value)*currentTravellerCount;
-   }
+   if(input.value!==""&&Number(input.value)>=0)placeTotal+=Number(input.value)*currentTravellerCount;
   });
   const display=card.querySelector('.place-food-total');
   if(display)display.textContent=money(placeTotal);
@@ -412,27 +387,28 @@ function calculateFood(){
  });
  return total;
 }
-
 function calculateLocalTransport(){
  let total=0;
  document.querySelectorAll('.journey-panel').forEach(panel=>{
-  const amountInput=panel.querySelector('.journey-amount');
-  const type=panel.querySelector('.journey-type').value;
-  if(amountInput.value!==""&&Number(amountInput.value)>=0){
-   const amount=Number(amountInput.value);
-   total+=type==="person"?amount*currentTravellerCount:amount;
+  const input=panel.querySelector('.journey-amount');
+  if(input.value!==""&&Number(input.value)>=0){
+   total+=Number(input.value)*(panel.querySelector('.journey-type').value==="person"?currentTravellerCount:1);
   }
  });
  return total;
 }
-
+function updateHotelTotal(){
+ const amount=Number(document.getElementById('hotelAmount')?.value)||0;
+ hotelTotal=amount>0?amount:0;
+ const display=document.getElementById('hotel-total-display');
+ if(display)display.textContent=money(hotelTotal);
+ updateExpenseSummary();
+}
 function addExpense(){
  const name=document.getElementById('expense-name').value.trim();
  const category=document.getElementById('expense-category').value;
  const amount=Number(document.getElementById('expense-amount').value);
- if(!name||!Number.isFinite(amount)||amount<=0){
-  alert("Enter an expense name and a valid amount.");return;
- }
+ if(!name||!Number.isFinite(amount)||amount<=0){alert("Enter an expense name and a valid amount.");return}
  expenseTotal+=amount;
  const row=document.createElement('div');
  row.className='budgetrow';
@@ -442,46 +418,59 @@ function addExpense(){
  document.getElementById('expense-amount').value="";
  updateExpenseSummary();
 }
-
 function updateExpenseSummary(){
  foodTotal=calculateFood();
  localTransportTotal=calculateLocalTransport();
- const spent=expenseTotal+currentTransportCost+foodTotal+localTransportTotal;
+ updateHotelTotalNoLoop();
+ const spent=expenseTotal+currentTransportCost+returnTransportCost+hotelTotal+foodTotal+localTransportTotal;
  const remaining=currentBudget-spent;
-
- const set=(id,value)=>{
-  const el=document.getElementById(id);
-  if(el)el.textContent=value;
- };
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value};
  set('expense-food',money(foodTotal));
  set('expense-local',money(localTransportTotal));
  set('expense-other',money(expenseTotal));
  set('expense-transport',money(currentTransportCost));
+ set('expense-return',money(returnTransportCost));
+ set('expense-hotel',money(hotelTotal));
  set('expense-spent',money(spent));
  set('expense-remaining',money(remaining));
-
  const remainingEl=document.getElementById('expense-remaining');
  if(remainingEl)remainingEl.style.color=remaining<0?"#b42318":"#176b50";
-
- const bookingTotal=document.getElementById('booking-travel-total');
- if(bookingTotal)bookingTotal.textContent=money(currentTransportCost);
- const fareTotal=document.getElementById('fare-total');
- if(fareTotal)fareTotal.textContent=money(currentTransportCost);
+ set('booking-travel-total',money(currentTransportCost));
+ set('fare-total',money(currentTransportCost));
+ set('return-fare-total',money(returnTransportCost));
 }
-
+function updateHotelTotalNoLoop(){
+ const input=document.getElementById('hotelAmount');
+ if(input)hotelTotal=Math.max(0,Number(input.value)||0);
+ const display=document.getElementById('hotel-total-display');
+ if(display)display.textContent=money(hotelTotal);
+}
 function updateActualFare(){
  const input=document.getElementById('actualFare');
  const fare=Number(input?.value);
- if(!input||input.value===""||!Number.isFinite(fare)||fare<0){
-  alert("Enter the actual one-person fare shown on the booking website.");return;
- }
- // Existing ₹50 per traveller buffer is retained from the earlier version.
+ if(!input||input.value===""||!Number.isFinite(fare)||fare<0){alert("Enter the actual one-person fare.");return}
  currentTransportCost=(fare+50)*currentTravellerCount;
  const perPerson=document.getElementById('fare-per-person');
  if(perPerson)perPerson.textContent=money(fare+50);
  updateExpenseSummary();
 }
-
+function updateReturnFare(){
+ const input=document.getElementById('returnFare');
+ const fare=Number(input?.value);
+ if(!input||input.value===""||!Number.isFinite(fare)||fare<0){alert("Enter the actual return ticket fare per person.");return}
+ returnTravellerCount=Number(document.getElementById('returnPeople').value)||currentTravellerCount;
+ returnTransportCost=(fare+50)*returnTravellerCount;
+ const per=document.getElementById('return-fare-per-person');
+ if(per)per.textContent=money(fare+50);
+ updateExpenseSummary();
+}
+function updateReturnMode(){
+ const mode=document.getElementById('returnMode').value;
+ const from=document.getElementById('to').value.trim();
+ const to=document.getElementById('from').value.trim();
+ const links=document.getElementById('returnLinks');
+ if(links)links.innerHTML=returnBookingLinks(from,to,mode);
+}
 function makePlan(){
  const dest=document.getElementById('to').value.trim();
  const from=document.getElementById('from').value.trim()||"your starting city";
@@ -490,92 +479,155 @@ function makePlan(){
  const people=document.getElementById('people').value;
  const mode=document.getElementById('mode').value;
  const count=travellerCount();
-
- if(!dest){alert("Please enter a destination, or choose one from Popular destinations.");return;}
- if(budget<=0){alert("Please enter your total trip budget.");return;}
-
+ if(!dest){alert("Please enter a destination, or choose one from Popular destinations.");return}
+ if(budget<=0){alert("Please enter your total trip budget.");return}
  currentBudget=budget;
  currentTravellerCount=count;
- expenseTotal=0;
- currentTransportCost=0;
- localTransportTotal=0;
- foodTotal=0;
- placeCounters={};
+ returnTravellerCount=count;
+ expenseTotal=0;currentTransportCost=0;returnTransportCost=0;
+ localTransportTotal=0;foodTotal=0;hotelTotal=0;
 
  const result=document.getElementById('results');
  result.innerHTML=`
- <div class="resulttop">
- <h2>Your ${days}-day ${escapeHTML(dest)} trip ✨</h2>
- <p>Starting from ${escapeHTML(from)} · ${escapeHTML(people)} · Travel style: ${escapeHTML(mode)}</p>
+ <div class="resulttop"><h2>Your ${days}-day ${escapeHTML(dest)} trip ✨</h2>
+ <p>Starting from ${escapeHTML(from)} · ${escapeHTML(people)} · Outbound travel: ${escapeHTML(mode)}</p></div>`;
+
+ if(["Train","Bus","Flight"].includes(mode)){
+  const time=selected("timeBand","Not selected");
+  const type=mode==="Train"?(document.getElementById('trainClass')?.value||""):(mode==="Bus"?(document.getElementById('busType')?.value||""):(document.getElementById('flightClass')?.value||""));
+  result.innerHTML+=`<div class="budget">
+   <h3>${mode==="Train"?"🚆 Train booking":mode==="Bus"?"🚌 Bus booking":"✈️ Flight booking"} · Going journey</h3>
+   <div class="budgetrow"><span>Preferred time</span><b>${escapeHTML(time)}</b></div>
+   <div class="budgetrow"><span>Class / type</span><b>${escapeHTML(type)}</b></div>
+   <div class="transport-links">${transportSearchLinks(from,dest,mode)}</div>
+   <p class="transport-hint">Enter the actual fare per person. A ₹50 planning buffer is added per traveller.</p>
+   <div class="fare-update"><input id="actualFare" type="number" min="0" placeholder="Actual one-way fare per person ₹"><button type="button" onclick="updateActualFare()">Update going fare</button></div>
+   <div class="budgetrow"><span>Per-person amount including buffer</span><b id="fare-per-person">Not entered</b></div>
+   <div class="budgetrow total"><span>Going ticket total (${count} travellers)</span><b id="fare-total">₹0</b></div>
+  </div>`;
+ }else if(mode==="Own vehicle"){
+  const km=Number(document.getElementById('distance')?.value)||0;
+  const mileage=Number(document.getElementById('mileage')?.value)||0;
+  const price=Number(document.getElementById('fuelPrice')?.value)||0;
+  const toll=Number(document.getElementById('toll')?.value)||0;
+  const fuel=km>0&&mileage>0&&price>0?(km*2/mileage)*price:0;
+  currentTransportCost=fuel+toll;
+  result.innerHTML+=`<div class="budget"><h3>🚗 Round-trip road estimate</h3>
+   <div class="budgetrow"><span>Round-trip fuel cost</span><b>${money(fuel)}</b></div>
+   <div class="budgetrow"><span>Round-trip toll</span><b>${money(toll)}</b></div>
+   <div class="budgetrow total"><span>Estimated travel cost</span><b>${money(currentTransportCost)}</b></div>
+   <div class="transport-links">${transportSearchLinks(from,dest,mode)}</div>
+  </div>`;
+ }else{
+  result.innerHTML+=`<div class="budget"><h3>🧭 Choose your travel option</h3><p class="small-note">You selected Any / suggest best. Compare train, bus or flight options using the search links. Add your chosen fare under expenses if needed.</p>
+  <div class="transport-links">
+   <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(from+" to "+dest+" train fare")}">Search trains ↗</a>
+   <a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(from+" to "+dest+" bus fare")}">Search buses ↗</a>
+   <a target="_blank" rel="noopener" href="https://www.google.com/travel/flights?q=${encodeURIComponent(from+" to "+dest)}">Search flights ↗</a>
+  </div></div>`;
+ }
+
+ // Arrival point and nearby hotel search
+ result.innerHTML+=`
+ <div class="budget">
+  <h3>📍 Arrival station / bus stop</h3>
+  <p class="small-note">Enter the exact station, airport or bus stop where you will arrive. Example: Visakhapatnam Railway Station.</p>
+  <div class="field"><label>WHERE WILL YOU GET DOWN?</label><input id="arrivalPoint" placeholder="e.g. Visakhapatnam Railway Station"></div>
+  <div class="hotel-links">
+   <a href="#" onclick="searchArrivalHotels();return false;">🏨 Find nearby hotels on Google Maps ↗</a>
+   <a href="#" onclick="searchArrivalFood();return false;">🍽 Find nearby food ↗</a>
+   <a href="#" onclick="searchArrivalRoute();return false;">🗺️ Directions to destination ↗</a>
+  </div>
+  <p class="small-note">These links open Google Maps search results for the arrival point you enter. Check hotel distance, availability and price before choosing.</p>
  </div>`;
 
- if(mode!=="Any / suggest best"){
-  const time=selected("timeBand","Not selected");
-  const classOrType=mode==="Train"?(document.getElementById('trainClass')?.value||""):(mode==="Bus"?(document.getElementById('busType')?.value||""):(mode==="Flight"?(document.getElementById('flightClass')?.value||""):""));
-  const bookingLinks=transportSearchLinks(from,dest,mode);
+ // Hotel total amount
+ result.innerHTML+=`
+ <div class="budget">
+  <h3>🏨 Hotel / stay details</h3>
+  <p class="small-note">Hotel cost is entered as one total amount for the entire stay. It is NOT multiplied by the number of travellers.</p>
+  <div class="hotel-grid">
+   <div class="field"><label>HOTEL NAME (OPTIONAL)</label><input id="hotelName" placeholder="Enter selected hotel name"></div>
+   <div class="field"><label>HOTEL LOCATION (OPTIONAL)</label><input id="hotelLocation" placeholder="Area / address"></div>
+   <div class="field"><label>NUMBER OF ROOMS (OPTIONAL)</label><input id="hotelRooms" type="number" min="1" placeholder="e.g. 1"></div>
+   <div class="field"><label>NUMBER OF NIGHTS</label><input id="hotelNights" type="number" min="0" value="${Math.max(0,days-1)}"></div>
+   <div class="field full"><label>TOTAL HOTEL AMOUNT FOR ALL NIGHTS (₹)</label><input id="hotelAmount" type="number" min="0" placeholder="Enter total hotel bill" oninput="updateExpenseSummary()"></div>
+  </div>
+  <div class="budgetrow total"><span>Total hotel cost</span><b id="hotel-total-display">₹0</b></div>
+ </div>`;
 
-  if(["Train","Bus","Flight"].includes(mode)){
-   result.innerHTML+=`
-   <div class="budget">
-    <h3>${mode==="Train"?"🚆 Train booking":mode==="Bus"?"🚌 Bus booking":"✈️ Flight booking"}</h3>
-    <div class="budgetrow"><span>Preferred time</span><b>${escapeHTML(time)}</b></div>
-    <div class="budgetrow"><span>Class / type</span><b>${escapeHTML(classOrType)}</b></div>
-    <div class="transport-links">${bookingLinks}</div>
-    <p class="transport-hint">Open a booking link, check the same route/date/class and enter the actual fare per person below. A ₹50 buffer is added per traveller.</p>
-    <div class="fare-update">
-     <input id="actualFare" type="number" min="0" step="1" placeholder="Actual ticket fare per person ₹">
-     <button type="button" onclick="updateActualFare()">Update travel cost</button>
-    </div>
-    <div class="budgetrow"><span>Per-person total (fare + ₹50)</span><b id="fare-per-person">Not entered</b></div>
-    <div class="budgetrow total"><span>Total travel cost for ${count} traveller(s)</span><b id="fare-total">₹0</b></div>
-    <div class="budgetrow"><span>Travel cost added to budget</span><b id="booking-travel-total">₹0</b></div>
-   </div>`;
-  }else if(mode==="Own vehicle"){
-   const km=Number(document.getElementById('distance')?.value)||0;
-   const mileage=Number(document.getElementById('mileage')?.value)||0;
-   const price=Number(document.getElementById('fuelPrice')?.value)||0;
-   const toll=Number(document.getElementById('toll')?.value)||0;
-   const fuel=km>0&&mileage>0&&price>0?(km*2/mileage)*price:0;
-   currentTransportCost=fuel+toll;
-   result.innerHTML+=`
-   <div class="budget">
-    <h3>🚗 Road trip estimate</h3>
-    <div class="budgetrow"><span>Round-trip fuel cost</span><b>${money(fuel)}</b></div>
-    <div class="budgetrow"><span>Round-trip toll</span><b>${money(toll)}</b></div>
-    <div class="budgetrow total"><span>Travel cost</span><b>${money(currentTransportCost)}</b></div>
-    <div class="transport-links">${bookingLinks}</div>
-   </div>`;
-  }
- }
+ // Return journey
+ result.innerHTML+=`
+ <div class="return-box">
+  <h3>🔁 Return journey · ${escapeHTML(dest)} to ${escapeHTML(from)}</h3>
+  <div class="return-grid">
+   <div><label>RETURN TRAVEL DATE</label><input id="returnDate" type="date"></div>
+   <div><label>RETURN TRAVELLERS</label><select id="returnPeople" onchange="returnTravellerCount=Number(this.value);"><option value="${count}" selected>${count} travellers</option><option value="1">1 traveller</option><option value="2">2 travellers</option><option value="3">3 travellers</option><option value="4">4 travellers</option><option value="5">5 travellers</option><option value="6">6 travellers</option></select></div>
+   <div><label>RETURN TRAVEL MODE</label><select id="returnMode" onchange="updateReturnMode()"><option value="Train">Train</option><option value="Bus">Bus</option><option value="Flight">Flight</option></select></div>
+   <div><label>RETURN TIME PREFERENCE</label><select id="returnTime"><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option></select></div>
+  </div>
+  <div id="returnLinks" class="transport-links">${returnBookingLinks(dest,from,"Train")}</div>
+  <p class="small-note">Check the return fare on the booking website. Enter the actual return ticket fare per person. A ₹50 planning buffer is added per return traveller.</p>
+  <div class="return-fare">
+   <input id="returnFare" type="number" min="0" placeholder="Actual return fare per person ₹">
+   <button type="button" onclick="updateReturnFare()">Update return fare</button>
+  </div>
+  <div class="budgetrow"><span>Return amount per person including buffer</span><b id="return-fare-per-person">Not entered</b></div>
+  <div class="budgetrow total"><span>Return ticket total</span><b id="return-fare-total">₹0</b></div>
+ </div>`;
 
  result.innerHTML+=renderExplore(dest,days);
 
  result.innerHTML+=`
  <div class="budget">
-  <h3>💰 Add your trip expenses</h3>
-  <p class="small-note">Place-wise food and local transport amounts are calculated automatically when you enter them above. Add hotel, entry tickets, shopping and other expenses here.</p>
+  <h3>💰 Add other trip expenses</h3>
+  <p class="small-note">Hotel, food, local transport and ticket fares have their own sections. Add entry tickets, shopping and other costs here.</p>
   <div class="expense-form">
-   <input id="expense-name" placeholder="Expense name (e.g. hotel)">
-   <select id="expense-category">
-    <option>Hotel / stay</option><option>Entry tickets</option><option>Shopping</option><option>Other</option>
-   </select>
+   <input id="expense-name" placeholder="Expense name (e.g. museum ticket)">
+   <select id="expense-category"><option>Entry tickets</option><option>Shopping</option><option>Other</option></select>
    <input id="expense-amount" type="number" min="1" placeholder="Amount ₹">
    <button type="button" onclick="addExpense()">+ Add</button>
   </div>
   <div id="expense-list"></div>
   <div class="expense-summary">
-   <div class="budgetrow"><span>Starting travel cost</span><b id="expense-transport">${money(currentTransportCost)}</b></div>
+   <div class="budgetrow"><span>Going travel cost</span><b id="expense-transport">${money(currentTransportCost)}</b></div>
+   <div class="budgetrow"><span>Return travel cost</span><b id="expense-return">₹0</b></div>
+   <div class="budgetrow"><span>Hotel total</span><b id="expense-hotel">₹0</b></div>
    <div class="budgetrow"><span>Place-wise food</span><b id="expense-food">₹0</b></div>
    <div class="budgetrow"><span>Place-to-place transport</span><b id="expense-local">₹0</b></div>
    <div class="budgetrow"><span>Other expenses</span><b id="expense-other">₹0</b></div>
-   <div class="budgetrow total"><span>Total spent</span><b id="expense-spent">${money(currentTransportCost)}</b></div>
+   <div class="budgetrow total"><span>Total trip cost</span><b id="expense-spent">${money(currentTransportCost)}</b></div>
    <div class="budgetrow"><span>Budget remaining</span><b id="expense-remaining">${money(budget-currentTransportCost)}</b></div>
   </div>
- </div>`;
+ </div>
+ <button class="pdf-button no-print" type="button" onclick="downloadTripPDF()">📄 Download Trip PDF / Save as PDF</button>
+ <p class="small-note no-print">On the print screen, choose “Save as PDF” to save your trip plan as a PDF file.</p>`;
 
  result.classList.add('show');
  result.scrollIntoView({behavior:'smooth',block:'start'});
  updateExpenseSummary();
+}
+
+function searchArrivalHotels(){
+ const point=document.getElementById('arrivalPoint')?.value.trim();
+ const dest=document.getElementById('to').value.trim();
+ if(!point){alert("First enter your arrival station or bus stop.");return}
+ window.open(mapsSearch("hotels near "+point+" "+dest),"_blank","noopener");
+}
+function searchArrivalFood(){
+ const point=document.getElementById('arrivalPoint')?.value.trim();
+ const dest=document.getElementById('to').value.trim();
+ if(!point){alert("First enter your arrival station or bus stop.");return}
+ window.open(mapsSearch("restaurants near "+point+" "+dest),"_blank","noopener");
+}
+function searchArrivalRoute(){
+ const point=document.getElementById('arrivalPoint')?.value.trim();
+ const dest=document.getElementById('to').value.trim();
+ if(!point){alert("First enter your arrival station or bus stop.");return}
+ window.open("https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(point)+"&destination="+encodeURIComponent(dest),"_blank","noopener");
+}
+function downloadTripPDF(){
+ window.print();
 }
 </script>
 </body>
