@@ -5,11 +5,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google-site-verification" content="4jANYBCIl2vX143Kt74s06eidRjYAhOzIpwIrCvCO74" />
-<title>TripMate — Plan your next adventure</title>
+
+<title>DAM Tour – Plan Your Next Adventure</title>
+<meta name="description" content="Plan your trips, explore destinations, compare travel options and estimate your travel budget with DAM Tour.">
+<meta name="theme-color" content="#176b50">
+<meta property="og:site_name" content="DAM Tour">
+<meta property="og:title" content="DAM Tour – Plan Your Next Adventure">
+<meta property="og:description" content="Plan your trips, explore destinations, compare travel options and estimate your travel budget with DAM Tour.">
+<meta property="og:type" content="website">
+
+<link rel="icon" type="image/png" sizes="256x256" href="/dam-tour-favicon.png">
+<link rel="apple-touch-icon" href="/dam-tour-favicon.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "DAM Tour",
+  "alternateName": "DAM",
+  "url": "https://tripmate-flax-mu.vercel.app/"
+}
+</script>
+
 <style>
 :root{--green:#176b50;--green2:#22845f;--ink:#17231d;--muted:#718078;--line:#e8eee9;--cream:#f6f8f5;--white:#fff}
 *{box-sizing:border-box}html{min-height:100%;overflow-y:auto;scroll-padding-bottom:150px}body{margin:0;min-height:100vh;background:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink);padding-bottom:calc(150px + env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.wrap{width:min(1060px,calc(100% - 30px));margin:auto}nav{height:66px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:850;font-size:22px;color:var(--green);display:flex;align-items:center;gap:9px}.logo{width:34px;height:34px;background:#e1f1e8;border-radius:11px;display:grid;place-items:center}.navright{font-size:13px;color:#65756c}.navright button{background:white;color:var(--green);border:1px solid var(--line);padding:9px 13px}
+.wrap{width:min(1060px,calc(100% - 30px));margin:auto}nav{height:66px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:850;font-size:22px;color:var(--green);display:flex;align-items:center;gap:9px}.logo{width:34px;height:34px;background:#e1f1e8;border-radius:11px;display:grid;place-items:center}.logo img{width:25px;height:25px;object-fit:contain;display:block}.navright{font-size:13px;color:#65756c}.navright button{background:white;color:var(--green);border:1px solid var(--line);padding:9px 13px}
 .screen{display:none;padding:10px 0 calc(150px + env(safe-area-inset-bottom))}.screen.active{display:block}.hero{text-align:center;padding:30px 0 22px}.eyebrow{display:inline-block;background:#e6f3eb;color:var(--green);padding:7px 12px;border-radius:30px;font-size:12px;font-weight:700}h1{font-size:clamp(30px,5vw,46px);line-height:1.12;margin:14px 0 10px;font-weight:850}.hero p,.muted{color:var(--muted);font-size:14px;line-height:1.55}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 8px 28px rgba(27,54,39,.035)}.card h2,.card h3{margin:0 0 10px}.section-head{margin:24px 0 12px}.section-head h2{font-size:20px;margin:0}.section-head p{font-size:13px;color:var(--muted);margin:5px 0}.field{border:1px solid #e4eae5;border-radius:12px;padding:10px 12px;background:white;min-width:0}.field label,.field-label{display:block;font-size:10px;color:#78867d;font-weight:800;margin-bottom:6px;letter-spacing:.3px}.field input,.field select,.field textarea{width:100%;border:0;outline:0;background:transparent;color:#203027;font:inherit;font-size:14px;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}button{border:0;border-radius:11px;background:var(--green);color:white;font-weight:750;font-size:13px;padding:12px 15px;cursor:pointer}button:hover{background:#10553f}.secondary{background:#eef5f0;color:var(--green)}.secondary:hover{background:#e0eee5}.actions{display:flex;gap:9px;margin-top:14px}.actions button{flex:1}.destinations{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.dest{border-radius:15px;overflow:hidden;background:white;border:1px solid var(--line);cursor:pointer}.dest img{width:100%;height:120px;object-fit:cover;display:block}.dest-info{padding:10px 12px}.dest-info strong{font-size:14px}.dest-info small{display:block;color:var(--muted);margin-top:3px;font-size:11px}
 .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;justify-content:space-around;align-items:center;min-height:76px;height:auto;padding:6px 5px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #e5ece6;box-shadow:0 -5px 22px rgba(20,50,32,.08);backdrop-filter:blur(12px)}.tab{flex:1;max-width:115px;height:58px;padding:5px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:transparent;color:#78867d;border-radius:12px;font-size:10px}.tab.active{background:#eaf4ed;color:var(--green)}.tab-icon{font-size:19px;line-height:1}.tab-label{font-size:10px}
 .stepbar{display:flex;gap:4px;margin:15px 0 20px}.step{flex:1;text-align:center;font-size:10px;color:#87938b}.step b{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#e9eee9;margin:0 auto 5px}.step.active{color:var(--green);font-weight:800}.step.active b,.step.done b{background:var(--green);color:#fff}.step-panel{display:none}.step-panel.active{display:block}.hint{font-size:11px;color:#7b8981;line-height:1.5;margin:9px 0}.choice-row{display:flex;flex-wrap:wrap;gap:8px}.choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:white;font-size:12px}.choice input{accent-color:var(--green)}.link-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.link-row a,.place-links a{display:inline-block;background:#eef5f0;color:var(--green);border-radius:9px;padding:9px 11px;text-decoration:none;font-size:12px;font-weight:700}.place-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px}.place-form input,.place-form select,.expense-form input,.expense-form select,.journey-grid input,.journey-grid select{min-width:0;width:100%;border:1px solid #e4eae5;border-radius:10px;padding:10px;font:inherit;font-size:13px;background:#fff}.category-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.category-btn{background:#eef5f0;color:var(--green);border:1px solid #dcebe1;padding:9px 11px;font-size:12px}.category-btn.active{background:var(--green);color:#fff}.category-box{background:#fbfdfb;border:1px solid #e4ece5;border-radius:13px;padding:12px;margin-top:10px}.mini-photos{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}.mini-photos img{width:100%;height:100px;object-fit:cover;border-radius:10px}.result-list a{display:block;padding:10px 2px;border-top:1px solid #edf1ed;color:var(--green);font-size:13px;text-decoration:none}.saved-place{padding:12px 0;border-top:1px solid #eef2ee;font-size:13px}.saved-place strong{display:block;margin-bottom:5px}.place-links{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}.place-links a{font-size:11px}.meal-panel,.journey-panel{background:#f7faf7;border:1px solid #e4ece5;border-radius:12px;padding:11px;margin-top:10px}.meal-grid,.journey-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.meal-grid label,.journey-grid label{font-size:10px;color:#718078;font-weight:700;display:block;margin-bottom:5px}.meal-grid input{width:100%;border:1px solid #e4eae5;border-radius:9px;padding:9px}.expense-form{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:8px}.amount-preview{display:block;margin-top:7px;padding:7px 9px;border-radius:8px;background:#f0f7f2;color:#176b50;font-size:11px;font-weight:750;line-height:1.4}.summary-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eef2ee;font-size:13px}.summary-row.total{font-weight:850;color:var(--green)}.profile-avatar{width:66px;height:66px;border-radius:20px;background:#e6f3eb;color:var(--green);display:grid;place-items:center;font-size:28px;margin-bottom:12px}.profile-item{display:flex;justify-content:space-between;gap:10px;padding:13px 0;border-top:1px solid #edf1ed;font-size:13px}.profile-item span:last-child{color:var(--muted)}.coming{text-align:center;max-width:650px;margin:25px auto}.coming img{width:100%;max-height:270px;object-fit:cover;border-radius:18px}.badge{display:inline-block;background:#e6f3eb;color:var(--green);padding:7px 12px;border-radius:30px;font-size:11px;font-weight:800}.hidden{display:none!important}footer{text-align:center;color:#8a968e;font-size:12px;padding:25px 0}
@@ -19,7 +40,7 @@
 </head>
 <body>
 <div class="wrap">
-<nav><div class="brand"><span class="logo">✦</span> TripMate</div><div class="navright"><button class="secondary" onclick="showScreen('tripScreen')">Plan a trip ↗</button></div></nav>
+<nav><div class="brand"><span class="logo"><img src="/dam-tour-favicon.png" alt="DAM Tour logo"></span> DAM Tour</div><div class="navright"><button class="secondary" onclick="showScreen('tripScreen')">Plan a trip ↗</button></div></nav>
 
 <!-- HOME -->
 <section id="homeScreen" class="screen active">
@@ -46,9 +67,9 @@
   <div class="dest" onclick="chooseCity('Kerala')"><img loading="lazy" src="https://images.unsplash.com/photo-1602216056096-3b40cc5b4b0e?auto=format&fit=crop&w=600&q=70" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70'" alt="Kerala nature and backwaters"><div class="dest-info"><strong>Kerala</strong><small>Nature & backwaters</small></div></div>
 
  </div>
- <div class="section-head"><h2>Why TripMate?</h2><p>Simple tools for a better-planned journey</p></div>
+ <div class="section-head"><h2>Why DAM Tour?</h2><p>Simple tools for a better-planned journey</p></div>
  <div class="card"><div class="summary-row">🧭 Choose the places you want to visit</div><div class="summary-row">💰 Estimate your trip expenses</div><div class="summary-row">📄 Save your trip plan as PDF</div></div>
- <footer>Made for curious travellers · TripMate</footer>
+ <footer>Made for curious travellers · DAM Tour</footer>
 </section>
 
 <!-- TRIP WIZARD -->
@@ -92,7 +113,7 @@
    </div>
    <div class="link-row" id="returnLinks"></div>
   </div>
-  <p class="hint">A ₹50 planning buffer is added per traveller when you enter a fare. Booking links open external websites; TripMate does not book tickets.</p>
+  <p class="hint">A ₹50 planning buffer is added per traveller when you enter a fare. Booking links open external websites; DAM Tour does not book tickets.</p>
   <div class="actions"><button class="secondary" onclick="nextStep(1)">← Back</button><button onclick="nextStep(3)">Next: Stay →</button></div>
  </div>
 
@@ -153,20 +174,20 @@
 
 <!-- PROFILE -->
 <section id="profileScreen" class="screen">
- <div class="section-head"><h2>👤 My Profile</h2><p>Your simple TripMate profile. No account or login required.</p></div>
+ <div class="section-head"><h2>👤 My Profile</h2><p>Your simple DAM Tour profile. No account or login required.</p></div>
  <div class="card">
   <div class="profile-avatar">✦</div>
-  <h2 id="profileGreeting">Welcome to TripMate</h2>
+  <h2 id="profileGreeting">Welcome to DAM Tour</h2>
   <p class="muted">Add your name to make your travel space feel personal.</p>
   <div class="field" style="margin-top:14px"><label>YOUR NAME</label><input id="profileName" placeholder="Enter your name" maxlength="40"></div>
   <div class="actions"><button onclick="saveProfile()">Save Name</button><button class="secondary" onclick="editProfile()">Edit</button></div>
  </div>
  <div class="card">
-  <h3>About TripMate</h3><p class="muted">TripMate helps you compare travel options, choose places to visit, record hotel and food costs, add local transport expenses and estimate your trip budget.</p>
-  <div class="profile-item"><span>App</span><span>TripMate</span></div><div class="profile-item"><span>Version</span><span>1.1</span></div><div class="profile-item"><span>Login</span><span>Not required</span></div>
+  <h3>About DAM Tour</h3><p class="muted">DAM Tour helps you compare travel options, choose places to visit, record hotel and food costs, add local transport expenses and estimate your trip budget.</p>
+  <div class="profile-item"><span>App</span><span>DAM Tour</span></div><div class="profile-item"><span>Version</span><span>1.1</span></div><div class="profile-item"><span>Login</span><span>Not required</span></div>
   <p class="hint">Your name is saved only in this browser on this device. It is not uploaded to a server.</p>
  </div>
- <div class="card"><h3>Privacy & help</h3><div class="profile-item"><span>Privacy</span><span>Your name stays on this device</span></div><div class="profile-item"><span>Feedback</span><span>Contact the TripMate team</span></div></div>
+ <div class="card"><h3>Privacy & help</h3><div class="profile-item"><span>Privacy</span><span>Your name stays on this device</span></div><div class="profile-item"><span>Feedback</span><span>Contact the DAM Tour team</span></div></div>
 </section>
 </div>
 
@@ -256,7 +277,6 @@ $('exploreCity').addEventListener('input',renderExploreCategories);
 function openExploreCategory(cat){
  const city=$('exploreCity').value.trim();
  if(!city){alert('First enter a city, town or village name.');$('exploreCity').focus();return}
- // Open Google Maps directly with the selected category and entered city.
  const term=categoryData[cat]?.terms||cat;
  window.open(mapsSearch(term+' in '+city),'_blank','noopener');
 }
@@ -272,7 +292,6 @@ function openDayCategory(day,cat){
  const city=$('to').value.trim();
  if(!city){alert('First enter your destination in Trip details.');return}
  const term=categoryData[cat]?.terms||cat;
- // The same one-tap category search is used in each trip day.
  window.open(mapsSearch(term+' in '+city),'_blank','noopener');
  document.querySelectorAll(`#dayExplore .category-btn`).forEach(b=>b.classList.toggle('active',b.textContent===cat));
 }
@@ -348,7 +367,7 @@ function saveProfile(){
  $('profileGreeting').textContent='Hello, '+name+'!';
  alert('Name saved on this device.');
 }
-function loadProfile(){let name='';try{name=localStorage.getItem('tripmate_profile_name')||''}catch(e){}$('profileName').value=name;$('profileGreeting').textContent=name?'Hello, '+name+'!':'Welcome to TripMate'}
+function loadProfile(){let name='';try{name=localStorage.getItem('tripmate_profile_name')||''}catch(e){}$('profileName').value=name;$('profileGreeting').textContent=name?'Hello, '+name+'!':'Welcome to DAM Tour'}
 function editProfile(){$('profileName').focus()}
 ['actualFare','returnFare','returnPeople','hotelAmount','expense-amount','people','mode'].forEach(id=>{const el=$(id);if(el)el.addEventListener('input',updateAmountPreviews);if(el)el.addEventListener('change',updateAmountPreviews)});document.addEventListener('input',e=>{if(['distance','mileage','fuelPrice','toll'].includes(e.target.id))updateAmountPreviews()});renderExploreCategories();showTransportOptions();updateAmountPreviews();
 </script>
