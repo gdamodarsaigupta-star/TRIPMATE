@@ -23,48 +23,26 @@
 <section id="homeScreen" class="screen active">
 <header class="hero"><span class="eyebrow">✦ YOUR PERSONAL TRAVEL PLANNER</span><h1>Your next adventure,<br>perfectly planned.</h1><p>Choose your places, explore travel options and manage your trip budget.</p></header>
 <div class="card"><h2>Where do you want to go?</h2><div class="field"><label>DESTINATION</label><input id="homeDestination" placeholder="Enter a city or destination"></div><div class="actions"><button onclick="startFromHome()">Start Planning →</button></div><p class="hint">Your destination will be carried into the Trip planner.</p></div>
+<div class="ai-coming-banner"><span class="ai-coming-icon">✦</span><span><strong>AI Trip Generator</strong><small>Coming Soon · Smarter trip ideas are on the way</small></span></div>
 <div class="section-head"><h2>Popular destinations</h2><p>Get inspired for your next getaway</p></div>
 <div class="destinations">
-<div class="dest" onclick="chooseCity('Goa')"><img loading="lazy" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=70" onerror="this.src='https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70'" alt="Goa beach"><div class="dest-info"><strong>Goa</strong><small>Beaches & sunsets</small></div></div>
-<div class="dest" onclick="chooseCity('Manali')"><img loading="lazy" src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=70" alt="Manali mountains"><div class="dest-info"><strong>Manali</strong><small>Mountains & adventure</small></div></div>
-<div class="dest" onclick="chooseCity('Jaipur')"><img loading="lazy" src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&q=70" alt="Jaipur heritage"><div class="dest-info"><strong>Jaipur</strong><small>Culture & heritage</small></div></div>
-<div class="dest" onclick="chooseCity('Kerala')"><img loading="lazy" src="https://images.unsplash.com/photo-1602216056096-3b40cc5b4b0e?auto=format&fit=crop&w=600&q=70" alt="Kerala backwaters"><div class="dest-info"><strong>Kerala</strong><small>Nature & backwaters</small></div></div>
+<div class="dest" onclick="chooseCity('Chennai')"><img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Chennai Kapaleeshwarar Temple"><div class="dest-info"><strong>Chennai</strong><small>Temples & Marina Beach</small></div></div>
+<div class="dest" onclick="chooseCity('Mumbai')"><img loading="lazy" src="https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Mumbai Gateway of India"><div class="dest-info"><strong>Mumbai</strong><small>Gateway & city life</small></div></div>
+<div class="dest" onclick="chooseCity('Hyderabad')"><img loading="lazy" src="https://images.unsplash.com/photo-1566552881560-0be862a7c445?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=600&q=75'" alt="Hyderabad Charminar"><div class="dest-info"><strong>Hyderabad</strong><small>Charminar & heritage</small></div></div>
+<div class="dest" onclick="chooseCity('Bengaluru')"><img loading="lazy" src="https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Bengaluru city"><div class="dest-info"><strong>Bengaluru</strong><small>Gardens & city sights</small></div></div>
 </div>
 <div class="section-head"><h2>Why DAM Tour?</h2><p>Simple tools for a better-planned journey</p></div><div class="card"><div class="summary-row">🧭 Choose the places you want to visit</div><div class="summary-row">💰 Estimate your trip expenses</div><div class="summary-row">📄 Save your trip plan as PDF</div></div><footer>Made for curious travellers · DAM Tour</footer>
 </section>
 
 <section id="tripScreen" class="screen">
-<div class="section-head"><h2>✈️ Plan your trip</h2><p>Choose how you want to plan.</p></div>
-<div id="modeChooser">
-<div class="mode-card"><h3>✨ AI Tour Planner</h3><p>Build a suggested trip around your budget, destination and travel preferences.</p><button onclick="selectPlanner('ai')">Plan with AI →</button></div>
-<div class="mode-card"><h3>🧳 Manual Trip Planner</h3><p>Use the existing five-step planner and enter your own details.</p><button class="secondary" onclick="selectPlanner('manual')">Plan manually →</button></div>
-</div>
-
-<div id="aiPlanner" class="hidden">
-<div class="card"><div class="section-head"><h2>✨ AI Tour Planner</h2><p>Budget is required for an AI-style trip draft.</p></div>
-<div class="grid">
-<div class="field"><label>FROM</label><input id="aiFrom" placeholder="Starting city"></div>
-<div class="field"><label>DESTINATION</label><input id="aiTo" placeholder="Destination city"></div>
-<div class="field"><label>TOTAL BUDGET (₹) · REQUIRED</label><input id="aiBudget" type="number" min="1" placeholder="Enter total budget"></div>
-<div class="field"><label>TRAVELLERS</label><select id="aiPeople"><option value="1">1 traveller</option><option value="2" selected>2 travellers</option><option value="3">3 travellers</option><option value="4">4 travellers</option><option value="5">5 travellers</option><option value="6">6 travellers</option></select></div>
-<div class="field"><label>DURATION</label><select id="aiDays"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>10</option><option>14</option></select></div>
-<div class="field"><label>MAIN TRANSPORT</label><select id="aiMode"><option>Any / suggest options</option><option>Train</option><option>Bus</option><option>Flight</option><option>Own vehicle</option></select></div>
-<div class="field full"><label>TRIP INTERESTS</label><select id="aiInterest"><option>Mix of sightseeing, food and shopping</option><option>Nature and adventure</option><option>Temples and heritage</option><option>Beaches and relaxation</option><option>Family-friendly places</option><option>Food and shopping</option></select></div>
-<div class="field full"><label>FOOD PREFERENCE</label><select id="aiFood"><option>Budget-friendly</option><option>Vegetarian</option><option>Non-vegetarian</option><option>Any food</option></select></div>
-</div>
-<p class="ai-note">Note: This starter version creates a budget-based planning draft and destination search links. It does not yet call an AI service or verify live fares, hotel availability or restaurant prices. A secure backend and API integration are needed for real AI-generated recommendations.</p>
-<div class="actions"><button onclick="generateAIDraft()">Create trip draft →</button><button class="secondary" onclick="backToModes()">Back</button></div>
-<div id="aiOutput"></div>
-</div>
-</div>
-
-<div id="manualPlanner" class="hidden">
+<div class="section-head"><h2>✈️ Plan your trip</h2><p>Add your trip details and build your itinerary.</p></div>
+<div id="manualPlanner">
 <div class="stepbar" id="stepbar"><div class="step active"><b>1</b>Basic</div><div class="step"><b>2</b>Travel</div><div class="step"><b>3</b>Stay</div><div class="step"><b>4</b>Explore</div><div class="step"><b>5</b>Summary</div></div>
 <div class="card step-panel active" id="step1"><h3>1. Basic trip details</h3><div class="grid">
 <div class="field"><label>FROM</label><input id="from" placeholder="Starting city (e.g. Vijayawada)"></div><div class="field"><label>DESTINATION</label><input id="to" placeholder="Where do you want to go?"></div>
 <div class="field"><label>TRAVELLERS</label><select id="people"><option>1 traveller</option><option selected>2 travellers</option><option>3 travellers</option><option>4 travellers</option><option>5 travellers</option><option>6+ travellers</option></select></div>
 <div class="field"><label>TRIP DURATION</label><select id="days"><option>1 day</option><option>2 days</option><option selected>3 days</option><option>4 days</option><option>5 days</option><option>6 days</option><option>7 days</option><option>10 days</option><option>14 days</option></select></div>
-<div class="field full"><label>YOUR TOTAL BUDGET (₹) · OPTIONAL</label><input id="budget" type="number" min="0" placeholder="Enter only if you have a fixed budget"></div></div><div class="actions"><button onclick="nextStep(2)">Next: Travel details →</button><button class="secondary" onclick="backToModes()">Back</button></div></div>
+<div class="field full"><label>YOUR TOTAL BUDGET (₹) · OPTIONAL</label><input id="budget" type="number" min="0" placeholder="Enter only if you have a fixed budget"></div></div><div class="actions"><button onclick="nextStep(2)">Next: Travel details →</button></div></div>
 
 <div class="card step-panel" id="step2"><h3>2. Outbound journey</h3>
 <div class="field"><label>OUTBOUND TRAVEL STYLE</label><select id="mode" onchange="showTransportOptions()"><option value="Any / suggest best">Any / suggest best</option><option value="Train">Train</option><option value="Bus">Bus</option><option value="Own vehicle">Own vehicle</option><option value="Flight">Flight</option></select></div>
@@ -94,7 +72,6 @@
 <section id="profileScreen" class="screen"><div class="section-head"><h2>👤 My Profile</h2><p>Your simple DAM Tour profile. No account or login required.</p></div><div class="card"><div class="profile-avatar">✦</div><h2 id="profileGreeting">Welcome to DAM Tour</h2><p class="muted">Add your name to make your travel space feel personal.</p><div class="field"><label>YOUR NAME</label><input id="profileName" placeholder="Enter your name" maxlength="40"></div><div class="actions"><button onclick="saveProfile()">Save Name</button><button class="secondary" onclick="editProfile()">Edit</button></div></div><div class="card"><h3>About DAM Tour</h3><p class="muted">DAM Tour helps you compare travel options, choose places to visit, record hotel and food costs, add local transport expenses and estimate your trip budget.</p><div class="profile-item"><span>App</span><span>DAM Tour</span></div><div class="profile-item"><span>Version</span><span>1.2</span></div><div class="profile-item"><span>Login</span><span>Not required</span></div><p class="hint">Your name is saved only in this browser on this device.</p></div><div class="card"><h3>Privacy & help</h3><div class="profile-item"><span>Privacy</span><span>Your name stays on this device</span></div><div class="profile-item"><span>Feedback</span><span>Contact the DAM Tour team</span></div></div></section>
 </div>
 <div class="bottom-nav no-print"><button class="tab active" data-screen="homeScreen" onclick="showScreen('homeScreen',this)"><span class="tab-icon">⌂</span><span class="tab-label">Home</span></button><button class="tab" data-screen="tripScreen" onclick="showScreen('tripScreen',this)"><span class="tab-icon">🧳</span><span class="tab-label">Trip</span></button><button class="tab" data-screen="exploreScreen" onclick="showScreen('exploreScreen',this)"><span class="tab-icon">🧭</span><span class="tab-label">Explore</span></button><button class="tab" data-screen="shortScreen" onclick="showScreen('shortScreen',this)"><span class="tab-icon">🗺️</span><span class="tab-label">Short Trip</span></button><button class="tab" data-screen="profileScreen" onclick="showScreen('profileScreen',this)"><span class="tab-icon">👤</span><span class="tab-label">Profile</span></button></div>
-
 <script src="script.js"></script>
 </body>
 </html>
