@@ -2,7 +2,7 @@
    Add your Geoapify key below. Use the key restricted to:
    https://damtour.online and https://www.damtour.online
    Browser keys are visible to visitors; referrer restrictions are essential. */
-const GEOAPIFY_API_KEY = "PASTE_YOUR_RESTRICTED_GEOAPIFY_KEY_HERE";
+const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
 const $=id=>document.getElementById(id);
 let activeStep=1,otherExpenses=0,otherExpenseRows=[],currentSummary=null;
 const categoryData={"Temples":{terms:"famous temples"},"Parks":{terms:"public parks and gardens"},"Malls":{terms:"shopping malls"},"Historical Places":{terms:"famous historical places forts monuments"},"Nature & Waterfalls":{terms:"nature places waterfalls viewpoints"},"Beaches":{terms:"famous beaches"},"Amusement & Water Parks":{terms:"amusement parks water parks theme parks"}};
