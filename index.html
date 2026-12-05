@@ -51,11 +51,14 @@
 <div id="transportOptions" class="category-box hidden"></div>
 <div class="field" style="margin-top:10px"><label>ACTUAL ONE-WAY FARE PER PERSON (₹) · OPTIONAL</label><input id="actualFare" type="number" min="0" placeholder="Enter after checking booking website"><small class="amount-preview" id="outboundPreview">Enter fare to see total for all travellers.</small></div>
 <div class="link-row" id="outboundLinks"></div>
-<div class="field"><label>WHERE WILL YOU GET DOWN?</label><input id="arrivalPoint" placeholder="Railway station / bus stop / airport"></div>
+<div class="field"><label>WHERE WILL YOU GET DOWN?</label><input id="arrivalPoint" placeholder="Railway station / bus stand / airport / location"></div>
+<div class="actions"><button class="secondary" onclick="searchArrival('map')">📍 Show arrival location on map</button></div>
+<div id="arrivalMapStatus" class="hint" aria-live="polite">Enter your arrival station, bus stand or airport and show it on the map.</div>
+<div id="arrivalMap" class="map-view" role="region" aria-label="Arrival location map"></div>
 <div class="link-row"><a href="#" onclick="searchArrival('hotels');return false">🏨 Nearby hotels</a><a href="#" onclick="searchArrival('restaurants');return false">🍽 Nearby food</a><a href="#" onclick="searchArrival('route');return false">🗺️ Directions</a></div>
 <div class="return-box"><h3>🔁 Return journey</h3><div class="grid">
 <div class="field"><label>RETURN DATE</label><input id="returnDate" type="date"></div><div class="field"><label>RETURN TRAVELLERS</label><select id="returnPeople"><option value="same" selected>Same as going</option><option value="1">1 traveller</option><option value="2">2 travellers</option><option value="3">3 travellers</option><option value="4">4 travellers</option><option value="5">5 travellers</option><option value="6">6 travellers</option></select></div>
-<div class="field"><label>RETURN MODE</label><select id="returnMode" onchange="updateReturnLinks()"><option>Train</option><option>Bus</option><option>Flight</option></select></div><div class="field"><label>RETURN TIME</label><select id="returnTime"><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option></select></div>
+<div class="field full"><label>RETURN MODE</label><select id="returnMode" onchange="updateReturnLinks()"><option>Train</option><option>Bus</option><option>Flight</option><option>Own vehicle</option></select></div>
 <div class="field full"><label>RETURN FARE PER PERSON (₹) · OPTIONAL</label><input id="returnFare" type="number" min="0" placeholder="Actual return fare"><small class="amount-preview" id="returnPreview">Enter fare to see return total.</small></div></div><div class="link-row" id="returnLinks"></div></div>
 <p class="hint">A ₹50 planning buffer is added per traveller when you enter a fare. Booking links open external websites; DAM Tour does not book or confirm tickets.</p>
 <div class="actions"><button class="secondary" onclick="nextStep(1)">← Back</button><button onclick="nextStep(3)">Next: Stay →</button></div></div>
