@@ -51,10 +51,12 @@
 <div id="transportOptions" class="category-box hidden"></div>
 <div class="field" style="margin-top:10px"><label>ACTUAL ONE-WAY FARE PER PERSON (₹) · OPTIONAL</label><input id="actualFare" type="number" min="0" placeholder="Enter after checking booking website"><small class="amount-preview" id="outboundPreview">Enter fare to see total for all travellers.</small></div>
 <div class="link-row" id="outboundLinks"></div>
-<div class="field"><label>WHERE WILL YOU GET DOWN?</label><input id="arrivalPoint" placeholder="Railway station / bus stand / airport / location"></div>
+<div class="field"><label>WHERE WILL YOU GET DOWN?</label><input id="arrivalPoint" placeholder="Railway station / bus stand / airport / location" autocomplete="off"></div>
+<div id="arrivalSuggestions" class="suggestion-list" aria-live="polite"></div>
 <div class="actions"><button class="secondary" onclick="searchArrival('map')">📍 Show arrival location on map</button></div>
-<div id="arrivalMapStatus" class="hint" aria-live="polite">Enter your arrival station, bus stand or airport and show it on the map.</div>
+<div id="arrivalMapStatus" class="hint" aria-live="polite">Choose your travel mode to see arrival suggestions, or search a location manually.</div>
 <div id="arrivalMap" class="map-view" role="region" aria-label="Arrival location map"></div>
+<div id="arrivalResults" class="map-results"></div>
 <div class="link-row"><a href="#" onclick="searchArrival('hotels');return false">🏨 Nearby hotels</a><a href="#" onclick="searchArrival('restaurants');return false">🍽 Nearby food</a><a href="#" onclick="searchArrival('route');return false">🗺️ Directions</a></div>
 <div class="return-box"><h3>🔁 Return journey</h3><div class="grid">
 <div class="field"><label>RETURN DATE</label><input id="returnDate" type="date"></div><div class="field"><label>RETURN TRAVELLERS</label><select id="returnPeople"><option value="same" selected>Same as going</option><option value="1">1 traveller</option><option value="2">2 travellers</option><option value="3">3 travellers</option><option value="4">4 travellers</option><option value="5">5 travellers</option><option value="6">6 travellers</option></select></div>
@@ -64,7 +66,7 @@
 <div class="actions"><button class="secondary" onclick="nextStep(1)">← Back</button><button onclick="nextStep(3)">Next: Stay →</button></div></div>
 
 <div class="card step-panel" id="step3"><h3>3. Hotel / stay</h3>
-<p class="muted">Search nearby hotels and restaurants on the map. Enter the area where you prefer to stay, such as a railway station, bus stand or city centre.</p>
+<p class="muted">Search nearby hotels and restaurants on the map. Results are centred on your destination or selected area.</p>
 <div class="field"><label>STAY AREA / LANDMARK</label><input id="stayArea" placeholder="e.g. Chennai Central, Charminar, city centre"></div>
 <div class="actions"><button onclick="searchStayPlaces('accommodation.hotel')">🏨 Find hotels</button><button class="secondary" onclick="searchStayPlaces('catering.restaurant')">🍽 Find restaurants</button></div>
 <div id="stayMapStatus" class="hint" aria-live="polite">Enter an area and choose hotels or restaurants to see nearby places.</div>
@@ -73,7 +75,7 @@
 <hr class="soft-rule">
 <p class="muted">Enter the total hotel amount for your entire stay.</p><div class="field"><label>TOTAL HOTEL AMOUNT (₹) · OPTIONAL</label><input id="hotelAmount" type="number" min="0" placeholder="Enter total hotel bill"><small class="amount-preview" id="hotelPreview">Hotel amount will be counted once as the full-stay total.</small></div><div class="link-row"><a id="hotelSearchLink" target="_blank" rel="noopener" href="#">🏨 Search hotels near destination</a></div><div class="actions"><button class="secondary" onclick="nextStep(2)">← Back</button><button onclick="nextStep(4)">Next: Explore places →</button></div></div>
 
-<div class="card step-panel" id="step4"><h3>4. Explore places & daily expenses</h3><p class="muted">Discover nearby attractions, view them on the map and add selected places to your day-wise plan.</p>
+<div class="card step-panel" id="step4"><h3>4. Explore places & daily expenses</h3><p class="muted">Discover attractions, view them on the map and add selected places to your day-wise plan.</p>
 <div class="field"><label>PLACE CATEGORY</label><select id="tripExploreCategory"><option value="tourism.sights">Historical sights & attractions</option><option value="religion">Temples & religious places</option><option value="leisure.park">Parks & gardens</option><option value="beach">Beaches</option><option value="entertainment">Amusement & entertainment</option><option value="natural">Nature & viewpoints</option><option value="commercial.shopping_mall">Shopping malls</option></select></div>
 <div class="actions"><button onclick="searchTripAttractions()">🔎 Find places in destination</button></div>
 <div id="tripExploreStatus" class="hint" aria-live="polite">Places will be searched around your destination.</div>
