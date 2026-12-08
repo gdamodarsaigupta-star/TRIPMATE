@@ -1,5 +1,4 @@
-
-/* DAM Tour 1.4 - Nearby maps, arrival suggestions and day-wise planner */
+/* DAM Tour 1.5 - India-focused nearby maps and day-wise planner */
 
 /* =====================================================
    GEOAPIFY API KEY
@@ -19,9 +18,7 @@ const geoState={
   maps:{},
   markers:{},
   places:{stay:[],trip:[],general:[],arrival:[]},
-  arrivalSuggestions:[],
-  selectedDayPlaces:{},
-  arrivalSelection:null
+  selectedDayPlaces:{}
 };
 
 const categoryData={
@@ -56,6 +53,23 @@ function mapsSearch(q){
 
 function googleDirections(from,to){
   return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to);
+}
+
+/* Add city and India context to place searches */
+function indiaSearchText(place,city=''){
+  let p=String(place||'').trim();
+  let c=String(city||'').trim();
+  let q=p;
+
+  if(c && !q.toLowerCase().includes(c.toLowerCase())){
+    q=q ? q+', '+c : c;
+  }
+
+  if(!/\bindia\b/i.test(q)){
+    q=q ? q+', India' : 'India';
+  }
+
+  return q;
 }
 
 function hasGeoKey(){
@@ -220,7 +234,6 @@ function showTransportOptions(){
     box.classList.add('hidden');
     box.innerHTML='';
     refreshOutboundLinks();
-    clearArrivalSuggestions();
     return;
   }
 
@@ -262,79 +275,12 @@ function showTransportOptions(){
 
   box.innerHTML=html;
   refreshOutboundLinks();
-  loadArrivalSuggestions();
-}
-
-function clearArrivalSuggestions(){
-  if($('arrivalSuggestions'))$('arrivalSuggestions').innerHTML='';
 }
 
 /* =====================================================
-   ARRIVAL LOCATION SUGGESTIONS
+   ARRIVAL LOCATION SEARCH
+   Manual input only — automatic suggestions removed
 ===================================================== */
-
-function setArrivalInput(value,place){
-  $('arrivalPoint').value=value;
-  geoState.arrivalSelection=place||null;
-  clearArrivalSuggestions();
-  searchArrival('map');
-}
-
-function chooseArrivalSuggestion(index){
-  let place=geoState.arrivalSuggestions[index];
-  if(place)setArrivalInput(place.name,place);
-}
-
-async function loadArrivalSuggestions(){
-  let mode=$('mode').value;
-  let dest=$('to').value.trim();
-  let box=$('arrivalSuggestions');
-
-  if(!box)return;
-
-  if(!['Train','Bus','Flight'].includes(mode)){
-    box.innerHTML='';
-    return;
-  }
-
-  if(!dest){
-    box.innerHTML='<p class="hint">Enter your destination first to find arrival options.</p>';
-    return;
-  }
-
-  box.innerHTML='<p class="hint">Finding arrival options in '+esc(dest)+'…</p>';
-
-  try{
-    let cats=
-      mode==='Train'?'public_transport.train':
-      mode==='Bus'?'public_transport.bus':
-      'airport';
-
-    let r=await searchPlacesAround(dest,cats,20);
-    let items=r.places.slice(0,3);
-
-    if(!items.length){
-      box.innerHTML='<p class="hint">No '+mode.toLowerCase()+' arrival points found automatically. Search a station, terminal or airport in the box above.</p>';
-      return;
-    }
-
-    geoState.arrivalSuggestions=items;
-
-    box.innerHTML=items.map((p,i)=>
-      `<button type="button" class="suggestion-item" onclick="chooseArrivalSuggestion(${i})">
-        <span>
-          <b>${i+1}. ${esc(p.name)}</b>
-          <small>${esc(p.address||'Address not available')}</small>
-        </span>
-        <span>Choose</span>
-      </button>`
-    ).join('')+
-    '<p class="hint">Top live results for '+esc(dest)+'. You can also type another arrival location above.</p>';
-
-  }catch(e){
-    box.innerHTML='<p class="hint map-status-error">'+esc(e.message)+'</p>';
-  }
-}
 
 async function searchArrival(kind='map'){
   let p=$('arrivalPoint').value.trim();
@@ -346,13 +292,13 @@ async function searchArrival(kind='map'){
       p=dest;
       $('arrivalPoint').value=dest;
     }else{
-      status.textContent='Choose a suggested arrival point or type a station, terminal or airport.';
+      status.textContent='Type a station, terminal, airport or arrival location first.';
       return;
     }
   }
 
   if(kind==='route'){
-    window.open(googleDirections(p,dest),'_blank','noopener');
+    window.open(googleDirections(p+', '+dest,dest+', India'),'_blank','noopener');
     return;
   }
 
@@ -361,7 +307,7 @@ async function searchArrival(kind='map'){
     status.classList.remove('map-status-error');
 
     try{
-      let loc=geoState.arrivalSelection||await geocode(p+', '+dest);
+      let loc=await geocode(indiaSearchText(p,dest));
       let center=[Number(loc.lat),Number(loc.lon)];
 
       let map=ensureMap('arrival','arrivalMap',center,15);
@@ -391,7 +337,7 @@ async function searchArrival(kind='map'){
   status.classList.remove('map-status-error');
 
   try{
-    let r=await searchPlacesAround(p+', '+dest,category,20);
+    let r=await searchPlacesAround(indiaSearchText(p,dest),category,20);
 
     geoState.places.arrival=r.places;
 
@@ -872,15 +818,17 @@ async function geocode(text){
   if(!hasGeoKey())
     throw new Error('Add your Geoapify API key at the top of script.js.');
 
+  let searchText=indiaSearchText(text);
+
   let u='https://api.geoapify.com/v1/geocode/search?text='+
-    encodeURIComponent(text)+
-    '&format=json&limit=1&apiKey='+
+    encodeURIComponent(searchText)+
+    '&format=json&limit=1&filter=countrycode:in&apiKey='+
     encodeURIComponent(GEOAPIFY_API_KEY);
 
   let d=await geoRequest(u);
 
   if(!d.results?.length)
-    throw new Error('Could not find that location. Try a nearby landmark or city name.');
+    throw new Error('Could not find that location in India. Try a nearby landmark or city name.');
 
   return d.results[0];
 }
@@ -945,14 +893,14 @@ function placeProps(p){
 
 /* =====================================================
    NORMAL NEARBY PLACE SEARCH
-   No city boundary or polygon filtering
+   Searches are geocoded within India
 ===================================================== */
 
 async function searchPlacesAround(query,categories,limit=20,opts={}){
   if(!hasGeoKey())
     throw new Error('Add your Geoapify API key at the top of script.js.');
 
-  let loc=await geocode(query);
+  let loc=await geocode(indiaSearchText(query));
   let lat=Number(loc.lat);
   let lon=Number(loc.lon);
   let radius=opts.radius||7000;
@@ -1043,6 +991,7 @@ function showMoreResults(targetId){
 
 async function searchStayPlaces(category){
   let area=$('stayArea').value.trim()||$('to').value.trim();
+  let city=$('to').value.trim();
   let status=$('stayMapStatus');
 
   if(!area){
@@ -1054,7 +1003,11 @@ async function searchStayPlaces(category){
   status.textContent='Searching nearby places…';
 
   try{
-    let r=await searchPlacesAround(area+', '+$('to').value.trim(),category,20);
+    let r=await searchPlacesAround(
+      indiaSearchText(area,city),
+      category,
+      20
+    );
 
     geoState.places.stay=r.places;
 
@@ -1091,7 +1044,7 @@ async function searchTripAttractions(category){
   status.textContent='Finding attractions around '+city+'…';
 
   try{
-    let r=await searchPlacesAround(city,category,20);
+    let r=await searchPlacesAround(indiaSearchText(city),category,20);
 
     geoState.places.trip=r.places;
 
@@ -1151,12 +1104,12 @@ function showFoodNearPlace(button){
 
   place.appendChild(panel);
 
-  searchFoodAtPlace(name+', '+city,panel);
+  searchFoodAtPlace(indiaSearchText(name,city),panel);
 }
 
 async function searchFoodAtPlace(query,panel){
   try{
-    let r=await searchPlacesAround(query,'catering.restaurant',20);
+    let r=await searchPlacesAround(indiaSearchText(query),'catering.restaurant',20);
 
     let mapId='foodmap-'+Math.random().toString(36).slice(2);
 
@@ -1212,7 +1165,7 @@ async function searchGeneralPlaces(city,category,label){
   status.innerHTML='<p class="hint">Searching '+esc(label)+' around '+esc(city)+'…</p>';
 
   try{
-    let r=await searchPlacesAround(city,category,20);
+    let r=await searchPlacesAround(indiaSearchText(city),category,20);
 
     geoState.places.general=r.places;
 
@@ -1272,17 +1225,6 @@ async function searchGeneralPlaces(city,category,label){
 
     if(['to','from','returnMode'].includes(id))
       el.addEventListener('change',updateReturnLinks);
-
-    if(id==='mode')
-      el.addEventListener('change',loadArrivalSuggestions);
-
-    if(id==='to'){
-      el.addEventListener('change',()=>{
-        clearArrivalSuggestions();
-        geoState.arrivalSelection=null;
-        loadArrivalSuggestions();
-      });
-    }
   }
 });
 
@@ -1293,12 +1235,6 @@ document.addEventListener('input',e=>{
 
 if($('exploreCity'))
   $('exploreCity').addEventListener('input',renderExploreCategories);
-
-if($('arrivalPoint')){
-  $('arrivalPoint').addEventListener('input',()=>{
-    geoState.arrivalSelection=null;
-  });
-}
 
 if($('days')){
   $('days').addEventListener('change',()=>{
