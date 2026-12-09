@@ -480,6 +480,7 @@ function appendSavedPlace(day,place,time){
 
   card.className='saved-place';
   card.dataset.name=name;
+  card.dataset.time=time||'Morning';
   card.dataset.lat=place.lat??'';
   card.dataset.lon=place.lon??'';
 
@@ -1249,3 +1250,364 @@ if($('days')){
 renderExploreCategories();
 showTransportOptions();
 updateAmountPreviews();
+
+/* =====================================================
+   SUPABASE AUTH + PRIVATE TRIP HISTORY
+   Paste your Supabase Project URL and Publishable key below.
+   Never put a service_role / secret key in browser code.
+===================================================== */
+
+const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
+const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
+
+let damtourSupabase = null;
+let damtourSession = null;
+let damtourHistory = [];
+let damtourAuthReady = false;
+let damtourEditingTripId = null;
+let damtourRestoringTrip = false;
+
+function damtourSetText(id, value){
+  const el = $(id);
+  if(el) el.textContent = value;
+}
+
+function damtourSetHidden(id, hidden){
+  const el = $(id);
+  if(el) el.classList.toggle('hidden', !!hidden);
+}
+
+function damtourGetClient(){
+  if(damtourSupabase) return damtourSupabase;
+  if(!window.supabase || !window.supabase.createClient){
+    throw new Error('Supabase library did not load. Check your internet connection and script order.');
+  }
+  if(DAMTOUR_SUPABASE_URL.includes('PASTE_') ||
+     DAMTOUR_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')){
+    throw new Error('Add your Supabase Project URL and Publishable key at the top of the Supabase section in script.js.');
+  }
+  damtourSupabase = window.supabase.createClient(
+    DAMTOUR_SUPABASE_URL,
+    DAMTOUR_SUPABASE_PUBLISHABLE_KEY
+  );
+  return damtourSupabase;
+}
+
+function damtourCollectTrip(){
+  // Collect all static planner controls by ID, preserving selected values.
+  const fields = {};
+  document.querySelectorAll('#tripScreen input[id], #tripScreen select[id], #tripScreen textarea[id]')
+    .forEach(el => {
+      if(el.type === 'button' || el.type === 'submit') return;
+      fields[el.id] = el.value;
+    });
+
+  // Day-wise place details include the dynamically generated food and local travel fields.
+  const days = [];
+  document.querySelectorAll('#dayExplore [id^="day-list-"]').forEach(list => {
+    const day = Number(list.id.replace('day-list-',''));
+    const places = Array.from(list.querySelectorAll('.saved-place')).map(card => {
+      const food = card.querySelector('.food-input');
+      const journey = card.querySelector('.journey-panel');
+      return {
+        name: card.dataset.name || '',
+        time: card.dataset.time || 'Morning',
+        lat: card.dataset.lat || '',
+        lon: card.dataset.lon || '',
+        foodAmount: food ? food.value : '',
+        localMode: journey?.querySelector('.local-mode')?.value || '',
+        localAmount: journey?.querySelector('.local-amount')?.value || '',
+        localType: journey?.querySelector('.local-type')?.value || ''
+      };
+    });
+    days.push({day, places});
+  });
+
+  return {
+    version: 1,
+    fields,
+    days,
+    expenses: Array.isArray(otherExpenseRows) ? otherExpenseRows : [],
+    summary: currentSummary || null,
+    savedAt: new Date().toISOString()
+  };
+}
+
+function damtourRenderExpenses(rows){
+  otherExpenses = 0;
+  otherExpenseRows = [];
+  const list = $('expense-list');
+  if(list) list.innerHTML = '';
+  (Array.isArray(rows) ? rows : []).forEach(item => {
+    const amount = Number(item.amount) || 0;
+    const name = String(item.name || 'Expense');
+    const cat = String(item.cat || 'Other');
+    otherExpenses += amount;
+    otherExpenseRows.push({name, amount, cat});
+    if(list){
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      row.innerHTML = `<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
+      list.appendChild(row);
+    }
+  });
+}
+
+function damtourRestoreTrip(data){
+  if(!data || typeof data !== 'object') throw new Error('This saved trip has no readable trip data.');
+  const fields = data.fields || {};
+
+  Object.entries(fields).forEach(([id,value]) => {
+    const el = $(id);
+    if(el && (el.matches('#tripScreen input, #tripScreen select, #tripScreen textarea'))){
+      el.value = value == null ? '' : String(value);
+    }
+  });
+
+  // Rebuild day containers, then restore every selected place and its optional costs.
+  if($('dayExplore')) renderDayExplore();
+  (Array.isArray(data.days) ? data.days : []).forEach(dayData => {
+    const day = Number(dayData.day) || 1;
+    if(!$('day-list-'+day)) return;
+    (Array.isArray(dayData.places) ? dayData.places : []).forEach(saved => {
+      appendSavedPlace(day, {
+        name: String(saved.name || ''),
+        lat: saved.lat === '' ? null : Number(saved.lat),
+        lon: saved.lon === '' ? null : Number(saved.lon),
+        formatted: $('to')?.value || ''
+      }, saved.time || 'Morning');
+      const cards = Array.from($('day-list-'+day).querySelectorAll('.saved-place'));
+      const card = cards[cards.length-1];
+      if(!card) return;
+      const strong = card.querySelector('strong');
+      if(strong) strong.textContent = String(saved.name || '') + ' · ' + (saved.time || 'Morning');
+      if(saved.foodAmount !== undefined && card.querySelector('.food-input'))
+        card.querySelector('.food-input').value = saved.foodAmount;
+      const mode = card.querySelector('.local-mode');
+      const amount = card.querySelector('.local-amount');
+      const type = card.querySelector('.local-type');
+      if(mode && saved.localMode) {
+        mode.value = saved.localMode;
+        updateLocalTravelLinks(mode);
+      }
+      if(amount && saved.localAmount !== undefined) amount.value = saved.localAmount;
+      if(type && saved.localType) type.value = saved.localType;
+    });
+  });
+
+  damtourRenderExpenses(data.expenses || []);
+  updateAmountPreviews();
+  currentSummary = data.summary || null;
+  damtourRestoringTrip = true;
+  showScreen('tripScreen');
+  damtourRestoringTrip = false;
+  const saveButton = $('saveTripBtn');
+  if(saveButton) saveButton.textContent = '↻ Update Saved Trip';
+  nextStep(1);
+  alert('Saved trip loaded. Review it and continue editing, then choose View trip estimate to refresh the total.');
+}
+
+async function signUpUser(){
+  const email = $('authEmail')?.value.trim();
+  const password = $('authPassword')?.value || '';
+  if(!email || password.length < 6){
+    alert('Enter a valid email address and a password with at least 6 characters.');
+    return;
+  }
+  try{
+    const sb = damtourGetClient();
+    const {data,error} = await sb.auth.signUp({email,password});
+    if(error) throw error;
+    if(data.session){
+      alert('Account created and signed in successfully.');
+    }else{
+      alert('Account created. Check your email for the confirmation link, then sign in.');
+    }
+  }catch(e){ alert(e.message || 'Could not create your account.'); }
+}
+
+async function signInUser(){
+  const email = $('authEmail')?.value.trim();
+  const password = $('authPassword')?.value || '';
+  if(!email || !password){
+    alert('Enter your email address and password.');
+    return;
+  }
+  try{
+    const sb = damtourGetClient();
+    const {error} = await sb.auth.signInWithPassword({email,password});
+    if(error) throw error;
+  }catch(e){ alert(e.message || 'Sign in failed.'); }
+}
+
+async function signOutUser(){
+  try{
+    const sb = damtourGetClient();
+    const {error} = await sb.auth.signOut();
+    if(error) throw error;
+  }catch(e){ alert(e.message || 'Could not sign out.'); }
+}
+
+function damtourUpdateAuthUI(){
+  const signedIn = !!damtourSession?.user;
+  damtourSetHidden('authForms', signedIn);
+  damtourSetHidden('signedInPanel', !signedIn);
+  damtourSetHidden('historyGuestNotice', signedIn);
+  damtourSetHidden('historyAccountNotice', !signedIn);
+  damtourSetText('authStatusText', signedIn
+    ? 'Your account is active. Your saved trips are private to your account.'
+    : 'You can use DAM Tour without signing in. Sign in when you want to save trips.');
+  damtourSetText('signedInEmail', damtourSession?.user?.email || '');
+  damtourSetText('savedTripCount', `${damtourHistory.length} / 3`);
+  damtourSetText('saveTripHint', signedIn
+    ? 'Your trip will be saved privately to your account. Maximum 3 saved trips.'
+    : 'Sign in to save this trip to your Trip History. You can still download your PDF without an account.');
+  const saveBtn = $('saveTripBtn');
+  if(saveBtn) saveBtn.textContent = signedIn ? '☁️ Save Trip' : '🔐 Sign in to Save';
+}
+
+async function damtourLoadHistory(){
+  if(!damtourSession?.user){
+    damtourHistory = [];
+    damtourRenderHistory();
+    damtourUpdateAuthUI();
+    return;
+  }
+  try{
+    const sb = damtourGetClient();
+    const {data,error} = await sb.from('damtour_trips')
+      .select('id,title,trip_data,created_at,updated_at')
+      .order('updated_at',{ascending:false});
+    if(error) throw error;
+    damtourHistory = data || [];
+    damtourRenderHistory();
+    damtourUpdateAuthUI();
+  }catch(e){
+    const target = $('tripHistoryList');
+    if(target) target.innerHTML = `<p class="hint map-status-error">${esc(e.message || 'Could not load Trip History.')}</p>`;
+  }
+}
+
+function damtourRenderHistory(){
+  const target = $('tripHistoryList');
+  if(!target) return;
+  if(!damtourSession?.user){
+    target.innerHTML = '<p class="muted">Sign in to view your saved trips.</p>';
+    return;
+  }
+  if(!damtourHistory.length){
+    target.innerHTML = '<p class="muted">No saved trips yet. Finish a plan and tap Save Trip.</p>';
+    return;
+  }
+  target.innerHTML = damtourHistory.map((trip,index) => {
+    const title = esc(trip.title || 'My trip');
+    const date = trip.updated_at ? new Date(trip.updated_at).toLocaleDateString() : '';
+    return `<article class="summary-row" style="display:block;padding:14px 0">
+      <strong>${title}</strong>
+      <p class="muted">Last updated: ${esc(date)}</p>
+      <div class="actions">
+        <button type="button" onclick="loadSavedTrip('${trip.id}')">Open / Edit</button>
+        <button type="button" class="secondary" onclick="deleteSavedTrip('${trip.id}')">Delete</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+async function saveCurrentTrip(){
+  if(!damtourSession?.user){
+    showScreen('profileScreen');
+    alert('Please sign in or create an account before saving a trip. You can still download the PDF as a guest.');
+    return;
+  }
+  try{
+    const sb = damtourGetClient();
+    const payload = damtourCollectTrip();
+    const title = `${$('days')?.value || 'Trip'} to ${$('to')?.value.trim() || 'My destination'}`;
+    const {data,error} = await sb.rpc('save_trip_with_limit',{
+      p_trip_id: damtourEditingTripId,
+      p_title: title,
+      p_trip_data: payload
+    });
+    if(error) throw error;
+    const savedId = typeof data === 'string' ? data : data?.id;
+    await damtourLoadHistory();
+    damtourEditingTripId = savedId || damtourEditingTripId;
+    alert(damtourEditingTripId ? 'Trip saved / updated in your Trip History.' : 'Trip saved to your Trip History.');
+    return savedId;
+  }catch(e){
+    alert(e.message || 'Could not save trip. Check your connection and database setup.');
+  }
+}
+
+async function loadSavedTrip(id){
+  try{
+    const trip = damtourHistory.find(x=>x.id===id);
+    if(!trip) throw new Error('Saved trip not found. Refresh Trip History and try again.');
+    damtourEditingTripId = trip.id;
+    damtourRestoreTrip(trip.trip_data);
+  }catch(e){ alert(e.message || 'Could not open this trip.'); }
+}
+
+async function updateSavedTrip(id){
+  try{
+    const sb = damtourGetClient();
+    const payload = damtourCollectTrip();
+    const title = `${$('days')?.value || 'Trip'} to ${$('to')?.value.trim() || 'My destination'}`;
+    const {error} = await sb.rpc('save_trip_with_limit',{
+      p_trip_id: id,
+      p_title: title,
+      p_trip_data: payload
+    });
+    if(error) throw error;
+    await damtourLoadHistory();
+    alert('Trip changes updated.');
+  }catch(e){ alert(e.message || 'Could not update trip.'); }
+}
+
+async function deleteSavedTrip(id){
+  if(!confirm('Delete this saved trip? This cannot be undone.')) return;
+  try{
+    const sb = damtourGetClient();
+    const {error} = await sb.from('damtour_trips').delete().eq('id',id);
+    if(error) throw error;
+    await damtourLoadHistory();
+  }catch(e){ alert(e.message || 'Could not delete trip.'); }
+}
+
+async function damtourInitAuth(){
+  try{
+    const sb = damtourGetClient();
+    const {data,error} = await sb.auth.getSession();
+    if(error) throw error;
+    damtourSession = data.session;
+    damtourAuthReady = true;
+    damtourUpdateAuthUI();
+    await damtourLoadHistory();
+    sb.auth.onAuthStateChange((_event,session)=>{
+      damtourSession = session;
+      damtourUpdateAuthUI();
+      // Defer Supabase calls until after the auth callback completes.
+      Promise.resolve().then(()=>damtourLoadHistory());
+    });
+  }catch(e){
+    damtourSetText('authStatusText', e.message || 'Account sign-in is not configured yet. Guest trip planning and PDF download remain available.');
+    damtourSetHidden('authForms', false);
+    damtourSetHidden('signedInPanel', true);
+    damtourSetText('tripHistoryList','Sign in to view your saved trips.');
+  }
+}
+
+// Hook the existing trip screen navigation without replacing the original app logic.
+const damtourOriginalShowScreen = showScreen;
+showScreen = function(id, button){
+  if(id === 'tripScreen' && !damtourRestoringTrip){
+    damtourEditingTripId = null;
+    const saveButton = $('saveTripBtn');
+    if(saveButton) saveButton.textContent = '☁️ Save Trip';
+  }
+  damtourOriginalShowScreen(id, button);
+  if(id === 'historyScreen' && damtourSession?.user) damtourLoadHistory();
+};
+
+// Initialize after the original planner's existing initialization.
+damtourInitAuth();
