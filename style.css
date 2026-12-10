@@ -1242,3 +1242,341 @@ select:focus-visible {
     break-inside: avoid;
   }
 }
+
+/* =========================================================
+   DAMTOUR PROFESSIONAL FINISH
+   Visual-only refinements; existing app behavior preserved.
+========================================================= */
+
+:root {
+  --green: #176b50;
+  --green2: #247b5c;
+  --ink: #1b2922;
+  --muted: #738078;
+  --line: #e5ece7;
+  --cream: #f7f9f6;
+  --soft-green: #edf5ef;
+  --shadow: 0 8px 26px rgba(26, 55, 39, .055);
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(221, 237, 225, .48), transparent 48%),
+    var(--cream);
+  color: var(--ink);
+}
+
+.wrap {
+  width: min(100% - 40px, 1000px);
+}
+
+body nav {
+  min-height: 78px;
+  margin: 0 0 26px;
+  padding: 0 17px;
+  background: rgba(255,255,255,.88);
+  border: 1px solid rgba(224,234,226,.9);
+  border-top: 0;
+  border-radius: 0 0 19px 19px;
+  box-shadow: 0 5px 18px rgba(29,61,42,.045);
+  backdrop-filter: blur(12px);
+}
+
+.brand {
+  gap: 12px;
+  color: var(--green);
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.1;
+}
+
+.brand-copy strong {
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: .45px;
+}
+
+.brand-copy small {
+  color: #7b8980;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .25px;
+}
+
+.logo {
+  width: 43px;
+  height: 43px;
+  border: 1px solid #e3eee5;
+  border-radius: 13px;
+  background: #f1f7f2;
+  box-shadow: 0 3px 9px rgba(23,107,80,.08);
+}
+
+.menu-toggle {
+  border-color: #e3ebe5;
+  box-shadow: 0 2px 8px rgba(30,60,42,.04);
+}
+
+.hero {
+  padding: 34px 0 25px;
+}
+
+.hero .eyebrow {
+  color: var(--green);
+  letter-spacing: 1.15px;
+  font-weight: 800;
+}
+
+.hero h1 {
+  color: #1c3025;
+  line-height: 1.12;
+  letter-spacing: -1.4px;
+}
+
+.hero p {
+  max-width: 540px;
+  color: #69776e;
+  line-height: 1.75;
+}
+
+.card {
+  border: 1px solid #e6ede7;
+  border-radius: 18px;
+  box-shadow: 0 7px 24px rgba(25,55,38,.045);
+}
+
+.card h2,
+.card h3 {
+  color: #203329;
+}
+
+.field input,
+.field select,
+.field textarea {
+  border-color: #e1e9e3;
+  background: #fbfcfb;
+  border-radius: 11px;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: #8ab69b;
+  box-shadow: 0 0 0 3px rgba(34,132,95,.09);
+  outline: none;
+}
+
+button:not(.tab):not(.menu-close):not(.menu-toggle) {
+  border-radius: 11px;
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+button:not(.tab):not(.menu-close):not(.menu-toggle):active {
+  transform: translateY(1px);
+}
+
+.dest {
+  overflow: hidden;
+  border: 1px solid #e6ece7;
+  border-radius: 16px;
+  box-shadow: 0 5px 18px rgba(25,55,38,.055);
+}
+
+.dest img {
+  transition: transform .25s ease;
+}
+
+.dest:active img {
+  transform: scale(1.025);
+}
+
+.section-head h2 {
+  color: #21352a;
+  letter-spacing: -.35px;
+}
+
+body #profileScreen .section-head {
+  margin-top: 22px;
+  margin-bottom: 17px;
+}
+
+body #profileScreen .section-head h2 {
+  font-size: 25px;
+  font-weight: 820;
+  letter-spacing: -.65px;
+}
+
+body #profileScreen .section-head p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+body #profileScreen .card {
+  padding: 22px;
+  margin-bottom: 15px;
+  border: 1px solid #e4ece6;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 7px 23px rgba(25,55,38,.045);
+}
+
+body #authCard {
+  padding: 24px;
+  background: linear-gradient(145deg, #ffffff 0%, #f8fbf8 100%);
+  border-color: #dce9df;
+}
+
+.profile-avatar {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 15px;
+  border: 1px solid #dcebe0;
+  border-radius: 16px;
+  background: #edf6ef;
+  color: var(--green);
+}
+
+body #profileGreeting {
+  color: #1d3427;
+  font-size: 22px;
+  letter-spacing: -.55px;
+}
+
+body #authStatusText {
+  max-width: 560px;
+  color: #68766d;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+body #profileScreen .card h3 {
+  margin-top: 0;
+  margin-bottom: 8px;
+  font-size: 17px;
+  letter-spacing: -.2px;
+}
+
+body #profileScreen .profile-item {
+  min-height: 46px;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf1ee;
+  font-size: 13px;
+}
+
+body #profileScreen .profile-item span:first-child {
+  color: #758178;
+  font-weight: 550;
+}
+
+body #profileScreen .profile-item span:last-child {
+  max-width: 62%;
+  color: #26382d;
+  font-weight: 700;
+}
+
+#authForms .hint,
+#profileScreen .hint {
+  line-height: 1.65;
+}
+
+#signedInPanel .actions,
+#authForms .actions {
+  flex-wrap: wrap;
+}
+
+#historyScreen .card,
+#tripHistoryList {
+  border-radius: 17px;
+}
+
+.bottom-nav {
+  border-color: #e5ece7;
+  box-shadow: 0 -7px 24px rgba(25,55,38,.07);
+}
+
+.tab.active {
+  background: #edf5ef;
+  color: #176b50;
+}
+
+footer {
+  color: #849087;
+}
+
+@media (max-width: 680px) {
+  .wrap {
+    width: calc(100% - 24px);
+  }
+
+  body nav {
+    min-height: 66px;
+    margin-bottom: 17px;
+    padding: 0 12px;
+    border-radius: 0 0 15px 15px;
+  }
+
+  .brand-copy strong {
+    font-size: 18px;
+  }
+
+  .brand-copy small {
+    font-size: 9px;
+  }
+
+  .logo {
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+  }
+
+  .hero {
+    padding: 25px 2px 19px;
+  }
+
+  .hero h1 {
+    letter-spacing: -1px;
+  }
+
+  body #profileScreen .section-head h2 {
+    font-size: 22px;
+  }
+
+  body #profileScreen .card,
+  body #authCard {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  body #profileGreeting {
+    font-size: 20px;
+  }
+
+  body #profileScreen .profile-item {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  body #profileScreen .profile-item span:last-child {
+    max-width: 58%;
+  }
+
+  #authForms .actions button,
+  #signedInPanel .actions button {
+    flex: 1 1 135px;
+  }
+}
+
+@media (max-width: 380px) {
+  .wrap {
+    width: calc(100% - 20px);
+  }
+
+  .brand-copy small {
+    max-width: 125px;
+    white-space: nowrap;
+  }
+}
