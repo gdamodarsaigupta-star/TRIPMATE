@@ -1,248 +1,347 @@
-/* DAM Tour 1.5 - India-focused nearby maps and day-wise planner */
+/* =========================================================
+   DAM TOUR 1.6
+   India-focused travel planner
+   Nearby maps + Day-wise planner + Supabase trip history
+========================================================= */
 
-/* =====================================================
-   GEOAPIFY API KEY
-   PASTE YOUR GEOAPIFY API KEY BETWEEN THESE QUOTES
-===================================================== */
+/* =========================================================
+   API CONFIGURATION
+========================================================= */
 
+// Paste your Geoapify API key between the quotes.
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
 
-/* =====================================================
-   MAIN APP
-===================================================== */
+// Supabase Project URL and Publishable key.
+const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
+const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
+
+/* =========================================================
+   MAIN APP STATE
+========================================================= */
 
 const $ = id => document.getElementById(id);
-let activeStep=1, otherExpenses=0, otherExpenseRows=[], currentSummary=null;
+const $safe = id => $(id);
 
-const geoState={
-  maps:{},
-  markers:{},
-  places:{stay:[],trip:[],general:[],arrival:[]},
-  selectedDayPlaces:{}
+let activeStep = 1;
+let otherExpenses = 0;
+let otherExpenseRows = [];
+let currentSummary = null;
+
+const geoState = {
+  maps: {},
+  markers: {},
+  places: {
+    stay: [],
+    trip: [],
+    general: [],
+    arrival: []
+  },
+  selectedDayPlaces: {}
 };
 
-const categoryData={
-  "Temples":{terms:"famous temples"},
-  "Parks":{terms:"public parks and gardens"},
-  "Malls":{terms:"shopping malls"},
-  "Historical Places":{terms:"famous historical places forts monuments"},
-  "Nature & Waterfalls":{terms:"nature places waterfalls viewpoints"},
-  "Beaches":{terms:"famous beaches"},
-  "Amusement & Water Parks":{terms:"amusement parks water parks theme parks"}
+const categoryData = {
+  "Temples": {terms: "famous temples"},
+  "Parks": {terms: "public parks and gardens"},
+  "Malls": {terms: "shopping malls"},
+  "Historical Places": {terms: "famous historical places forts monuments"},
+  "Nature & Waterfalls": {terms: "nature places waterfalls viewpoints"},
+  "Beaches": {terms: "famous beaches"},
+  "Amusement & Water Parks": {terms: "amusement parks water parks theme parks"}
 };
 
-const $safe=id=>$(id);
+/* =========================================================
+   COMMON HELPERS
+========================================================= */
 
-function esc(s){
-  return String(s??'').replace(/[&<>"']/g,c=>({
-    '&':'&amp;',
-    '<':'&lt;',
-    '>':'&gt;',
-    '"':'&quot;',
-    "'":'&#39;'
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
   }[c]));
 }
 
-function money(n){
-  return '₹'+Math.round(Number(n)||0).toLocaleString('en-IN');
+function money(n) {
+  return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 }
 
-function mapsSearch(q){
-  return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+function mapsSearch(q) {
+  return 'https://www.google.com/maps/search/?api=1&query=' +
+    encodeURIComponent(q);
 }
 
-function googleDirections(from,to){
-  return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to);
+function googleDirections(from, to) {
+  return 'https://www.google.com/maps/dir/?api=1&origin=' +
+    encodeURIComponent(from) +
+    '&destination=' +
+    encodeURIComponent(to);
 }
 
-/* Add city and India context to place searches */
-function indiaSearchText(place,city=''){
-  let p=String(place||'').trim();
-  let c=String(city||'').trim();
-  let q=p;
+function indiaSearchText(place, city = '') {
+  let p = String(place || '').trim();
+  let c = String(city || '').trim();
+  let q = p;
 
-  if(c && !q.toLowerCase().includes(c.toLowerCase())){
-    q=q ? q+', '+c : c;
+  if (c && !q.toLowerCase().includes(c.toLowerCase())) {
+    q = q ? q + ', ' + c : c;
   }
 
-  if(!/\bindia\b/i.test(q)){
-    q=q ? q+', India' : 'India';
+  if (!/\bindia\b/i.test(q)) {
+    q = q ? q + ', India' : 'India';
   }
 
   return q;
 }
 
-function hasGeoKey(){
-  return Boolean(GEOAPIFY_API_KEY && GEOAPIFY_API_KEY.trim() &&
-    GEOAPIFY_API_KEY !== "PASTE YOUR GEOAPIFY API KEY HERE");
+function hasGeoKey() {
+  return Boolean(
+    GEOAPIFY_API_KEY &&
+    GEOAPIFY_API_KEY.trim()
+  );
 }
 
-function showScreen(id){
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  $(id)?.classList.add('active');
+function safeValue(id, fallback = '') {
+  return $(id)?.value ?? fallback;
+}
 
-  document.querySelectorAll('.tab').forEach(t=>
-    t.classList.toggle('active',t.dataset.screen===id)
+function safeText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
+}
+
+function safeHidden(id, hidden) {
+  const el = $(id);
+  if (el) el.classList.toggle('hidden', !!hidden);
+}
+
+/* =========================================================
+   SCREEN NAVIGATION
+========================================================= */
+
+function showScreen(id, button) {
+  document.querySelectorAll('.screen').forEach(s =>
+    s.classList.remove('active')
   );
 
-  if(id==='tripScreen'){
-    $('manualPlanner').classList.remove('hidden');
+  $(id)?.classList.add('active');
+
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.screen === id)
+  );
+
+  if (id === 'tripScreen') {
+    $('manualPlanner')?.classList.remove('hidden');
     nextStep(1);
   }
 
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  });
 
-  if(id==='exploreScreen')renderExploreCategories();
-  if(id==='profileScreen')loadProfile();
+  if (id === 'exploreScreen') {
+    renderExploreCategories();
+  }
+
+  if (id === 'profileScreen') {
+    loadProfile();
+  }
+
+  if (id === 'historyScreen' && damtourSession?.user) {
+    damtourLoadHistory();
+  }
 }
 
-function startFromHome(){
-  let v=$('homeDestination').value.trim();
-  if(!v){
+function startFromHome() {
+  let v = safeValue('homeDestination').trim();
+
+  if (!v) {
     alert('Please enter a destination.');
     return;
   }
-  $('to').value=v;
+
+  $('to').value = v;
   showScreen('tripScreen');
 }
 
-function chooseCity(c){
-  $('homeDestination').value=c;
-  $('to').value=c;
+function chooseCity(c) {
+  if ($('homeDestination')) $('homeDestination').value = c;
+  if ($('to')) $('to').value = c;
+
   showScreen('tripScreen');
 }
 
-function selectPlanner(which){
-  $('manualPlanner').classList.remove('hidden');
-  if(which==='manual')nextStep(1);
+function selectPlanner(which) {
+  $('manualPlanner')?.classList.remove('hidden');
+
+  if (which === 'manual') {
+    nextStep(1);
+  }
 }
 
-function backToModes(){
+function backToModes() {
   showScreen('homeScreen');
 }
 
-function nextStep(n){
-  if(n===2&&!$('to').value.trim()){
+/* =========================================================
+   TRIP PLANNER STEPS
+========================================================= */
+
+function nextStep(n) {
+  if (n === 2 && !safeValue('to').trim()) {
     alert('Please enter your destination.');
     nextStep(1);
     return;
   }
 
-  if(n<1||n>5)return;
+  if (n < 1 || n > 5) return;
 
-  activeStep=n;
+  activeStep = n;
 
-  document.querySelectorAll('.step-panel').forEach(p=>
-    p.classList.toggle('active',p.id==='step'+n)
+  document.querySelectorAll('.step-panel').forEach(p =>
+    p.classList.toggle('active', p.id === 'step' + n)
   );
 
-  document.querySelectorAll('.step').forEach((s,i)=>{
-    s.classList.toggle('active',i===n-1);
-    s.classList.toggle('done',i<n-1);
+  document.querySelectorAll('.step').forEach((s, i) => {
+    s.classList.toggle('active', i === n - 1);
+    s.classList.toggle('done', i < n - 1);
   });
 
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  });
 
-  if(n===2){
+  if (n === 2) {
     refreshOutboundLinks();
     updateReturnLinks();
-    setTimeout(()=>resizeMap('arrival'),180);
+    setTimeout(() => resizeMap('arrival'), 180);
   }
 
-  if(n===3){
-    $('hotelSearchLink').href=mapsSearch('hotels in '+$('to').value);
-    setTimeout(()=>resizeMap('stay'),180);
+  if (n === 3) {
+    const link = $('hotelSearchLink');
+
+    if (link) {
+      link.href = mapsSearch('hotels in ' + safeValue('to'));
+    }
+
+    setTimeout(() => resizeMap('stay'), 180);
   }
 
-  if(n===4){
+  if (n === 4) {
     renderDayExplore();
-    setTimeout(()=>resizeMap('trip'),180);
+    setTimeout(() => resizeMap('trip'), 180);
   }
 }
 
-function peopleCount(){
-  let v=$('people').value;
-  return v.includes('6+')?6:(parseInt(v)||1);
+function peopleCount() {
+  let v = safeValue('people', '1');
+
+  return v.includes('6+') ? 6 : (parseInt(v) || 1);
 }
 
-/* =====================================================
+/* =========================================================
    TRAVEL BOOKING LINKS
-===================================================== */
+========================================================= */
 
-function bookingLinks(from,to,mode){
-  let route=encodeURIComponent(from+' to '+to);
-  let q=encodeURIComponent(from+' to '+to);
-  let a=[];
+function bookingLinks(from, to, mode) {
+  let route = encodeURIComponent(from + ' to ' + to);
+  let q = encodeURIComponent(from + ' to ' + to);
+  let a = [];
 
-  if(mode==='Train'){
+  if (mode === 'Train') {
     a.push(
-      ['IRCTC official booking','https://www.irctc.co.in/nget/train-search'],
-      ['ConfirmTkt train search','https://www.confirmtkt.com/'],
-      ['Search route trains','https://www.google.com/search?q='+q+' train booking']
+      ['IRCTC official booking', 'https://www.irctc.co.in/nget/train-search'],
+      ['ConfirmTkt train search', 'https://www.confirmtkt.com/'],
+      ['Search route trains', 'https://www.google.com/search?q=' + q + ' train booking']
     );
   }
 
-  if(mode==='Bus'){
+  if (mode === 'Bus') {
     a.push(
-      ['APSRTC / RTC booking','https://www.apsrtconline.in/'],
-      ['RedBus booking','https://www.redbus.in/'],
-      ['AbhiBus booking','https://www.abhibus.com/']
+      ['APSRTC / RTC booking', 'https://www.apsrtconline.in/'],
+      ['RedBus booking', 'https://www.redbus.in/'],
+      ['AbhiBus booking', 'https://www.abhibus.com/']
     );
   }
 
-  if(mode==='Flight'){
+  if (mode === 'Flight') {
     a.push(
-      ['Google Flights','https://www.google.com/travel/flights?q='+route],
-      ['MakeMyTrip flights','https://www.makemytrip.com/flight/search?itinerary='+encodeURIComponent(from+'-'+to)+'&tripType=O&paxType=A-1&intl=false&cabinClass=E'],
-      ['ixigo flights','https://www.ixigo.com/flights']
+      ['Google Flights', 'https://www.google.com/travel/flights?q=' + route],
+      ['MakeMyTrip flights', 'https://www.makemytrip.com/flight/search?itinerary=' +
+        encodeURIComponent(from + '-' + to) +
+        '&tripType=O&paxType=A-1&intl=false&cabinClass=E'],
+      ['ixigo flights', 'https://www.ixigo.com/flights']
     );
   }
 
-  if(mode==='Own vehicle'){
+  if (mode === 'Own vehicle') {
     a.push([
       'Google Maps route',
-      'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to)+'&travelmode=driving'
+      'https://www.google.com/maps/dir/?api=1&origin=' +
+      encodeURIComponent(from) +
+      '&destination=' +
+      encodeURIComponent(to) +
+      '&travelmode=driving'
     ]);
   }
 
-  return a.map((x,i)=>
-    `<a ${i===0?'style="background:#176b50;color:white"':''} target="_blank" rel="noopener" href="${x[1]}">${x[0]} ↗</a>`
+  return a.map((x, i) =>
+    `<a ${i === 0 ? 'style="background:#176b50;color:white"' : ''}
+      target="_blank" rel="noopener" href="${esc(x[1])}">
+      ${esc(x[0])} ↗
+    </a>`
   ).join('');
 }
 
-function refreshOutboundLinks(){
-  $('outboundLinks').innerHTML=bookingLinks(
-    $('from').value.trim()||'starting city',
-    $('to').value.trim(),
-    $('mode').value
+function refreshOutboundLinks() {
+  const el = $('outboundLinks');
+  if (!el) return;
+
+  el.innerHTML = bookingLinks(
+    safeValue('from').trim() || 'starting city',
+    safeValue('to').trim(),
+    safeValue('mode')
   );
 }
 
-function updateReturnLinks(){
-  $('returnLinks').innerHTML=bookingLinks(
-    $('to').value.trim(),
-    $('from').value.trim()||'starting city',
-    $('returnMode').value
+function updateReturnLinks() {
+  const el = $('returnLinks');
+  if (!el) return;
+
+  el.innerHTML = bookingLinks(
+    safeValue('to').trim(),
+    safeValue('from').trim() || 'starting city',
+    safeValue('returnMode')
   );
 }
 
-function showTransportOptions(){
-  let mode=$('mode').value;
-  let box=$('transportOptions');
+function showTransportOptions() {
+  let mode = safeValue('mode');
+  let box = $('transportOptions');
 
-  if(mode==='Any / suggest best'){
+  if (!box) return;
+
+  if (mode === 'Any / suggest best') {
     box.classList.add('hidden');
-    box.innerHTML='';
+    box.innerHTML = '';
     refreshOutboundLinks();
     return;
   }
 
   box.classList.remove('hidden');
 
-  let html=`<h4 style="margin:0 0 10px">${mode==='Train'?'🚆 Train booking options':mode==='Bus'?'🚌 Bus booking options':mode==='Flight'?'✈️ Flight booking options':'🚗 Road trip details'}</h4>`;
+  let html = `<h4 style="margin:0 0 10px">
+    ${mode === 'Train' ? '🚆 Train booking options' :
+      mode === 'Bus' ? '🚌 Bus booking options' :
+      mode === 'Flight' ? '✈️ Flight booking options' :
+      '🚗 Road trip details'}
+  </h4>`;
 
-  if(mode==='Own vehicle'){
-    html+=`
+  if (mode === 'Own vehicle') {
+    html += `
       <div class="grid">
         <div class="field">
           <label>ONE-WAY DISTANCE (KM)</label>
@@ -268,155 +367,201 @@ function showTransportOptions(){
         <div class="field full">
           <label>ROUND-TRIP TOLL (₹)</label>
           <input id="toll" type="number" min="0" value="0">
-          <small class="amount-preview" id="roadPreview">Enter distance and fuel details.</small>
+          <small class="amount-preview" id="roadPreview">
+            Enter distance and fuel details.
+          </small>
         </div>
       </div>`;
   }
 
-  box.innerHTML=html;
+  box.innerHTML = html;
   refreshOutboundLinks();
+  updateAmountPreviews();
 }
 
-/* =====================================================
+/* =========================================================
    ARRIVAL LOCATION SEARCH
-   Manual input only — automatic suggestions removed
-===================================================== */
+========================================================= */
 
-async function searchArrival(kind='map'){
-  let p=$('arrivalPoint').value.trim();
-  let dest=$('to').value.trim();
-  let status=$('arrivalMapStatus');
+async function searchArrival(kind = 'map') {
+  let p = safeValue('arrivalPoint').trim();
+  let dest = safeValue('to').trim();
+  let status = $('arrivalMapStatus');
 
-  if(!p){
-    if(kind==='hotels'||kind==='restaurants'){
-      p=dest;
-      $('arrivalPoint').value=dest;
-    }else{
-      status.textContent='Type a station, terminal, airport or arrival location first.';
+  if (!status) return;
+
+  if (!p) {
+    if (kind === 'hotels' || kind === 'restaurants') {
+      p = dest;
+      if ($('arrivalPoint')) $('arrivalPoint').value = dest;
+    } else {
+      status.textContent = 'Type a station, terminal, airport or arrival location first.';
       return;
     }
   }
 
-  if(kind==='route'){
-    window.open(googleDirections(p+', '+dest,dest+', India'),'_blank','noopener');
+  if (kind === 'route') {
+    window.open(
+      googleDirections(p + ', ' + dest, dest + ', India'),
+      '_blank',
+      'noopener'
+    );
     return;
   }
 
-  if(kind==='map'){
-    status.textContent='Finding your arrival location…';
+  if (kind === 'map') {
+    status.textContent = 'Finding your arrival location…';
     status.classList.remove('map-status-error');
 
-    try{
-      let loc=await geocode(indiaSearchText(p,dest));
-      let center=[Number(loc.lat),Number(loc.lon)];
+    try {
+      let loc = await geocode(indiaSearchText(p, dest));
+      let center = [Number(loc.lat), Number(loc.lon)];
 
-      let map=ensureMap('arrival','arrivalMap',center,15);
+      let map = ensureMap('arrival', 'arrivalMap', center, 15);
 
-      if(!map)throw new Error('Map library did not load. Refresh and try again.');
+      if (!map) {
+        throw new Error('Map library did not load. Refresh and try again.');
+      }
 
       L.marker(center)
         .addTo(geoState.markers.arrival)
-        .bindPopup('<b>'+esc(p)+'</b><br>'+esc(loc.formatted||loc.address||dest))
+        .bindPopup('<b>' + esc(p) + '</b><br>' +
+          esc(loc.formatted || loc.address || dest))
         .openPopup();
 
-      map.setView(center,15);
-      status.textContent='Selected arrival location shown on the map. Map tiles: OpenStreetMap.';
-      setTimeout(()=>resizeMap('arrival'),100);
+      map.setView(center, 15);
 
-    }catch(e){
-      status.textContent=e.message;
+      status.textContent =
+        'Selected arrival location shown on the map. Map tiles: OpenStreetMap.';
+
+      setTimeout(() => resizeMap('arrival'), 100);
+
+    } catch (e) {
+      status.textContent = e.message;
       status.classList.add('map-status-error');
     }
 
     return;
   }
 
-  let category=kind==='hotels'?'accommodation.hotel':'catering.restaurant';
+  let category = kind === 'hotels'
+    ? 'accommodation.hotel'
+    : 'catering.restaurant';
 
-  status.textContent='Searching '+(kind==='hotels'?'hotels':'restaurants')+' near '+p+'…';
+  status.textContent =
+    'Searching ' + (kind === 'hotels' ? 'hotels' : 'restaurants') +
+    ' near ' + p + '…';
+
   status.classList.remove('map-status-error');
 
-  try{
-    let r=await searchPlacesAround(indiaSearchText(p,dest),category,20);
+  try {
+    let r = await searchPlacesAround(
+      indiaSearchText(p, dest),
+      category,
+      20
+    );
 
-    geoState.places.arrival=r.places;
+    geoState.places.arrival = r.places;
 
-    ensureMap('arrival','arrivalMap',r.center,14);
-    addMapMarkers('arrival',r.places);
-    renderPlaceCards('arrivalResults',r.places,'arrival');
+    ensureMap('arrival', 'arrivalMap', r.center, 14);
+    addMapMarkers('arrival', r.places);
+    renderPlaceCards('arrivalResults', r.places, 'arrival');
 
-    status.textContent=`Found ${r.places.length} nearby results.`;
+    status.textContent = `Found ${r.places.length} nearby results.`;
 
-    setTimeout(()=>resizeMap('arrival'),100);
+    setTimeout(() => resizeMap('arrival'), 100);
 
-  }catch(e){
-    status.textContent=e.message;
+  } catch (e) {
+    status.textContent = e.message;
     status.classList.add('map-status-error');
   }
 }
 
-/* =====================================================
+/* =========================================================
    EXPLORE CATEGORIES
-===================================================== */
+========================================================= */
 
-function isCoastal(c){
+function isCoastal(c) {
   return /goa|vizag|visakhapatnam|chennai|mumbai|puri|kovalam|kochi|kerala|mangaluru|mangalore|pondicherry|puducherry/i.test(c);
 }
 
-function hasAmusement(c){
+function hasAmusement(c) {
   return /hyderabad|bengaluru|bangalore|kochi|chennai|goa|mumbai|pune|delhi|noida|mysuru|mysore/i.test(c);
 }
 
-function categoriesFor(c){
-  let a=['Temples','Parks','Malls','Historical Places','Nature & Waterfalls'];
-  if(isCoastal(c))a.push('Beaches');
-  if(hasAmusement(c))a.push('Amusement & Water Parks');
+function categoriesFor(c) {
+  let a = [
+    'Temples',
+    'Parks',
+    'Malls',
+    'Historical Places',
+    'Nature & Waterfalls'
+  ];
+
+  if (isCoastal(c)) a.push('Beaches');
+  if (hasAmusement(c)) a.push('Amusement & Water Parks');
+
   return a;
 }
 
-function renderExploreCategories(){
-  let el=$('exploreCity');
-  if(!el)return;
+function renderExploreCategories() {
+  let el = $('exploreCity');
+  if (!el) return;
 
-  let city=el.value.trim();
+  let city = el.value.trim();
 
-  $('exploreCategories').innerHTML=categoriesFor(city||'').map(c=>
-    `<button class="category-btn" onclick="openExploreCategory('${c}')">${c}</button>`
+  $('exploreCategories').innerHTML = categoriesFor(city || '').map(c =>
+    `<button class="category-btn" onclick="openExploreCategory('${esc(c)}')">
+      ${esc(c)}
+    </button>`
   ).join('');
 }
 
-function openExploreCategory(cat){
-  let city=$('exploreCity').value.trim();
+function openExploreCategory(cat) {
+  let city = safeValue('exploreCity').trim();
 
-  if(!city){
+  if (!city) {
     alert('First enter a city, town or village name.');
-    $('exploreCity').focus();
+    $('exploreCity')?.focus();
     return;
   }
 
-  let lookup=
-    cat==='Temples'?'religion':
-    cat==='Parks'?'leisure.park':
-    cat==='Malls'?'commercial.shopping_mall':
-    cat==='Historical Places'?'tourism.sights':
-    cat==='Nature & Waterfalls'?'natural':
-    cat==='Beaches'?'beach':
+  let lookup =
+    cat === 'Temples' ? 'religion' :
+    cat === 'Parks' ? 'leisure.park' :
+    cat === 'Malls' ? 'commercial.shopping_mall' :
+    cat === 'Historical Places' ? 'tourism.sights' :
+    cat === 'Nature & Waterfalls' ? 'natural' :
+    cat === 'Beaches' ? 'beach' :
     'entertainment';
 
-  searchGeneralPlaces(city,lookup,cat);
+  searchGeneralPlaces(city, lookup, cat);
 }
 
-/* =====================================================
+/* =========================================================
    DAY-WISE PLANNER
-===================================================== */
+========================================================= */
 
-function renderDayExplore(){
-  let days=parseInt($('days').value)||1;
-  let city=$('to').value.trim();
-  let out='';
+function renderDayExplore() {
+  let days = parseInt(safeValue('days')) || 1;
+  let city = safeValue('to').trim();
+  let container = $('dayExplore');
 
-  for(let d=1;d<=days;d++){
-    out+=`
+  if (!container) return;
+
+  // Preserve previously entered places when revisiting the same planner.
+  if (
+    container.dataset.renderedDays === String(days) &&
+    $('day-list-1')
+  ) {
+    updateAmountPreviews();
+    return;
+  }
+
+  let out = '';
+
+  for (let d = 1; d <= days; d++) {
+    out += `
       <div class="card" style="box-shadow:none">
         <div class="day-heading">
           <h3>Day ${d} – ${esc(city)}</h3>
@@ -436,81 +581,107 @@ function renderDayExplore(){
       </div>`;
   }
 
-  $('dayExplore').innerHTML=out;
+  container.innerHTML = out;
+  container.dataset.renderedDays = String(days);
+
   updateAmountPreviews();
-  geoState.selectedDayPlaces={};
+  geoState.selectedDayPlaces = {};
 }
 
-function addDayPlace(day){
-  let name=$('place-'+day).value.trim();
-  let time=$('time-'+day).value;
-  let city=$('to').value.trim();
+function addDayPlace(day) {
+  let name = safeValue('place-' + day).trim();
+  let time = safeValue('time-' + day);
+  let city = safeValue('to').trim();
 
-  if(!name){
+  if (!name) {
     alert('Enter the place name you selected.');
     return;
   }
 
-  let list=$('day-list-'+day);
+  let list = $('day-list-' + day);
+  if (!list) return;
 
-  if(Array.from(list.querySelectorAll('.saved-place')).some(
-    x=>x.dataset.name.toLowerCase()===name.toLowerCase()
-  )){
+  if (Array.from(list.querySelectorAll('.saved-place')).some(
+    x => x.dataset.name.toLowerCase() === name.toLowerCase()
+  )) {
     alert('This place is already added to this day.');
     return;
   }
 
-  appendSavedPlace(day,{name,lat:null,lon:null,formatted:city},time);
-  $('place-'+day).value='';
+  appendSavedPlace(day, {
+    name,
+    lat: null,
+    lon: null,
+    formatted: city
+  }, time);
+
+  $('place-' + day).value = '';
 }
 
-function appendSavedPlace(day,place,time){
-  let list=$('day-list-'+day);
-  if(!list)return;
+function appendSavedPlace(day, place, time) {
+  let list = $('day-list-' + day);
+  if (!list) return;
 
-  let name=place.name;
-  let city=$('to').value.trim();
+  let name = String(place.name || '').trim();
+  if (!name) return;
 
-  if(Array.from(list.querySelectorAll('.saved-place')).some(
-    x=>x.dataset.name.toLowerCase()===name.toLowerCase()
-  ))return;
+  let city = safeValue('to').trim();
 
-  let prev=list.querySelectorAll('.saved-place');
-  let card=document.createElement('div');
+  if (Array.from(list.querySelectorAll('.saved-place')).some(
+    x => x.dataset.name.toLowerCase() === name.toLowerCase()
+  )) return;
 
-  card.className='saved-place';
-  card.dataset.name=name;
-  card.dataset.time=time||'Morning';
-  card.dataset.lat=place.lat??'';
-  card.dataset.lon=place.lon??'';
+  let prev = list.querySelectorAll('.saved-place');
+  let card = document.createElement('div');
 
-  card.innerHTML=`
-    <strong>${esc(name)} · ${esc(time)}</strong>
+  card.className = 'saved-place';
+  card.dataset.name = name;
+  card.dataset.time = time || 'Morning';
+  card.dataset.lat = place.lat ?? '';
+  card.dataset.lon = place.lon ?? '';
+
+  card.innerHTML = `
+    <strong>${esc(name)} · ${esc(time || 'Morning')}</strong>
     <div class="place-links">
-      <a target="_blank" rel="noopener" href="${mapsSearch(name+' '+city)}">📍 Maps / Directions</a>
-      <a href="#" onclick="showFoodNearPlace(this);return false">🍽 Food near this place (map)</a>
-      <a target="_blank" rel="noopener" href="https://www.swiggy.com/">Swiggy ↗</a>
-      <a target="_blank" rel="noopener" href="https://www.zomato.com/">Zomato ↗</a>
-      <button class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews()">Remove</button>
+      <a target="_blank" rel="noopener"
+        href="${mapsSearch(name + ' ' + city)}">
+        📍 Maps / Directions
+      </a>
+      <a href="#" onclick="showFoodNearPlace(this);return false">
+        🍽 Food near this place (map)
+      </a>
+      <a target="_blank" rel="noopener" href="https://www.swiggy.com/">
+        Swiggy ↗
+      </a>
+      <a target="_blank" rel="noopener" href="https://www.zomato.com/">
+        Zomato ↗
+      </a>
+      <button class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews()">
+        Remove
+      </button>
     </div>
     <div class="meal-panel">
       <b>Food amount per person (optional)</b>
       <div class="meal-grid">
         <div>
           <label>FOOD AMOUNT ₹</label>
-          <input class="food-input" type="number" min="0" placeholder="Optional amount per person" oninput="updateAmountPreviews()">
-          <small class="amount-preview food-preview">Per-person amount × travellers = total</small>
+          <input class="food-input" type="number" min="0"
+            placeholder="Optional amount per person"
+            oninput="updateAmountPreviews()">
+          <small class="amount-preview food-preview">
+            Per-person amount × travellers = total
+          </small>
         </div>
       </div>
     </div>`;
 
-  if(prev.length){
-    let previous=prev[prev.length-1];
-    let journey=document.createElement('div');
+  if (prev.length) {
+    let previous = prev[prev.length - 1];
+    let journey = document.createElement('div');
 
-    journey.className='journey-panel';
+    journey.className = 'journey-panel';
 
-    journey.innerHTML=`
+    journey.innerHTML = `
       <b>Local travel: ${esc(previous.dataset.name)} → ${esc(name)}</b>
       <div class="journey-grid" style="margin-top:8px">
         <div>
@@ -525,8 +696,12 @@ function appendSavedPlace(day,place,time){
         </div>
         <div>
           <label>AMOUNT ₹ (OPTIONAL)</label>
-          <input class="local-amount" type="number" min="0" placeholder="Cost for this journey" oninput="updateAmountPreviews()">
-          <small class="amount-preview local-preview">Optional cost per journey.</small>
+          <input class="local-amount" type="number" min="0"
+            placeholder="Cost for this journey"
+            oninput="updateAmountPreviews()">
+          <small class="amount-preview local-preview">
+            Optional cost per journey.
+          </small>
         </div>
         <div>
           <label>AMOUNT TYPE</label>
@@ -537,9 +712,15 @@ function appendSavedPlace(day,place,time){
         </div>
       </div>
       <div class="place-links local-links">
-        <a target="_blank" rel="noopener" href="${googleDirections(previous.dataset.name+' '+city,name+' '+city)}">🗺️ Google Maps route preview</a>
+        <a target="_blank" rel="noopener"
+          href="${googleDirections(previous.dataset.name + ' ' + city, name + ' ' + city)}">
+          🗺️ Google Maps route preview
+        </a>
       </div>
-      <p class="hint local-hint">Check the route and provider fare before travelling. No booking is made by DAM Tour.</p>`;
+      <p class="hint local-hint">
+        Check the route and provider fare before travelling.
+        No booking is made by DAM Tour.
+      </p>`;
 
     card.appendChild(journey);
   }
@@ -548,717 +729,866 @@ function appendSavedPlace(day,place,time){
   updateAmountPreviews();
 }
 
-function updateLocalTravelLinks(sel){
-  let panel=sel.closest('.journey-panel');
-  let mode=sel.value;
-  let links=panel.querySelector('.local-links');
-  let pair=panel.querySelector('b').textContent.replace('Local travel: ','').split(' → ');
-  let city=$('to').value.trim();
-  let a=pair[0]||'';
-  let b=pair[1]||'';
-  let html='';
+function updateLocalTravelLinks(sel) {
+  let panel = sel.closest('.journey-panel');
+  if (!panel) return;
 
-  if(mode==='Google Directions'){
-    html=`<a target="_blank" rel="noopener" href="${googleDirections(a+' '+city,b+' '+city)}">🗺️ Google Maps route preview</a>`;
-  }else if(mode==='Metro'){
-    html=`<a target="_blank" rel="noopener" href="${mapsSearch('metro route from '+a+' to '+b+' '+city)}">🚇 Search metro route</a><a target="_blank" rel="noopener" href="${mapsSearch(city+' official metro website')}">Official metro information ↗</a>`;
-  }else if(mode==='Local Bus'){
-    html=`<a target="_blank" rel="noopener" href="${mapsSearch('local bus route from '+a+' to '+b+' '+city)}">🚌 Search bus route</a><a target="_blank" rel="noopener" href="${mapsSearch(city+' official city bus transport website')}">Official city bus information ↗</a>`;
-  }else if(mode==='Cab'){
-    html=`<a target="_blank" rel="noopener" href="https://www.olacabs.com/">Ola ↗</a><a target="_blank" rel="noopener" href="https://www.rapido.bike/">Rapido ↗</a>`;
-  }else{
-    html=`<a target="_blank" rel="noopener" href="${googleDirections(a+' '+city,b+' '+city)}">🚶 Walking directions</a>`;
+  let mode = sel.value;
+  let links = panel.querySelector('.local-links');
+
+  let pair = panel.querySelector('b').textContent
+    .replace('Local travel: ', '')
+    .split(' → ');
+
+  let city = safeValue('to').trim();
+  let a = pair[0] || '';
+  let b = pair[1] || '';
+  let html = '';
+
+  if (mode === 'Google Directions') {
+    html = `<a target="_blank" rel="noopener"
+      href="${googleDirections(a + ' ' + city, b + ' ' + city)}">
+      🗺️ Google Maps route preview
+    </a>`;
+  } else if (mode === 'Metro') {
+    html = `
+      <a target="_blank" rel="noopener"
+        href="${mapsSearch('metro route from ' + a + ' to ' + b + ' ' + city)}">
+        🚇 Search metro route
+      </a>
+      <a target="_blank" rel="noopener"
+        href="${mapsSearch(city + ' official metro website')}">
+        Official metro information ↗
+      </a>`;
+  } else if (mode === 'Local Bus') {
+    html = `
+      <a target="_blank" rel="noopener"
+        href="${mapsSearch('local bus route from ' + a + ' to ' + b + ' ' + city)}">
+        🚌 Search bus route
+      </a>
+      <a target="_blank" rel="noopener"
+        href="${mapsSearch(city + ' official city bus transport website')}">
+        Official city bus information ↗
+      </a>`;
+  } else if (mode === 'Cab') {
+    html = `
+      <a target="_blank" rel="noopener" href="https://www.olacabs.com/">Ola ↗</a>
+      <a target="_blank" rel="noopener" href="https://www.rapido.bike/">Rapido ↗</a>`;
+  } else {
+    html = `<a target="_blank" rel="noopener"
+      href="${googleDirections(a + ' ' + city, b + ' ' + city)}">
+      🚶 Walking directions
+    </a>`;
   }
 
-  links.innerHTML=html;
+  links.innerHTML = html;
 }
 
-/* =====================================================
+/* =========================================================
    EXPENSES AND COST CALCULATIONS
-===================================================== */
+========================================================= */
 
-function addExpense(){
-  let name=$('expense-name').value.trim();
-  let amount=Number($('expense-amount').value);
-  let cat=$('expense-category').value;
+function addExpense() {
+  let name = safeValue('expense-name').trim();
+  let amount = Number(safeValue('expense-amount'));
+  let cat = safeValue('expense-category');
 
-  if(!name||!Number.isFinite(amount)||amount<=0){
+  if (!name || !Number.isFinite(amount) || amount <= 0) {
     alert('Enter an expense name and valid amount.');
     return;
   }
 
-  otherExpenses+=amount;
-  otherExpenseRows.push({name,amount,cat});
+  otherExpenses += amount;
+  otherExpenseRows.push({name, amount, cat});
 
-  let row=document.createElement('div');
-  row.className='summary-row';
-  row.innerHTML=`<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
+  let row = document.createElement('div');
+  row.className = 'summary-row';
+  row.innerHTML = `<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
 
-  $('expense-list').appendChild(row);
-  $('expense-name').value='';
-  $('expense-amount').value='';
+  $('expense-list')?.appendChild(row);
+
+  $('expense-name').value = '';
+  $('expense-amount').value = '';
+
   updateAmountPreviews();
 }
 
-function updateAmountPreviews(){
-  let people=peopleCount();
-  let fare=$('actualFare');
-  let out=$('outboundPreview');
+function calculateEstimate() {
+  let people = peopleCount();
+  let food = 0;
+  let local = 0;
 
-  if(fare&&out){
-    let v=fare.value===''?null:Number(fare.value);
-    out.textContent=v===null
-      ?'Enter fare to see total for all travellers.'
-      :`${money(v)} + ₹50 buffer × ${people} travellers = ${money((v+50)*people)} total`;
-  }
-
-  let rf=$('returnFare');
-  let rp=$('returnPreview');
-
-  if(rf&&rp){
-    let n=$('returnPeople').value==='same'?people:Number($('returnPeople').value);
-    let v=rf.value===''?null:Number(rf.value);
-
-    rp.textContent=v===null
-      ?'Enter fare to see return total.'
-      :`${money(v)} + ₹50 buffer × ${n} travellers = ${money((v+50)*n)} return total`;
-  }
-
-  let hotel=$('hotelAmount');
-  let hp=$('hotelPreview');
-
-  if(hotel&&hp){
-    let v=Number(hotel.value)||0;
-    hp.textContent=v>0
-      ?`Full-stay hotel total: ${money(v)} (counted once).`
-      :'Hotel amount will be counted once as the full-stay total.';
-  }
-
-  let ep=$('expense-amount');
-  let epr=$('expensePreview');
-
-  if(ep&&epr){
-    epr.textContent=ep.value!==''
-      ?`This expense adds ${money(Number(ep.value))} to the trip total.`
-      :'Enter amount to see the added cost.';
-  }
-
-  document.querySelectorAll('.saved-place').forEach(c=>
-    c.querySelectorAll('.food-input').forEach(i=>{
-      let p=i.parentElement.querySelector('.food-preview');
-      let v=Number(i.value)||0;
-
-      if(p)p.textContent=v
-        ?`${money(v)} per person × ${people} travellers = ${money(v*people)} total`
-        :'Per-person amount × travellers = total';
+  document.querySelectorAll('.saved-place').forEach(c =>
+    c.querySelectorAll('.food-input').forEach(i => {
+      food += (Number(i.value) || 0) * people;
     })
   );
 
-  document.querySelectorAll('.journey-panel').forEach(p=>{
-    let i=p.querySelector('.local-amount');
-    let t=p.querySelector('.local-type');
-    let v=Number(i.value)||0;
-    let pr=p.querySelector('.local-preview');
+  document.querySelectorAll('.journey-panel').forEach(p => {
+    let amount = Number(p.querySelector('.local-amount')?.value) || 0;
+    let type = p.querySelector('.local-type')?.value;
 
-    if(pr)pr.textContent=v
-      ?(t.value==='person'
-        ?`${money(v)} per person × ${people} = ${money(v*people)} total`
-        :`Per journey / total: ${money(v)}`)
-      :'Optional cost per journey.';
+    local += amount * (type === 'person' ? people : 1);
   });
+
+  return {food, local};
+}
+
+function updateAmountPreviews() {
+  let people = peopleCount();
+  let fare = $('actualFare');
+  let out = $('outboundPreview');
+
+  if (fare && out) {
+    let v = fare.value === '' ? null : Number(fare.value);
+
+    out.textContent = v === null
+      ? 'Enter fare to see total for all travellers.'
+      : `${money(v)} + ₹50 buffer × ${people} travellers = ${money((v + 50) * people)} total`;
+  }
+
+  let rf = $('returnFare');
+  let rp = $('returnPreview');
+
+  if (rf && rp) {
+    let n = safeValue('returnPeople') === 'same'
+      ? people
+      : Number(safeValue('returnPeople'));
+
+    let v = rf.value === '' ? null : Number(rf.value);
+
+    rp.textContent = v === null
+      ? 'Enter fare to see return total.'
+      : `${money(v)} + ₹50 buffer × ${n} travellers = ${money((v + 50) * n)} return total`;
+  }
+
+  let hotel = $('hotelAmount');
+  let hp = $('hotelPreview');
+
+  if (hotel && hp) {
+    let v = Number(hotel.value) || 0;
+
+    hp.textContent = v > 0
+      ? `Full-stay hotel total: ${money(v)} (counted once).`
+      : 'Hotel amount will be counted once as the full-stay total.';
+  }
+
+  let ep = $('expense-amount');
+  let epr = $('expensePreview');
+
+  if (ep && epr) {
+    epr.textContent = ep.value !== ''
+      ? `This expense adds ${money(Number(ep.value))} to the trip total.`
+      : 'Enter amount to see the added cost.';
+  }
+
+  document.querySelectorAll('.saved-place').forEach(c =>
+    c.querySelectorAll('.food-input').forEach(i => {
+      let p = i.parentElement.querySelector('.food-preview');
+      let v = Number(i.value) || 0;
+
+      if (p) {
+        p.textContent = v
+          ? `${money(v)} per person × ${people} travellers = ${money(v * people)} total`
+          : 'Per-person amount × travellers = total';
+      }
+    })
+  );
+
+  document.querySelectorAll('.journey-panel').forEach(p => {
+    let i = p.querySelector('.local-amount');
+    let t = p.querySelector('.local-type');
+    let v = Number(i?.value) || 0;
+    let pr = p.querySelector('.local-preview');
+
+    if (pr) {
+      pr.textContent = v
+        ? (t?.value === 'person'
+          ? `${money(v)} per person × ${people} = ${money(v * people)} total`
+          : `Per journey / total: ${money(v)}`)
+        : 'Optional cost per journey.';
+    }
+  });
+
+  let distance = Number(safeValue('distance')) || 0;
+  let mileage = Number(safeValue('mileage')) || 0;
+  let fuelPrice = Number(safeValue('fuelPrice')) || 0;
+  let toll = Number(safeValue('toll')) || 0;
+  let roadPreview = $('roadPreview');
+
+  if (roadPreview) {
+    roadPreview.textContent = distance && mileage && fuelPrice
+      ? `Estimated round-trip fuel + toll: ${money((distance * 2 / mileage) * fuelPrice + toll)}`
+      : 'Enter distance and fuel details.';
+  }
 
   calculateEstimate();
 }
 
-function calculateEstimate(){
-  let people=peopleCount();
-  let food=0;
-  let local=0;
+/* =========================================================
+   FINAL TRIP SUMMARY
+========================================================= */
 
-  document.querySelectorAll('.saved-place').forEach(c=>
-    c.querySelectorAll('.food-input').forEach(i=>
-      food+=(Number(i.value)||0)*people
-    )
-  );
+function finishTrip() {
+  let from = safeValue('from').trim() || 'Starting city not entered';
+  let to = safeValue('to').trim();
+  let people = peopleCount();
 
-  document.querySelectorAll('.journey-panel').forEach(p=>
-    local+=(Number(p.querySelector('.local-amount').value)||0)*
-      (p.querySelector('.local-type').value==='person'?people:1)
-  );
-
-  return{food,local};
-}
-
-function finishTrip(){
-  let from=$('from').value.trim()||'Starting city not entered';
-  let to=$('to').value.trim();
-  let people=peopleCount();
-
-  if(!to){
+  if (!to) {
     alert('Please enter your destination.');
     nextStep(1);
     return;
   }
 
-  let mode=$('mode').value;
-  let returnPeople=$('returnPeople').value==='same'?people:Number($('returnPeople').value);
-  let going=0;
-  let returnCost=0;
+  let mode = safeValue('mode');
+  let returnPeople = safeValue('returnPeople') === 'same'
+    ? people
+    : Number(safeValue('returnPeople'));
 
-  if(mode==='Own vehicle'){
-    let km=Number($('distance')?.value)||0;
-    let mileage=Number($('mileage')?.value)||0;
-    let price=Number($('fuelPrice')?.value)||0;
-    let toll=Number($('toll')?.value)||0;
+  let going = 0;
+  let returnCost = 0;
 
-    if(km&&mileage&&price)going=(km*2/mileage)*price+toll;
-  }else if($('actualFare').value!==''){
-    going=(Number($('actualFare').value)+50)*people;
+  if (mode === 'Own vehicle') {
+    let km = Number(safeValue('distance')) || 0;
+    let mileage = Number(safeValue('mileage')) || 0;
+    let price = Number(safeValue('fuelPrice')) || 0;
+    let toll = Number(safeValue('toll')) || 0;
+
+    if (km && mileage && price) {
+      going = (km * 2 / mileage) * price + toll;
+    }
+  } else if (safeValue('actualFare') !== '') {
+    going = (Number(safeValue('actualFare')) + 50) * people;
   }
 
-  if($('returnFare').value!==''){
-    returnCost=(Number($('returnFare').value)+50)*returnPeople;
+  if (safeValue('returnFare') !== '') {
+    returnCost = (Number(safeValue('returnFare')) + 50) * returnPeople;
   }
 
-  let hotel=Number($('hotelAmount').value)||0;
-  let extra=calculateEstimate();
-  let total=going+returnCost+hotel+otherExpenses+extra.food+extra.local;
-  let budget=Number($('budget').value)||0;
+  let hotel = Number(safeValue('hotelAmount')) || 0;
+  let extra = calculateEstimate();
+  let total = going + returnCost + hotel +
+    otherExpenses + extra.food + extra.local;
 
-  currentSummary={
-    from,to,people,days:$('days').value,mode,
-    going,returnCost,hotel,other:otherExpenses,
-    food:extra.food,local:extra.local,total,budget
+  let budget = Number(safeValue('budget')) || 0;
+
+  currentSummary = {
+    from,
+    to,
+    people,
+    days: safeValue('days'),
+    mode,
+    going,
+    returnCost,
+    hotel,
+    other: otherExpenses,
+    food: extra.food,
+    local: extra.local,
+    total,
+    budget
   };
 
-  $('tripTitle').textContent=$('days').value+' Trip to '+to;
-  $('tripSubtitle').textContent='From '+from+' · '+people+' traveller(s) · Outbound: '+mode;
+  safeText('tripTitle', safeValue('days') + ' Trip to ' + to);
+  safeText('tripSubtitle',
+    'From ' + from + ' · ' + people +
+    ' traveller(s) · Outbound: ' + mode
+  );
 
-  let rows=[
-    ['Going travel',going],
-    ['Return travel',returnCost],
-    ['Hotel total',hotel],
-    ['Food at selected places',extra.food],
-    ['Place-to-place transport',extra.local],
-    ['Other expenses',otherExpenses]
+  let rows = [
+    ['Going travel', going],
+    ['Return travel', returnCost],
+    ['Hotel total', hotel],
+    ['Food at selected places', extra.food],
+    ['Place-to-place transport', extra.local],
+    ['Other expenses', otherExpenses]
   ];
 
-  $('summaryRows').innerHTML=rows.map(r=>
+  let html = rows.map(r =>
     `<div class="summary-row"><span>${r[0]}</span><b>${money(r[1])}</b></div>`
-  ).join('')+
-  `<div class="summary-row total"><span>Estimated total trip cost</span><b>${money(total)}</b></div>`+
-  (budget>0
-    ?`<div class="summary-row"><span>Budget</span><b>${money(budget)}</b></div>
-      <div class="summary-row"><span>Budget remaining</span><b style="color:${budget-total<0?'#b42318':'#176b50'}">${money(budget-total)}</b></div>`
-    :'<p class="hint">No total budget entered. Your estimated trip cost is shown above.</p>');
+  ).join('');
+
+  html += `
+    <div class="summary-row total">
+      <span>Estimated total trip cost</span>
+      <b>${money(total)}</b>
+    </div>`;
+
+  if (budget > 0) {
+    html += `
+      <div class="summary-row">
+        <span>Budget</span><b>${money(budget)}</b>
+      </div>
+      <div class="summary-row">
+        <span>Budget remaining</span>
+        <b style="color:${budget - total < 0 ? '#b42318' : '#176b50'}">
+          ${money(budget - total)}
+        </b>
+      </div>`;
+  } else {
+    html += '<p class="hint">No total budget entered. Your estimated trip cost is shown above.</p>';
+  }
+
+  if ($('summaryRows')) $('summaryRows').innerHTML = html;
 
   nextStep(5);
 }
 
-function downloadTripPDF(){
+function downloadTripPDF() {
   window.print();
 }
 
-/* =====================================================
+/* =========================================================
    PROFILE
-===================================================== */
+========================================================= */
 
-function saveProfile(){
-  let name=$('profileName').value.trim();
+function saveProfile() {
+  let name = safeValue('profileName').trim();
 
-  if(!name){
+  if (!name) {
     alert('Please enter your name.');
     return;
   }
 
-  try{
-    localStorage.setItem('damtour_profile_name',name);
-  }catch(e){}
+  try {
+    localStorage.setItem('damtour_profile_name', name);
+  } catch (e) {}
 
-  $('profileGreeting').textContent='Hello, '+name+'!';
+  safeText('profileGreeting', 'Hello, ' + name + '!');
   alert('Name saved on this device.');
 }
 
-function loadProfile(){
-  let n='';
+function loadProfile() {
+  let n = '';
 
-  try{
-    n=localStorage.getItem('damtour_profile_name')||
-      localStorage.getItem('tripmate_profile_name')||'';
-  }catch(e){}
+  try {
+    n = localStorage.getItem('damtour_profile_name') ||
+      localStorage.getItem('tripmate_profile_name') || '';
+  } catch (e) {}
 
-  $('profileName').value=n;
-  $('profileGreeting').textContent=n?'Hello, '+n+'!':'Welcome to DAM Tour';
+  if ($('profileName')) $('profileName').value = n;
+
+  safeText(
+    'profileGreeting',
+    n ? 'Hello, ' + n + '!' : 'Welcome to DAM Tour'
+  );
 }
 
-function editProfile(){
-  $('profileName').focus();
+function editProfile() {
+  $('profileName')?.focus();
 }
 
-/* =====================================================
+/* =========================================================
    LEAFLET + GEOAPIFY
-===================================================== */
+========================================================= */
 
-async function geoRequest(url){
-  let r=await fetch(url);
+async function geoRequest(url) {
+  let r = await fetch(url);
 
-  if(!r.ok){
-    if(r.status===429)
+  if (!r.ok) {
+    if (r.status === 429) {
       throw new Error('Geoapify daily request limit reached. Please try again later.');
+    }
 
-    if(r.status===401||r.status===403)
+    if (r.status === 401 || r.status === 403) {
       throw new Error('Geoapify rejected the API key. Check that your key is active and its website restrictions include this domain.');
+    }
 
-    throw new Error('Map search failed (HTTP '+r.status+'). Please try again.');
+    throw new Error('Map search failed (HTTP ' + r.status + '). Please try again.');
   }
 
   return r.json();
 }
 
-async function geocode(text){
-  if(!hasGeoKey())
+async function geocode(text) {
+  if (!hasGeoKey()) {
     throw new Error('Add your Geoapify API key at the top of script.js.');
+  }
 
-  let searchText=indiaSearchText(text);
+  let searchText = indiaSearchText(text);
 
-  let u='https://api.geoapify.com/v1/geocode/search?text='+
-    encodeURIComponent(searchText)+
-    '&format=json&limit=1&filter=countrycode:in&apiKey='+
+  let u = 'https://api.geoapify.com/v1/geocode/search?text=' +
+    encodeURIComponent(searchText) +
+    '&format=json&limit=1&filter=countrycode:in&apiKey=' +
     encodeURIComponent(GEOAPIFY_API_KEY);
 
-  let d=await geoRequest(u);
+  let d = await geoRequest(u);
 
-  if(!d.results?.length)
+  if (!d.results?.length) {
     throw new Error('Could not find that location in India. Try a nearby landmark or city name.');
+  }
 
   return d.results[0];
 }
 
-function ensureMap(key,id,center=[20.5937,78.9629],zoom=12){
-  if(!window.L)return null;
+function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
+  if (!window.L) return null;
 
-  if(!geoState.maps[key]){
-    let map=L.map(id).setView(center,zoom);
+  if (!$(id)) return null;
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-      maxZoom:19,
-      attribution:'&copy; OpenStreetMap contributors'
+  if (!geoState.maps[key]) {
+    let map = L.map(id).setView(center, zoom);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    geoState.maps[key]=map;
-    geoState.markers[key]=L.layerGroup().addTo(map);
+    geoState.maps[key] = map;
+    geoState.markers[key] = L.layerGroup().addTo(map);
 
-  }else{
-    geoState.maps[key].setView(center,zoom);
+  } else {
+    geoState.maps[key].setView(center, zoom);
     geoState.markers[key].clearLayers();
   }
 
   return geoState.maps[key];
 }
 
-function resizeMap(key){
-  if(geoState.maps[key])geoState.maps[key].invalidateSize();
+function resizeMap(key) {
+  if (geoState.maps[key]) {
+    geoState.maps[key].invalidateSize();
+  }
 }
 
-function addMapMarkers(key,places){
-  let layer=geoState.markers[key];
-  if(!layer)return;
+function addMapMarkers(key, places) {
+  let layer = geoState.markers[key];
+  if (!layer) return;
 
   layer.clearLayers();
 
-  places.forEach(p=>{
-    if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return;
+  places.forEach(p => {
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return;
 
-    L.marker([p.lat,p.lon])
+    L.marker([p.lat, p.lon])
       .addTo(layer)
-      .bindPopup('<b>'+esc(p.name)+'</b><br>'+esc(p.address||'Location'));
+      .bindPopup('<b>' + esc(p.name) + '</b><br>' +
+        esc(p.address || 'Location'));
   });
 }
 
-function placeProps(p){
-  let x=p.properties||{};
+function placeProps(p) {
+  let x = p.properties || {};
 
-  return{
-    name:x.name||x.address_line1||x.categories?.[0]||'Unnamed place',
-    lat:Number(x.lat),
-    lon:Number(x.lon),
-    address:x.formatted||x.address_line2||'',
-    city:x.city||x.district||'',
-    state:x.state||'',
-    country:x.country||'',
-    categories:x.categories||[],
-    website:x.website||'',
-    place_id:x.place_id
+  return {
+    name: x.name || x.address_line1 || x.categories?.[0] || 'Unnamed place',
+    lat: Number(x.lat),
+    lon: Number(x.lon),
+    address: x.formatted || x.address_line2 || '',
+    city: x.city || x.district || '',
+    state: x.state || '',
+    country: x.country || '',
+    categories: x.categories || [],
+    website: x.website || '',
+    place_id: x.place_id
   };
 }
 
-/* =====================================================
-   NORMAL NEARBY PLACE SEARCH
-   Searches are geocoded within India
-===================================================== */
-
-async function searchPlacesAround(query,categories,limit=20,opts={}){
-  if(!hasGeoKey())
+async function searchPlacesAround(query, categories, limit = 20, opts = {}) {
+  if (!hasGeoKey()) {
     throw new Error('Add your Geoapify API key at the top of script.js.');
+  }
 
-  let loc=await geocode(indiaSearchText(query));
-  let lat=Number(loc.lat);
-  let lon=Number(loc.lon);
-  let radius=opts.radius||7000;
+  let loc = await geocode(indiaSearchText(query));
+  let lat = Number(loc.lat);
+  let lon = Number(loc.lon);
+  let radius = opts.radius || 7000;
 
-  let url=
-    'https://api.geoapify.com/v2/places'+
-    '?categories='+encodeURIComponent(categories)+
-    '&filter=circle:'+lon+','+lat+','+radius+
-    '&bias=proximity:'+lon+','+lat+
-    '&limit='+Math.min(limit,20)+
-    '&apiKey='+encodeURIComponent(GEOAPIFY_API_KEY);
+  let url =
+    'https://api.geoapify.com/v2/places' +
+    '?categories=' + encodeURIComponent(categories) +
+    '&filter=circle:' + lon + ',' + lat + ',' + radius +
+    '&bias=proximity:' + lon + ',' + lat +
+    '&limit=' + Math.min(limit, 20) +
+    '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
 
-  let data=await geoRequest(url);
+  let data = await geoRequest(url);
 
-  let places=(data.features||[])
+  let places = (data.features || [])
     .map(placeProps)
-    .filter(p=>
-      Number.isFinite(p.lat)&&
+    .filter(p =>
+      Number.isFinite(p.lat) &&
       Number.isFinite(p.lon)
     );
 
-  return{
-    center:[lat,lon],
+  return {
+    center: [lat, lon],
     places,
-    location:loc
+    location: loc
   };
 }
 
-/* =====================================================
+/* =========================================================
    PLACE RESULT CARDS
-===================================================== */
+========================================================= */
 
-function renderPlaceCards(targetId,places,kind){
-  let target=$(targetId);
-  if(!target)return;
+function renderPlaceCards(targetId, places, kind) {
+  let target = $(targetId);
+  if (!target) return;
 
-  if(!places.length){
-    target.innerHTML='<p class="hint">No matching places were returned for this search. Try another area or category.</p>';
+  if (!places.length) {
+    target.innerHTML =
+      '<p class="hint">No matching places were returned for this search. Try another area or category.</p>';
     return;
   }
 
-  let max=20;
-  let visible=4;
+  let visible = 4;
 
-  target.dataset.visible=String(visible);
-  target.dataset.kind=kind;
+  target.dataset.visible = String(visible);
+  target.dataset.kind = kind;
 
-  target.innerHTML=places.slice(0,max).map((p,i)=>
-    `<article class="map-place ${i>=visible?'progressive-hidden hidden':''}">
-      <strong>${i+1}. ${esc(p.name)}</strong>
-      <p>${esc(p.address||'Address not available')}</p>
+  target.innerHTML = places.slice(0, 20).map((p, i) =>
+    `<article class="map-place ${i >= visible ? 'progressive-hidden hidden' : ''}">
+      <strong>${i + 1}. ${esc(p.name)}</strong>
+      <p>${esc(p.address || 'Address not available')}</p>
       <div class="place-links">
-        <a target="_blank" rel="noopener" href="${mapsSearch(p.name+' '+(p.address||$('to').value))}">📍 Open in Maps</a>
-        ${p.website?`<a target="_blank" rel="noopener" href="${esc(p.website)}">Website ↗</a>`:''}
+        <a target="_blank" rel="noopener"
+          href="${mapsSearch(p.name + ' ' + (p.address || safeValue('to')))}">
+          📍 Open in Maps
+        </a>
+        ${p.website
+          ? `<a target="_blank" rel="noopener" href="${esc(p.website)}">Website ↗</a>`
+          : ''}
       </div>
-      ${kind==='trip'?`
+      ${kind === 'trip' ? `
         <div class="day-choice">
           <label>ADD TO</label>
           <select class="choose-day">
-            ${Array.from({length:parseInt($('days').value)||1},(_,d)=>
-              `<option value="${d+1}">Day ${d+1}</option>`
+            ${Array.from(
+              {length: parseInt(safeValue('days')) || 1},
+              (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`
             ).join('')}
           </select>
           <button type="button" onclick="addGeoPlace(${i},this)">+ Add</button>
-        </div>`:''}
+        </div>` : ''}
     </article>`
-  ).join('')+
-  (places.length>visible?
-    `<div class="show-more-wrap">
-      <button class="show-more-btn" onclick="showMoreResults('${targetId}')">Show More (${places.length-visible} more)</button>
-    </div>`:'');
+  ).join('') +
+  (places.length > visible ? `
+    <div class="show-more-wrap">
+      <button class="show-more-btn"
+        onclick="showMoreResults('${targetId}')">
+        Show More (${places.length - visible} more)
+      </button>
+    </div>` : '');
 }
 
-function showMoreResults(targetId){
-  let target=$(targetId);
+function showMoreResults(targetId) {
+  let target = $(targetId);
+  if (!target) return;
 
-  target.querySelectorAll('.progressive-hidden').forEach(el=>
+  target.querySelectorAll('.progressive-hidden').forEach(el =>
     el.classList.remove('hidden')
   );
 
-  let btn=target.querySelector('.show-more-wrap');
-  if(btn)btn.remove();
+  let btn = target.querySelector('.show-more-wrap');
+  if (btn) btn.remove();
 }
 
-/* =====================================================
+/* =========================================================
    STAY SEARCH
-===================================================== */
+========================================================= */
 
-async function searchStayPlaces(category){
-  let area=$('stayArea').value.trim()||$('to').value.trim();
-  let city=$('to').value.trim();
-  let status=$('stayMapStatus');
+async function searchStayPlaces(category) {
+  let area = safeValue('stayArea').trim() || safeValue('to').trim();
+  let city = safeValue('to').trim();
+  let status = $('stayMapStatus');
 
-  if(!area){
-    status.textContent='Enter a destination or landmark first.';
+  if (!status) return;
+
+  if (!area) {
+    status.textContent = 'Enter a destination or landmark first.';
     return;
   }
 
   status.classList.remove('map-status-error');
-  status.textContent='Searching nearby places…';
+  status.textContent = 'Searching nearby places…';
 
-  try{
-    let r=await searchPlacesAround(
-      indiaSearchText(area,city),
+  try {
+    let r = await searchPlacesAround(
+      indiaSearchText(area, city),
       category,
       20
     );
 
-    geoState.places.stay=r.places;
+    geoState.places.stay = r.places;
 
-    ensureMap('stay','stayMap',r.center,14);
-    addMapMarkers('stay',r.places);
-    renderPlaceCards('stayResults',r.places,'stay');
+    ensureMap('stay', 'stayMap', r.center, 14);
+    addMapMarkers('stay', r.places);
+    renderPlaceCards('stayResults', r.places, 'stay');
 
-    status.textContent=`Found ${r.places.length} nearby places. Map data: Geoapify; map tiles: OpenStreetMap.`;
+    status.textContent =
+      `Found ${r.places.length} nearby places. Map data: Geoapify; map tiles: OpenStreetMap.`;
 
-    setTimeout(()=>resizeMap('stay'),100);
+    setTimeout(() => resizeMap('stay'), 100);
 
-  }catch(e){
-    status.textContent=e.message;
+  } catch (e) {
+    status.textContent = e.message;
     status.classList.add('map-status-error');
   }
 }
 
-/* =====================================================
+/* =========================================================
    TRIP ATTRACTIONS
-===================================================== */
+========================================================= */
 
-async function searchTripAttractions(category){
-  let city=$('to').value.trim();
-  let status=$('tripExploreStatus');
+async function searchTripAttractions(category) {
+  let city = safeValue('to').trim();
+  let status = $('tripExploreStatus');
 
-  if(!city){
-    status.textContent='Enter your destination in Basic trip details first.';
+  if (!status) return;
+
+  if (!city) {
+    status.textContent = 'Enter your destination in Basic trip details first.';
     return;
   }
 
-  category=category||$('tripExploreCategory').value;
+  category = category || safeValue('tripExploreCategory');
 
   status.classList.remove('map-status-error');
-  status.textContent='Finding attractions around '+city+'…';
+  status.textContent = 'Finding attractions around ' + city + '…';
 
-  try{
-    let r=await searchPlacesAround(indiaSearchText(city),category,20);
+  try {
+    let r = await searchPlacesAround(indiaSearchText(city), category, 20);
 
-    geoState.places.trip=r.places;
+    geoState.places.trip = r.places;
 
-    ensureMap('trip','tripExploreMap',r.center,13);
-    addMapMarkers('trip',r.places);
-    renderPlaceCards('tripExploreResults',r.places,'trip');
+    ensureMap('trip', 'tripExploreMap', r.center, 13);
+    addMapMarkers('trip', r.places);
+    renderPlaceCards('tripExploreResults', r.places, 'trip');
 
-    status.textContent=`Found ${r.places.length} matching places around ${city}. Choose a day on each result before adding it.`;
+    status.textContent =
+      `Found ${r.places.length} matching places around ${city}. Choose a day on each result before adding it.`;
 
-    setTimeout(()=>resizeMap('trip'),100);
+    setTimeout(() => resizeMap('trip'), 100);
 
-  }catch(e){
-    status.textContent=e.message;
+  } catch (e) {
+    status.textContent = e.message;
     status.classList.add('map-status-error');
   }
 }
 
-function addGeoPlace(index,button){
-  let p=geoState.places.trip[index];
-  if(!p)return;
+function addGeoPlace(index, button) {
+  let p = geoState.places.trip[index];
+  if (!p) return;
 
-  let day=Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value)||1;
+  let day = Number(
+    button?.closest('.map-place')?.querySelector('.choose-day')?.value
+  ) || 1;
 
-  if(!$('day-list-'+day))renderDayExplore();
+  if (!$('day-list-' + day)) {
+    delete $('dayExplore').dataset.renderedDays;
+    renderDayExplore();
+  }
 
-  appendSavedPlace(day,p,'Morning');
+  appendSavedPlace(day, p, 'Morning');
 
-  if(button){
-    button.textContent='Added ✓';
-    button.disabled=true;
+  if (button) {
+    button.textContent = 'Added ✓';
+    button.disabled = true;
     button.classList.add('secondary');
   }
 }
 
-/* =====================================================
+/* =========================================================
    FOOD NEAR SELECTED PLACE
-===================================================== */
+========================================================= */
 
-function showFoodNearPlace(button){
-  let place=button.closest('.saved-place');
-  let name=place.dataset.name;
-  let city=$('to').value.trim();
-  let old=place.querySelector('.food-near-panel');
+function showFoodNearPlace(button) {
+  let place = button.closest('.saved-place');
+  if (!place) return;
 
-  if(old){
+  let name = place.dataset.name;
+  let city = safeValue('to').trim();
+  let old = place.querySelector('.food-near-panel');
+
+  if (old) {
     old.remove();
     return;
   }
 
-  let panel=document.createElement('div');
-  panel.className='food-near-panel';
+  let panel = document.createElement('div');
+  panel.className = 'food-near-panel';
 
-  panel.innerHTML=
-    '<div class="hint">Searching restaurants near '+esc(name)+'…</div>'+
-    '<div class="food-near-map map-view"></div>'+
+  panel.innerHTML =
+    '<div class="hint">Searching restaurants near ' + esc(name) + '…</div>' +
+    '<div class="food-near-map map-view"></div>' +
     '<div class="food-near-results map-results"></div>';
 
   place.appendChild(panel);
 
-  searchFoodAtPlace(indiaSearchText(name,city),panel);
+  searchFoodAtPlace(indiaSearchText(name, city), panel);
 }
 
-async function searchFoodAtPlace(query,panel){
-  try{
-    let r=await searchPlacesAround(indiaSearchText(query),'catering.restaurant',20);
-
-    let mapId='foodmap-'+Math.random().toString(36).slice(2);
-
-    panel.querySelector('.food-near-map').id=mapId;
-
-    let map=L.map(mapId).setView(r.center,15);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-      maxZoom:19,
-      attribution:'&copy; OpenStreetMap contributors'
-    }).addTo(map);
-
-    let group=L.layerGroup().addTo(map);
-
-    r.places.forEach(p=>
-      L.marker([p.lat,p.lon]).addTo(group).bindPopup(esc(p.name))
+async function searchFoodAtPlace(query, panel) {
+  try {
+    let r = await searchPlacesAround(
+      indiaSearchText(query),
+      'catering.restaurant',
+      20
     );
 
-    let target=panel.querySelector('.food-near-results');
+    let mapId = 'foodmap-' + Math.random().toString(36).slice(2);
 
-    target.id='foodresults-'+mapId;
+    panel.querySelector('.food-near-map').id = mapId;
 
-    target.innerHTML=r.places.slice(0,20).map((p,i)=>
-      `<article class="map-place ${i>=4?'progressive-hidden hidden':''}">
-        <strong>${i+1}. ${esc(p.name)}</strong>
+    let map = L.map(mapId).setView(r.center, 15);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let group = L.layerGroup().addTo(map);
+
+    r.places.forEach(p => {
+      L.marker([p.lat, p.lon])
+        .addTo(group)
+        .bindPopup(esc(p.name));
+    });
+
+    let target = panel.querySelector('.food-near-results');
+    target.id = 'foodresults-' + mapId;
+
+    target.innerHTML = r.places.slice(0, 20).map((p, i) =>
+      `<article class="map-place ${i >= 4 ? 'progressive-hidden hidden' : ''}">
+        <strong>${i + 1}. ${esc(p.name)}</strong>
         <p>${esc(p.address)}</p>
-        <a target="_blank" rel="noopener" href="${mapsSearch(p.name+' '+p.address)}">Open in Maps ↗</a>
+        <a target="_blank" rel="noopener"
+          href="${mapsSearch(p.name + ' ' + p.address)}">
+          Open in Maps ↗
+        </a>
       </article>`
-    ).join('')||'<p class="hint">No nearby restaurants found.</p>';
+    ).join('') || '<p class="hint">No nearby restaurants found.</p>';
 
-    if(r.places.length>4){
+    if (r.places.length > 4) {
       target.insertAdjacentHTML('beforeend',
         `<div class="show-more-wrap">
-          <button class="show-more-btn" onclick="showMoreResults('${target.id}')">Show More (${r.places.length-4} more)</button>
+          <button class="show-more-btn"
+            onclick="showMoreResults('${target.id}')">
+            Show More (${r.places.length - 4} more)
+          </button>
         </div>`
       );
     }
 
-    setTimeout(()=>map.invalidateSize(),100);
+    setTimeout(() => map.invalidateSize(), 100);
 
-  }catch(e){
-    panel.querySelector('.hint').textContent=e.message;
+  } catch (e) {
+    let hint = panel.querySelector('.hint');
+    if (hint) hint.textContent = e.message;
   }
 }
 
-/* =====================================================
+/* =========================================================
    GENERAL EXPLORE SEARCH
-===================================================== */
+========================================================= */
 
-async function searchGeneralPlaces(city,category,label){
-  let status=$('exploreCategoryPanel');
+async function searchGeneralPlaces(city, category, label) {
+  let status = $('exploreCategoryPanel');
+  if (!status) return;
 
-  status.innerHTML='<p class="hint">Searching '+esc(label)+' around '+esc(city)+'…</p>';
+  status.innerHTML =
+    '<p class="hint">Searching ' + esc(label) +
+    ' around ' + esc(city) + '…</p>';
 
-  try{
-    let r=await searchPlacesAround(indiaSearchText(city),category,20);
+  try {
+    let r = await searchPlacesAround(indiaSearchText(city), category, 20);
 
-    geoState.places.general=r.places;
+    geoState.places.general = r.places;
 
-    ensureMap('general','generalExploreMap',r.center,13);
-    addMapMarkers('general',r.places);
+    ensureMap('general', 'generalExploreMap', r.center, 13);
+    addMapMarkers('general', r.places);
 
-    let target=$('generalExploreResults');
+    let target = $('generalExploreResults');
+    if (!target) return;
 
-    target.innerHTML=r.places.slice(0,20).map((p,i)=>
-      `<article class="map-place ${i>=4?'progressive-hidden hidden':''}">
-        <strong>${i+1}. ${esc(p.name)}</strong>
+    target.innerHTML = r.places.slice(0, 20).map((p, i) =>
+      `<article class="map-place ${i >= 4 ? 'progressive-hidden hidden' : ''}">
+        <strong>${i + 1}. ${esc(p.name)}</strong>
         <p>${esc(p.address)}</p>
-        <a target="_blank" rel="noopener" href="${mapsSearch(p.name+' '+p.address)}">Open in Maps ↗</a>
+        <a target="_blank" rel="noopener"
+          href="${mapsSearch(p.name + ' ' + p.address)}">
+          Open in Maps ↗
+        </a>
       </article>`
-    ).join('')||'<p class="hint">No matching places found.</p>';
+    ).join('') || '<p class="hint">No matching places found.</p>';
 
-    if(r.places.length>4){
+    if (r.places.length > 4) {
       target.insertAdjacentHTML('beforeend',
         `<div class="show-more-wrap">
-          <button class="show-more-btn" onclick="showMoreResults('generalExploreResults')">Show More (${r.places.length-4} more)</button>
+          <button class="show-more-btn"
+            onclick="showMoreResults('generalExploreResults')">
+            Show More (${r.places.length - 4} more)
+          </button>
         </div>`
       );
     }
 
-    status.innerHTML=`<p class="hint">Found ${r.places.length} ${esc(label)} results near ${esc(city)}.</p>`;
+    status.innerHTML =
+      `<p class="hint">Found ${r.places.length} ${esc(label)} results near ${esc(city)}.</p>`;
 
-    setTimeout(()=>resizeMap('general'),100);
+    setTimeout(() => resizeMap('general'), 100);
 
-  }catch(e){
-    status.innerHTML='<p class="hint map-status-error">'+esc(e.message)+'</p>';
+  } catch (e) {
+    status.innerHTML =
+      '<p class="hint map-status-error">' + esc(e.message) + '</p>';
   }
 }
 
-/* =====================================================
+/* =========================================================
    EVENT LISTENERS
-===================================================== */
+========================================================= */
 
-[
-  'actualFare',
-  'returnFare',
-  'returnPeople',
-  'hotelAmount',
-  'expense-amount',
-  'people',
-  'mode',
-  'from',
-  'to'
-].forEach(id=>{
-  let el=$(id);
+function initializePlannerListeners() {
+  [
+    'actualFare',
+    'returnFare',
+    'returnPeople',
+    'hotelAmount',
+    'expense-amount',
+    'people',
+    'mode',
+    'returnMode',
+    'from',
+    'to'
+  ].forEach(id => {
+    let el = $(id);
+    if (!el) return;
 
-  if(el){
-    el.addEventListener('input',updateAmountPreviews);
-    el.addEventListener('change',updateAmountPreviews);
+    el.addEventListener('input', updateAmountPreviews);
+    el.addEventListener('change', updateAmountPreviews);
 
-    if(['from','to','mode'].includes(id))
-      el.addEventListener('change',refreshOutboundLinks);
+    if (['from', 'to', 'mode'].includes(id)) {
+      el.addEventListener('change', refreshOutboundLinks);
+    }
 
-    if(['to','from','returnMode'].includes(id))
-      el.addEventListener('change',updateReturnLinks);
-  }
-});
+    if (id === 'mode') {
+      el.addEventListener('change', showTransportOptions);
+    }
 
-document.addEventListener('input',e=>{
-  if(['distance','mileage','fuelPrice','toll'].includes(e.target.id))
-    updateAmountPreviews();
-});
+    if (['to', 'from', 'returnMode'].includes(id)) {
+      el.addEventListener('change', updateReturnLinks);
+    }
+  });
 
-if($('exploreCity'))
-  $('exploreCity').addEventListener('input',renderExploreCategories);
+  document.addEventListener('input', e => {
+    if (['distance', 'mileage', 'fuelPrice', 'toll'].includes(e.target.id)) {
+      updateAmountPreviews();
+    }
+  });
 
-if($('days')){
-  $('days').addEventListener('change',()=>{
-    if(activeStep>=4)renderDayExplore();
+  $('exploreCity')?.addEventListener('input', renderExploreCategories);
+
+  $('days')?.addEventListener('change', () => {
+    if (activeStep >= 4) {
+      delete $('dayExplore').dataset.renderedDays;
+      renderDayExplore();
+    }
   });
 }
 
-/* =====================================================
-   INITIALIZE
-===================================================== */
-
-renderExploreCategories();
-showTransportOptions();
-updateAmountPreviews();
-
-/* =====================================================
+/* =========================================================
    SUPABASE AUTH + PRIVATE TRIP HISTORY
-   Paste your Supabase Project URL and Publishable key below.
-   Never put a service_role / secret key in browser code.
-===================================================== */
-
-const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
-const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
+========================================================= */
 
 let damtourSupabase = null;
 let damtourSession = null;
@@ -1267,48 +1597,75 @@ let damtourAuthReady = false;
 let damtourEditingTripId = null;
 let damtourRestoringTrip = false;
 
-function damtourSetText(id, value){
-  const el = $(id);
-  if(el) el.textContent = value;
-}
+function damtourGetClient() {
+  if (damtourSupabase) return damtourSupabase;
 
-function damtourSetHidden(id, hidden){
-  const el = $(id);
-  if(el) el.classList.toggle('hidden', !!hidden);
-}
+  if (!window.supabase || !window.supabase.createClient) {
+    throw new Error(
+      'Supabase library did not load. Check your internet connection and script order.'
+    );
+  }
 
-function damtourGetClient(){
-  if(damtourSupabase) return damtourSupabase;
-  if(!window.supabase || !window.supabase.createClient){
-    throw new Error('Supabase library did not load. Check your internet connection and script order.');
+  if (
+    !DAMTOUR_SUPABASE_URL.trim() ||
+    !DAMTOUR_SUPABASE_PUBLISHABLE_KEY.trim() ||
+    DAMTOUR_SUPABASE_URL.includes('PASTE_') ||
+    DAMTOUR_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')
+  ) {
+    throw new Error(
+      'Add your Supabase Project URL and Publishable key in script.js.'
+    );
   }
-  if(DAMTOUR_SUPABASE_URL.includes('PASTE_') ||
-     DAMTOUR_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')){
-    throw new Error('Add your Supabase Project URL and Publishable key at the top of the Supabase section in script.js.');
+
+  try {
+    damtourSupabase = window.supabase.createClient(
+      DAMTOUR_SUPABASE_URL,
+      DAMTOUR_SUPABASE_PUBLISHABLE_KEY
+    );
+  } catch (e) {
+    throw new Error(
+      'Invalid Supabase configuration. Check your Project URL and Publishable key.'
+    );
   }
-  damtourSupabase = window.supabase.createClient(
-    DAMTOUR_SUPABASE_URL,
-    DAMTOUR_SUPABASE_PUBLISHABLE_KEY
-  );
+
   return damtourSupabase;
 }
 
-function damtourCollectTrip(){
-  // Collect all static planner controls by ID, preserving selected values.
-  const fields = {};
-  document.querySelectorAll('#tripScreen input[id], #tripScreen select[id], #tripScreen textarea[id]')
-    .forEach(el => {
-      if(el.type === 'button' || el.type === 'submit') return;
-      fields[el.id] = el.value;
-    });
+function damtourSetText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
+}
 
-  // Day-wise place details include the dynamically generated food and local travel fields.
+function damtourSetHidden(id, hidden) {
+  const el = $(id);
+  if (el) el.classList.toggle('hidden', !!hidden);
+}
+
+/* =========================================================
+   COLLECT TRIP DATA
+========================================================= */
+
+function damtourCollectTrip() {
+  const fields = {};
+
+  document.querySelectorAll(
+    '#tripScreen input[id], #tripScreen select[id], #tripScreen textarea[id]'
+  ).forEach(el => {
+    if (el.type === 'button' || el.type === 'submit') return;
+    fields[el.id] = el.value;
+  });
+
   const days = [];
+
   document.querySelectorAll('#dayExplore [id^="day-list-"]').forEach(list => {
-    const day = Number(list.id.replace('day-list-',''));
-    const places = Array.from(list.querySelectorAll('.saved-place')).map(card => {
+    const day = Number(list.id.replace('day-list-', ''));
+
+    const places = Array.from(
+      list.querySelectorAll('.saved-place')
+    ).map(card => {
       const food = card.querySelector('.food-input');
       const journey = card.querySelector('.journey-panel');
+
       return {
         name: card.dataset.name || '',
         time: card.dataset.time || 'Morning',
@@ -1320,6 +1677,7 @@ function damtourCollectTrip(){
         localType: journey?.querySelector('.local-type')?.value || ''
       };
     });
+
     days.push({day, places});
   });
 
@@ -1333,281 +1691,589 @@ function damtourCollectTrip(){
   };
 }
 
-function damtourRenderExpenses(rows){
+/* =========================================================
+   RESTORE EXPENSES
+========================================================= */
+
+function damtourRenderExpenses(rows) {
   otherExpenses = 0;
   otherExpenseRows = [];
+
   const list = $('expense-list');
-  if(list) list.innerHTML = '';
+  if (list) list.innerHTML = '';
+
   (Array.isArray(rows) ? rows : []).forEach(item => {
     const amount = Number(item.amount) || 0;
     const name = String(item.name || 'Expense');
     const cat = String(item.cat || 'Other');
+
     otherExpenses += amount;
     otherExpenseRows.push({name, amount, cat});
-    if(list){
+
+    if (list) {
       const row = document.createElement('div');
       row.className = 'summary-row';
-      row.innerHTML = `<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
+      row.innerHTML =
+        `<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
       list.appendChild(row);
     }
   });
 }
 
-function damtourRestoreTrip(data){
-  if(!data || typeof data !== 'object') throw new Error('This saved trip has no readable trip data.');
+/* =========================================================
+   RESTORE SAVED TRIP
+========================================================= */
+
+function damtourRestoreTrip(data) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('This saved trip has no readable trip data.');
+  }
+
   const fields = data.fields || {};
 
-  Object.entries(fields).forEach(([id,value]) => {
+  Object.entries(fields).forEach(([id, value]) => {
     const el = $(id);
-    if(el && (el.matches('#tripScreen input, #tripScreen select, #tripScreen textarea'))){
+
+    if (
+      el &&
+      el.matches('#tripScreen input, #tripScreen select, #tripScreen textarea')
+    ) {
       el.value = value == null ? '' : String(value);
     }
   });
 
-  // Rebuild day containers, then restore every selected place and its optional costs.
-  if($('dayExplore')) renderDayExplore();
+  if ($('dayExplore')) {
+    delete $('dayExplore').dataset.renderedDays;
+    renderDayExplore();
+  }
+
   (Array.isArray(data.days) ? data.days : []).forEach(dayData => {
     const day = Number(dayData.day) || 1;
-    if(!$('day-list-'+day)) return;
+    if (!$('day-list-' + day)) return;
+
     (Array.isArray(dayData.places) ? dayData.places : []).forEach(saved => {
       appendSavedPlace(day, {
         name: String(saved.name || ''),
         lat: saved.lat === '' ? null : Number(saved.lat),
         lon: saved.lon === '' ? null : Number(saved.lon),
-        formatted: $('to')?.value || ''
+        formatted: safeValue('to')
       }, saved.time || 'Morning');
-      const cards = Array.from($('day-list-'+day).querySelectorAll('.saved-place'));
-      const card = cards[cards.length-1];
-      if(!card) return;
+
+      const cards = Array.from(
+        $('day-list-' + day).querySelectorAll('.saved-place')
+      );
+
+      const card = cards[cards.length - 1];
+      if (!card) return;
+
       const strong = card.querySelector('strong');
-      if(strong) strong.textContent = String(saved.name || '') + ' · ' + (saved.time || 'Morning');
-      if(saved.foodAmount !== undefined && card.querySelector('.food-input'))
+
+      if (strong) {
+        strong.textContent =
+          String(saved.name || '') + ' · ' + (saved.time || 'Morning');
+      }
+
+      if (saved.foodAmount !== undefined && card.querySelector('.food-input')) {
         card.querySelector('.food-input').value = saved.foodAmount;
+      }
+
       const mode = card.querySelector('.local-mode');
       const amount = card.querySelector('.local-amount');
       const type = card.querySelector('.local-type');
-      if(mode && saved.localMode) {
+
+      if (mode && saved.localMode) {
         mode.value = saved.localMode;
         updateLocalTravelLinks(mode);
       }
-      if(amount && saved.localAmount !== undefined) amount.value = saved.localAmount;
-      if(type && saved.localType) type.value = saved.localType;
+
+      if (amount && saved.localAmount !== undefined) {
+        amount.value = saved.localAmount;
+      }
+
+      if (type && saved.localType) {
+        type.value = saved.localType;
+      }
     });
   });
 
   damtourRenderExpenses(data.expenses || []);
+
   updateAmountPreviews();
   currentSummary = data.summary || null;
+
   damtourRestoringTrip = true;
   showScreen('tripScreen');
   damtourRestoringTrip = false;
+
   const saveButton = $('saveTripBtn');
-  if(saveButton) saveButton.textContent = '↻ Update Saved Trip';
+
+  if (saveButton) {
+    saveButton.textContent = '↻ Update Saved Trip';
+  }
+
   nextStep(1);
-  alert('Saved trip loaded. Review it and continue editing, then choose View trip estimate to refresh the total.');
+
+  alert(
+    'Saved trip loaded. Review it and continue editing, then choose View trip estimate to refresh the total.'
+  );
 }
 
-async function signUpUser(){
-  const email = $('authEmail')?.value.trim();
-  const password = $('authPassword')?.value || '';
-  if(!email || password.length < 6){
-    alert('Enter a valid email address and a password with at least 6 characters.');
+/* =========================================================
+   SIGN UP
+========================================================= */
+
+async function signUpUser() {
+  const email = safeValue('authEmail').trim();
+  const password = safeValue('authPassword');
+
+  if (!email || password.length < 6) {
+    alert(
+      'Enter a valid email address and a password with at least 6 characters.'
+    );
     return;
   }
-  try{
+
+  try {
     const sb = damtourGetClient();
-    const {data,error} = await sb.auth.signUp({email,password});
-    if(error) throw error;
-    if(data.session){
+
+    const {data, error} = await sb.auth.signUp({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    if (data.session) {
       alert('Account created and signed in successfully.');
-    }else{
-      alert('Account created. Check your email for the confirmation link, then sign in.');
+    } else {
+      alert(
+        'Account created. Check your email for the confirmation link, then sign in.'
+      );
     }
-  }catch(e){ alert(e.message || 'Could not create your account.'); }
+
+  } catch (e) {
+    alert(e.message || 'Could not create your account.');
+  }
 }
 
-async function signInUser(){
-  const email = $('authEmail')?.value.trim();
-  const password = $('authPassword')?.value || '';
-  if(!email || !password){
+/* =========================================================
+   SIGN IN
+========================================================= */
+
+async function signInUser() {
+  const email = safeValue('authEmail').trim();
+  const password = safeValue('authPassword');
+
+  if (!email || !password) {
     alert('Enter your email address and password.');
     return;
   }
-  try{
+
+  try {
     const sb = damtourGetClient();
-    const {error} = await sb.auth.signInWithPassword({email,password});
-    if(error) throw error;
-  }catch(e){ alert(e.message || 'Sign in failed.'); }
+
+    const {error} = await sb.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+  } catch (e) {
+    alert(e.message || 'Sign in failed.');
+  }
 }
 
-async function signOutUser(){
-  try{
+/* =========================================================
+   SIGN OUT
+========================================================= */
+
+async function signOutUser() {
+  try {
     const sb = damtourGetClient();
+
     const {error} = await sb.auth.signOut();
-    if(error) throw error;
-  }catch(e){ alert(e.message || 'Could not sign out.'); }
+
+    if (error) throw error;
+
+    damtourEditingTripId = null;
+
+  } catch (e) {
+    alert(e.message || 'Could not sign out.');
+  }
 }
 
-function damtourUpdateAuthUI(){
+/* =========================================================
+   AUTH UI + MENU SYNC
+========================================================= */
+
+function damtourUpdateAuthUI() {
   const signedIn = !!damtourSession?.user;
+
+  // Expose session to the HTML menu.
+  window.damtourSession = damtourSession;
+
   damtourSetHidden('authForms', signedIn);
   damtourSetHidden('signedInPanel', !signedIn);
   damtourSetHidden('historyGuestNotice', signedIn);
   damtourSetHidden('historyAccountNotice', !signedIn);
-  damtourSetText('authStatusText', signedIn
-    ? 'Your account is active. Your saved trips are private to your account.'
-    : 'You can use DAM Tour without signing in. Sign in when you want to save trips.');
-  damtourSetText('signedInEmail', damtourSession?.user?.email || '');
-  damtourSetText('savedTripCount', `${damtourHistory.length} / 3`);
-  damtourSetText('saveTripHint', signedIn
-    ? 'Your trip will be saved privately to your account. Maximum 3 saved trips.'
-    : 'Sign in to save this trip to your Trip History. You can still download your PDF without an account.');
+
+  damtourSetText(
+    'authStatusText',
+    signedIn
+      ? 'Your account is active. Your saved trips are private to your account.'
+      : 'You can use DAM Tour without signing in. Sign in when you want to save trips.'
+  );
+
+  damtourSetText(
+    'signedInEmail',
+    damtourSession?.user?.email || ''
+  );
+
+  damtourSetText(
+    'savedTripCount',
+    `${damtourHistory.length} / 3`
+  );
+
+  damtourSetText(
+    'saveTripHint',
+    signedIn
+      ? 'Your trip will be saved privately to your account. Maximum 3 saved trips.'
+      : 'Sign in to save this trip to your Trip History. You can still download your PDF without an account.'
+  );
+
   const saveBtn = $('saveTripBtn');
-  if(saveBtn) saveBtn.textContent = signedIn ? '☁️ Save Trip' : '🔐 Sign in to Save';
+
+  if (saveBtn) {
+    saveBtn.textContent = signedIn
+      ? '☁️ Save Trip'
+      : '🔐 Sign in to Save';
+  }
+
+  // Update the drawer's Login / My Account / Logout labels.
+  if (typeof window.updateMenuAuthState === 'function') {
+    window.updateMenuAuthState();
+  }
 }
 
-async function damtourLoadHistory(){
-  if(!damtourSession?.user){
+/* =========================================================
+   LOAD PRIVATE TRIP HISTORY
+========================================================= */
+
+async function damtourLoadHistory() {
+  if (!damtourSession?.user) {
     damtourHistory = [];
     damtourRenderHistory();
     damtourUpdateAuthUI();
     return;
   }
-  try{
+
+  try {
     const sb = damtourGetClient();
-    const {data,error} = await sb.from('damtour_trips')
+
+    const {data, error} = await sb
+      .from('damtour_trips')
       .select('id,title,trip_data,created_at,updated_at')
-      .order('updated_at',{ascending:false});
-    if(error) throw error;
+      .order('updated_at', {ascending: false});
+
+    if (error) throw error;
+
     damtourHistory = data || [];
+
     damtourRenderHistory();
     damtourUpdateAuthUI();
-  }catch(e){
+
+  } catch (e) {
     const target = $('tripHistoryList');
-    if(target) target.innerHTML = `<p class="hint map-status-error">${esc(e.message || 'Could not load Trip History.')}</p>`;
+
+    if (target) {
+      target.innerHTML =
+        `<p class="hint map-status-error">${esc(e.message || 'Could not load Trip History.')}</p>`;
+    }
   }
 }
 
-function damtourRenderHistory(){
+/* =========================================================
+   RENDER TRIP HISTORY
+========================================================= */
+
+function damtourRenderHistory() {
   const target = $('tripHistoryList');
-  if(!target) return;
-  if(!damtourSession?.user){
-    target.innerHTML = '<p class="muted">Sign in to view your saved trips.</p>';
+  if (!target) return;
+
+  if (!damtourSession?.user) {
+    target.innerHTML =
+      '<p class="muted">Sign in to view your saved trips.</p>';
     return;
   }
-  if(!damtourHistory.length){
-    target.innerHTML = '<p class="muted">No saved trips yet. Finish a plan and tap Save Trip.</p>';
+
+  if (!damtourHistory.length) {
+    target.innerHTML =
+      '<p class="muted">No saved trips yet. Finish a plan and tap Save Trip.</p>';
     return;
   }
-  target.innerHTML = damtourHistory.map((trip,index) => {
+
+  target.innerHTML = damtourHistory.map(trip => {
     const title = esc(trip.title || 'My trip');
-    const date = trip.updated_at ? new Date(trip.updated_at).toLocaleDateString() : '';
-    return `<article class="summary-row" style="display:block;padding:14px 0">
-      <strong>${title}</strong>
-      <p class="muted">Last updated: ${esc(date)}</p>
-      <div class="actions">
-        <button type="button" onclick="loadSavedTrip('${trip.id}')">Open / Edit</button>
-        <button type="button" class="secondary" onclick="deleteSavedTrip('${trip.id}')">Delete</button>
-      </div>
-    </article>`;
+    const date = trip.updated_at
+      ? new Date(trip.updated_at).toLocaleDateString()
+      : '';
+
+    return `
+      <article class="summary-row" style="display:block;padding:14px 0">
+        <strong>${title}</strong>
+        <p class="muted">Last updated: ${esc(date)}</p>
+        <div class="actions">
+          <button type="button"
+            onclick="loadSavedTrip('${esc(trip.id)}')">
+            Open / Edit
+          </button>
+          <button type="button" class="secondary"
+            onclick="deleteSavedTrip('${esc(trip.id)}')">
+            Delete
+          </button>
+        </div>
+      </article>`;
   }).join('');
 }
 
-async function saveCurrentTrip(){
-  if(!damtourSession?.user){
+/* =========================================================
+   SAVE TRIP
+========================================================= */
+
+async function saveCurrentTrip() {
+  if (!damtourSession?.user) {
     showScreen('profileScreen');
-    alert('Please sign in or create an account before saving a trip. You can still download the PDF as a guest.');
+
+    alert(
+      'Please sign in or create an account before saving a trip. You can still download the PDF as a guest.'
+    );
+
     return;
   }
-  try{
+
+  try {
     const sb = damtourGetClient();
     const payload = damtourCollectTrip();
-    const title = `${$('days')?.value || 'Trip'} to ${$('to')?.value.trim() || 'My destination'}`;
-    const {data,error} = await sb.rpc('save_trip_with_limit',{
+
+    const title =
+      `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
+
+    const {data, error} = await sb.rpc('save_trip_with_limit', {
       p_trip_id: damtourEditingTripId,
       p_title: title,
       p_trip_data: payload
     });
-    if(error) throw error;
-    const savedId = typeof data === 'string' ? data : data?.id;
+
+    if (error) throw error;
+
+    const savedId = typeof data === 'string'
+      ? data
+      : data?.id;
+
     await damtourLoadHistory();
+
     damtourEditingTripId = savedId || damtourEditingTripId;
-    alert(damtourEditingTripId ? 'Trip saved / updated in your Trip History.' : 'Trip saved to your Trip History.');
+
+    alert(
+      damtourEditingTripId
+        ? 'Trip saved / updated in your Trip History.'
+        : 'Trip saved to your Trip History.'
+    );
+
     return savedId;
-  }catch(e){
-    alert(e.message || 'Could not save trip. Check your connection and database setup.');
+
+  } catch (e) {
+    alert(
+      e.message || 'Could not save trip. Check your connection and database setup.'
+    );
   }
 }
 
-async function loadSavedTrip(id){
-  try{
-    const trip = damtourHistory.find(x=>x.id===id);
-    if(!trip) throw new Error('Saved trip not found. Refresh Trip History and try again.');
+/* =========================================================
+   OPEN SAVED TRIP
+========================================================= */
+
+async function loadSavedTrip(id) {
+  try {
+    const trip = damtourHistory.find(x => x.id === id);
+
+    if (!trip) {
+      throw new Error(
+        'Saved trip not found. Refresh Trip History and try again.'
+      );
+    }
+
     damtourEditingTripId = trip.id;
+
     damtourRestoreTrip(trip.trip_data);
-  }catch(e){ alert(e.message || 'Could not open this trip.'); }
+
+  } catch (e) {
+    alert(e.message || 'Could not open this trip.');
+  }
 }
 
-async function updateSavedTrip(id){
-  try{
+/* =========================================================
+   UPDATE SAVED TRIP
+========================================================= */
+
+async function updateSavedTrip(id) {
+  try {
     const sb = damtourGetClient();
     const payload = damtourCollectTrip();
-    const title = `${$('days')?.value || 'Trip'} to ${$('to')?.value.trim() || 'My destination'}`;
-    const {error} = await sb.rpc('save_trip_with_limit',{
+
+    const title =
+      `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
+
+    const {error} = await sb.rpc('save_trip_with_limit', {
       p_trip_id: id,
       p_title: title,
       p_trip_data: payload
     });
-    if(error) throw error;
+
+    if (error) throw error;
+
     await damtourLoadHistory();
+
     alert('Trip changes updated.');
-  }catch(e){ alert(e.message || 'Could not update trip.'); }
+
+  } catch (e) {
+    alert(e.message || 'Could not update trip.');
+  }
 }
 
-async function deleteSavedTrip(id){
-  if(!confirm('Delete this saved trip? This cannot be undone.')) return;
-  try{
+/* =========================================================
+   DELETE SAVED TRIP
+========================================================= */
+
+async function deleteSavedTrip(id) {
+  if (!confirm('Delete this saved trip? This cannot be undone.')) {
+    return;
+  }
+
+  try {
     const sb = damtourGetClient();
-    const {error} = await sb.from('damtour_trips').delete().eq('id',id);
-    if(error) throw error;
+
+    const {error} = await sb
+      .from('damtour_trips')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+
     await damtourLoadHistory();
-  }catch(e){ alert(e.message || 'Could not delete trip.'); }
+
+  } catch (e) {
+    alert(e.message || 'Could not delete trip.');
+  }
 }
 
-async function damtourInitAuth(){
-  try{
+/* =========================================================
+   INITIALIZE SUPABASE AUTH
+========================================================= */
+
+async function damtourInitAuth() {
+  try {
     const sb = damtourGetClient();
-    const {data,error} = await sb.auth.getSession();
-    if(error) throw error;
+
+    const {data, error} = await sb.auth.getSession();
+
+    if (error) throw error;
+
     damtourSession = data.session;
     damtourAuthReady = true;
+
     damtourUpdateAuthUI();
+
     await damtourLoadHistory();
-    sb.auth.onAuthStateChange((_event,session)=>{
+
+    sb.auth.onAuthStateChange((_event, session) => {
       damtourSession = session;
+      damtourAuthReady = true;
+
       damtourUpdateAuthUI();
-      // Defer Supabase calls until after the auth callback completes.
-      Promise.resolve().then(()=>damtourLoadHistory());
+
+      // Run history loading after the auth callback completes.
+      Promise.resolve().then(() => damtourLoadHistory());
     });
-  }catch(e){
-    damtourSetText('authStatusText', e.message || 'Account sign-in is not configured yet. Guest trip planning and PDF download remain available.');
+
+  } catch (e) {
+    damtourAuthReady = true;
+
+    damtourSession = null;
+    window.damtourSession = null;
+
+    damtourSetText(
+      'authStatusText',
+      e.message ||
+      'Account sign-in is not configured yet. Guest trip planning and PDF download remain available.'
+    );
+
     damtourSetHidden('authForms', false);
     damtourSetHidden('signedInPanel', true);
-    damtourSetText('tripHistoryList','Sign in to view your saved trips.');
+
+    damtourSetText(
+      'tripHistoryList',
+      'Sign in to view your saved trips.'
+    );
+
+    if (typeof window.updateMenuAuthState === 'function') {
+      window.updateMenuAuthState();
+    }
   }
 }
 
-// Hook the existing trip screen navigation without replacing the original app logic.
+/* =========================================================
+   MENU NAVIGATION INTEGRATION
+========================================================= */
+
+// Preserve the original screen navigation logic.
 const damtourOriginalShowScreen = showScreen;
-showScreen = function(id, button){
-  if(id === 'tripScreen' && !damtourRestoringTrip){
+
+showScreen = function(id, button) {
+  if (id === 'tripScreen' && !damtourRestoringTrip) {
     damtourEditingTripId = null;
+
     const saveButton = $('saveTripBtn');
-    if(saveButton) saveButton.textContent = '☁️ Save Trip';
+
+    if (saveButton) {
+      saveButton.textContent = '☁️ Save Trip';
+    }
   }
+
   damtourOriginalShowScreen(id, button);
-  if(id === 'historyScreen' && damtourSession?.user) damtourLoadHistory();
+
+  if (id === 'historyScreen' && damtourSession?.user) {
+    damtourLoadHistory();
+  }
 };
 
-// Initialize after the original planner's existing initialization.
-damtourInitAuth();
+/* =========================================================
+   APP INITIALIZATION
+========================================================= */
+
+function damtourInitializeApp() {
+  initializePlannerListeners();
+
+  renderExploreCategories();
+  showTransportOptions();
+  updateAmountPreviews();
+
+  window.damtourSession = damtourSession;
+
+  damtourInitAuth();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener(
+    'DOMContentLoaded',
+    damtourInitializeApp,
+    {once: true}
+  );
+} else {
+  damtourInitializeApp();
+}
+
+/* =========================================================
+   END OF DAM TOUR SCRIPT
+========================================================= */
