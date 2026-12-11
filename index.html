@@ -6,13 +6,13 @@
 <meta name="google-site-verification" content="4jANYBCIl2vX143Kt74s06eidRjYAhOzIpwIrCvCO74">
 <meta name="google-site-verification" content="NUE6mzMbRNo8ChQ5oeGEDM_eQusU5oUNQpBNlcMOheg">
 
-<title>DAM Tour – Plan Your Next Adventure</title>
-<meta name="description" content="Plan your trips, explore destinations, compare travel options and estimate your travel budget with DAM Tour.">
+<title>DAM Tour – Smart Tour &amp; Budget Planner</title>
+<meta name="description" content="Plan day-by-day tours, compare travel modes, map nearby hotels and attractions, and estimate your full trip budget with DAM Tour.">
 <link rel="canonical" href="https://www.damtour.online/">
-<meta name="theme-color" content="#c85a32">
+<meta name="theme-color" content="#1e3a34">
 <meta property="og:site_name" content="DAM Tour">
-<meta property="og:title" content="DAM Tour – Plan Your Next Adventure">
-<meta property="og:description" content="Plan your trips, explore destinations, compare travel options and estimate your travel budget with DAM Tour.">
+<meta property="og:title" content="DAM Tour – Smart Tour &amp; Budget Planner">
+<meta property="og:description" content="Plan day-by-day tours, compare travel modes, map nearby hotels and attractions, and estimate your full trip budget with DAM Tour.">
 <meta property="og:type" content="website">
 
 <link rel="icon" type="image/png" sizes="256x256" href="/dam-tour-favicon.png">
@@ -24,58 +24,85 @@
 <body>
 <div class="wrap">
 
-<!-- HEADER -->
-<nav>
-  <div class="brand">
-    <span class="logo">
-      <img src="/dam-tour-favicon.png" alt="DAM Tour logo">
+<!-- TOP HEADER -->
+<header class="topbar">
+  <button type="button" class="brand-lockup" onclick="showScreen('homeScreen')" aria-label="DAM Tour Home">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"></circle>
+        <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"></polygon>
+      </svg>
     </span>
-    DAM Tour
-  </div>
-
-  <button class="menu-toggle" id="menuToggle"
-    type="button"
-    aria-label="Open menu"
-    aria-expanded="false"
-    aria-controls="sideMenu"
-    onclick="openMenu()">
-    <span></span>
-    <span></span>
-    <span></span>
+    <span class="brand-wordmark">
+      <strong>DAM Tour</strong>
+      <small>Tour &amp; budget studio</small>
+    </span>
   </button>
-</nav>
+
+  <div class="header-actions">
+    <button type="button" class="header-pill" onclick="showScreen('tripScreen')">
+      + New Tour
+    </button>
+    <button class="menu-toggle" id="menuToggle"
+      type="button"
+      aria-label="Open menu"
+      aria-expanded="false"
+      aria-controls="sideMenu"
+      onclick="openMenu()">
+      <span></span>
+      <span></span>
+    </button>
+  </div>
+</header>
 
 <!-- SIDE MENU OVERLAY -->
 <div id="menuOverlay" class="menu-overlay" onclick="closeMenu()"></div>
 
-<!-- SIDE MENU -->
+<!-- SIDE DRAWER MENU -->
 <aside id="sideMenu" class="side-menu" aria-label="Main navigation">
-
   <div class="menu-heading">
     <div class="menu-brand">
       <strong>DAM Tour</strong>
-      <small>Trip &amp; budget planner</small>
+      <small>Practical tour planning</small>
     </div>
     <button class="menu-close" type="button"
       onclick="closeMenu()" aria-label="Close menu">&times;</button>
   </div>
 
   <div class="menu-links">
-    <button type="button" onclick="menuNavigate('profile')">
-      <span>&#128100;</span> Profile
-    </button>
-
     <button type="button" onclick="menuNavigate('trip')">
-      <span>&#129523;</span> Plan Trip
+      <span class="menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+      </span>
+      <span>Plan Tour</span>
     </button>
 
-    <button type="button" id="menuLogin"
-      onclick="menuNavigate('login')">
-      <span>&#128272;</span> Login
+    <button type="button" onclick="menuNavigate('explore')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+      </span>
+      <span>Explore Places</span>
     </button>
 
-    <button type="button" onclick="menuNavigate('guest')">
-      <span>&#128694;</span> Guest
+    <button type="button" onclick="menuNavigate('history')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </span>
+      <span>Saved Trips</span>
+    </button>
+
+    <button type="button" onclick="menuNavigate('profile')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      </span>
+      <span>Profile &amp; Account</span>
+    </button>
+
+    <button type="button" id="menuLogin" onclick="menuNavigate('login')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </span>
+      <span>Sign In</span>
     </button>
   </div>
 
@@ -83,124 +110,135 @@
     <button type="button" id="menuLogout"
       class="menu-logout hidden"
       onclick="menuNavigate('logout')">
-      <span>&#8618;</span> Logout
+      <span>Sign Out</span>
     </button>
-    <p>Use DAM Tour for your trip.<br>Your tour is DAM Sure.</p>
+    <p>Plan routes, stays, meals &amp; daily stops.<br>DAM Tour &middot; Your tour is DAM Sure.</p>
   </div>
 </aside>
 
-<!-- HOME -->
+<!-- HOME SCREEN -->
 <section id="homeScreen" class="screen active">
-  <header class="hero">
-    <span class="eyebrow">Personal travel planner</span>
-    <h1>Plan your trip, know your budget before you go.</h1>
-    <p>Pick a destination, explore places and travel modes, and estimate your full trip cost in one place.</p>
+  <header class="hero-editorial">
+    <span class="eyebrow">India Tour &amp; Expense Planner</span>
+    <h1>Build a clear day-by-day tour before you step out.</h1>
+    <p>Enter a city, pick your travel mode, check nearby stays and spots on the map, and see your real trip budget in minutes.</p>
+
+    <div class="quick-start-bar">
+      <div class="quick-input-wrap">
+        <label for="homeDestination" class="sr-only">Destination city</label>
+        <input id="homeDestination" placeholder="Where are you heading? (e.g. Chennai, Goa, Ooty)">
+      </div>
+      <button type="button" class="primary" onclick="startFromHome()">Build Itinerary &rarr;</button>
+    </div>
+
+    <div class="hero-highlights">
+      <div class="hero-pill-item">
+        <strong>Day-wise stops</strong>
+        <span>Morning to night flow</span>
+      </div>
+      <div class="hero-pill-item">
+        <strong>Fare + fuel math</strong>
+        <span>Per-person &amp; road totals</span>
+      </div>
+      <div class="hero-pill-item">
+        <strong>Live map &amp; PDF</strong>
+        <span>Save trips or print plan</span>
+      </div>
+    </div>
   </header>
-
-  <div class="card">
-    <h2>Where do you want to go?</h2>
-    <div class="field">
-      <label for="homeDestination">DESTINATION</label>
-      <input id="homeDestination" placeholder="Enter a city or destination">
-    </div>
-    <div class="actions">
-      <button type="button" onclick="startFromHome()">Start Planning &rarr;</button>
-    </div>
-    <p class="hint">Your destination carries directly into the trip planner.</p>
-  </div>
-
-  <div class="ai-coming-banner">
-    <span class="ai-coming-icon" aria-hidden="true">AI</span>
-    <span>
-      <strong>AI Trip Generator</strong>
-      <small>Coming soon &middot; Smart day-by-day itinerary suggestions</small>
-    </span>
-  </div>
 
   <div class="section-head">
     <h2>Popular destinations</h2>
-    <p>Start with a city or enter your own</p>
+    <p>Tap a city to load it into your tour planner</p>
   </div>
 
   <div class="destinations">
-    <div class="dest" onclick="chooseCity('Chennai')">
+    <article class="dest" onclick="chooseCity('Chennai')">
       <img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Chennai Kapaleeshwarar Temple">
       <div class="dest-info">
         <strong>Chennai</strong>
-        <small>Temples &amp; Marina Beach</small>
+        <small>Heritage temples &amp; coast</small>
       </div>
-    </div>
+    </article>
 
-    <div class="dest" onclick="chooseCity('Mumbai')">
+    <article class="dest" onclick="chooseCity('Mumbai')">
       <img loading="lazy" src="https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Mumbai Gateway of India">
       <div class="dest-info">
         <strong>Mumbai</strong>
-        <small>Gateway &amp; city life</small>
+        <small>Promenade, streets &amp; bays</small>
       </div>
-    </div>
+    </article>
 
-    <div class="dest" onclick="chooseCity('Hyderabad')">
+    <article class="dest" onclick="chooseCity('Hyderabad')">
       <img loading="lazy" src="https://images.unsplash.com/photo-1566552881560-0be862a7c445?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=600&q=75'" alt="Hyderabad Charminar">
       <div class="dest-info">
         <strong>Hyderabad</strong>
-        <small>Charminar &amp; heritage</small>
+        <small>Old city, lakes &amp; food</small>
       </div>
-    </div>
+    </article>
 
-    <div class="dest" onclick="chooseCity('Bengaluru')">
+    <article class="dest" onclick="chooseCity('Bengaluru')">
       <img loading="lazy" src="https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Bengaluru city">
       <div class="dest-info">
         <strong>Bengaluru</strong>
-        <small>Gardens &amp; city sights</small>
+        <small>Parks, cafes &amp; weekend escapes</small>
       </div>
-    </div>
+    </article>
   </div>
 
   <div class="section-head">
-    <h2>Why DAM Tour?</h2>
-    <p>Practical planning without clutter</p>
+    <h2>How a tour comes together</h2>
+    <p>Five focused steps with zero clutter</p>
   </div>
 
-  <div class="card">
-    <div class="summary-row">
-      <span>Pick places to visit day by day</span>
-      <b>Itinerary</b>
+  <div class="feature-grid">
+    <div class="feature-tile">
+      <span class="tile-num">01</span>
+      <h3>Route &amp; fare</h3>
+      <p>Pick train, bus, flight, or self-drive with fuel &amp; toll calculation plus return trip totals.</p>
     </div>
-    <div class="summary-row">
-      <span>Track travel, stay, food &amp; local rides</span>
-      <b>Budget</b>
+    <div class="feature-tile">
+      <span class="tile-num">02</span>
+      <h3>Stay &amp; nearby food</h3>
+      <p>Check hotels and restaurants on the map around your arrival point or preferred stay area.</p>
     </div>
-    <div class="summary-row">
-      <span>Print or save your summary as PDF</span>
-      <b>PDF Export</b>
+    <div class="feature-tile">
+      <span class="tile-num">03</span>
+      <h3>Day-by-day schedule</h3>
+      <p>Assign places to Morning, Afternoon, Evening, or Night and add inter-stop local travel costs.</p>
+    </div>
+    <div class="feature-tile">
+      <span class="tile-num">04</span>
+      <h3>Budget &amp; PDF export</h3>
+      <p>Compare your total estimate against your budget, save to your account, or print as PDF.</p>
     </div>
   </div>
 
-  <footer>Built for practical trip planning &middot; DAM Tour</footer>
+  <footer>DAM Tour &middot; Practical tour &amp; budget planning for travellers</footer>
 </section>
 
 <!-- TRIP PLANNER -->
 <section id="tripScreen" class="screen">
   <div class="section-head">
-    <h2>Plan your trip</h2>
-    <p>Add route, stay, places, and expenses step by step.</p>
+    <h2>Tour Planner</h2>
+    <p>Move step by step from route and stay to daily stops and budget.</p>
   </div>
 
   <div id="manualPlanner">
     <div class="stepbar" id="stepbar">
-      <div class="step active"><b>1</b>Basic</div>
+      <div class="step active"><b>1</b>Basics</div>
       <div class="step"><b>2</b>Travel</div>
       <div class="step"><b>3</b>Stay</div>
-      <div class="step"><b>4</b>Explore</div>
-      <div class="step"><b>5</b>Summary</div>
+      <div class="step"><b>4</b>Itinerary</div>
+      <div class="step"><b>5</b>Estimate</div>
     </div>
 
     <div class="card step-panel active" id="step1">
-      <h3>1. Basic trip details</h3>
+      <h3>1. Tour basics</h3>
       <div class="grid">
         <div class="field">
-          <label for="from">FROM</label>
-          <input id="from" placeholder="Starting city (e.g. Vijayawada)">
+          <label for="from">STARTING CITY</label>
+          <input id="from" placeholder="e.g. Hyderabad, Vijayawada">
         </div>
         <div class="field">
           <label for="to">DESTINATION</label>
@@ -232,19 +270,19 @@
           </select>
         </div>
         <div class="field full">
-          <label for="budget">YOUR TOTAL BUDGET (₹) &middot; OPTIONAL</label>
-          <input id="budget" type="number" min="0" placeholder="Enter only if you have a fixed budget">
+          <label for="budget">PLANNED BUDGET (₹) &middot; OPTIONAL</label>
+          <input id="budget" type="number" min="0" placeholder="Enter target budget to track remaining balance">
         </div>
       </div>
       <div class="actions">
-        <button type="button" onclick="nextStep(2)">Next: Travel details &rarr;</button>
+        <button type="button" onclick="nextStep(2)">Next: Travel &rarr;</button>
       </div>
     </div>
 
     <div class="card step-panel" id="step2">
-      <h3>2. Outbound journey</h3>
+      <h3>2. Outbound &amp; return travel</h3>
       <div class="field">
-        <label for="mode">OUTBOUND TRAVEL STYLE</label>
+        <label for="mode">OUTBOUND MODE</label>
         <select id="mode" onchange="showTransportOptions()">
           <option value="Any / suggest best">Any / suggest best</option>
           <option value="Train">Train</option>
@@ -255,19 +293,19 @@
       </div>
       <div id="transportOptions" class="category-box hidden"></div>
       <div class="field">
-        <label for="actualFare">ACTUAL ONE-WAY FARE PER PERSON (₹) &middot; OPTIONAL</label>
-        <input id="actualFare" type="number" min="0" placeholder="Enter after checking booking website">
+        <label for="actualFare">ONE-WAY FARE PER PERSON (₹) &middot; OPTIONAL</label>
+        <input id="actualFare" type="number" min="0" placeholder="Enter fare after checking booking site">
         <small class="amount-preview" id="outboundPreview">Enter fare to see total for all travellers.</small>
       </div>
       <div class="link-row" id="outboundLinks"></div>
       <div class="field">
-        <label for="arrivalPoint">WHERE WILL YOU GET DOWN?</label>
-        <input id="arrivalPoint" placeholder="Railway station / bus stand / airport / location" autocomplete="off">
+        <label for="arrivalPoint">ARRIVAL STATION / STAND / AIRPORT</label>
+        <input id="arrivalPoint" placeholder="e.g. Chennai Central, Majestic, Rajiv Gandhi Airport" autocomplete="off">
       </div>
       <div class="actions">
-        <button type="button" class="secondary" onclick="searchArrival('map')">Show arrival location on map</button>
+        <button type="button" class="secondary" onclick="searchArrival('map')">Show arrival on map</button>
       </div>
-      <div id="arrivalMapStatus" class="hint" aria-live="polite">Enter your station, bus stand, airport or arrival location above, then show it on the map.</div>
+      <div id="arrivalMapStatus" class="hint" aria-live="polite">Enter your arrival point and view it on the map.</div>
       <div id="arrivalMap" class="map-view" role="region" aria-label="Arrival location map"></div>
       <div id="arrivalResults" class="map-results"></div>
       <div class="link-row">
@@ -313,7 +351,7 @@
         <div class="link-row" id="returnLinks"></div>
       </div>
 
-      <p class="hint">A ₹50 planning buffer is added per traveller when you enter a fare. Booking links open external websites; DAM Tour does not book or confirm tickets.</p>
+      <p class="hint">A ₹50 buffer per traveller is added on entered ticket fares. External links open official or partner sites directly.</p>
       <div class="actions">
         <button type="button" class="secondary" onclick="nextStep(1)">&larr; Back</button>
         <button type="button" onclick="nextStep(3)">Next: Stay &rarr;</button>
@@ -321,43 +359,42 @@
     </div>
 
     <div class="card step-panel" id="step3">
-      <h3>3. Hotel / stay</h3>
-      <p class="muted">Search nearby hotels and restaurants on the map. Results are centred on your destination or selected area.</p>
+      <h3>3. Hotel &amp; stay</h3>
+      <p class="muted">Find hotels and restaurants around your destination or preferred neighbourhood.</p>
       <div class="field">
-        <label for="stayArea">STAY AREA / LANDMARK</label>
-        <input id="stayArea" placeholder="e.g. Chennai Central, Charminar, city centre">
+        <label for="stayArea">STAY AREA OR LANDMARK</label>
+        <input id="stayArea" placeholder="e.g. T. Nagar, Banjara Hills, Indiranagar">
       </div>
       <div class="actions">
         <button type="button" onclick="searchStayPlaces('accommodation.hotel')">Find hotels</button>
         <button type="button" class="secondary" onclick="searchStayPlaces('catering.restaurant')">Find restaurants</button>
       </div>
-      <div id="stayMapStatus" class="hint" aria-live="polite">Enter an area and choose hotels or restaurants to see nearby places.</div>
+      <div id="stayMapStatus" class="hint" aria-live="polite">Search an area to inspect nearby hotels or dining options.</div>
       <div id="stayMap" class="map-view" role="region" aria-label="Nearby hotels and restaurants map"></div>
       <div id="stayResults" class="map-results"></div>
       <hr class="soft-rule">
-      <p class="muted">Enter the total hotel amount for your entire stay.</p>
       <div class="field">
-        <label for="hotelAmount">TOTAL HOTEL AMOUNT (₹) &middot; OPTIONAL</label>
-        <input id="hotelAmount" type="number" min="0" placeholder="Enter total hotel bill">
-        <small class="amount-preview" id="hotelPreview">Hotel amount will be counted once as the full-stay total.</small>
+        <label for="hotelAmount">TOTAL STAY COST (₹) &middot; OPTIONAL</label>
+        <input id="hotelAmount" type="number" min="0" placeholder="Full-stay hotel bill">
+        <small class="amount-preview" id="hotelPreview">Hotel amount is counted once for the full stay.</small>
       </div>
       <div class="link-row">
         <a id="hotelSearchLink" target="_blank" rel="noopener" href="#">Search hotels near destination</a>
       </div>
       <div class="actions">
         <button type="button" class="secondary" onclick="nextStep(2)">&larr; Back</button>
-        <button type="button" onclick="nextStep(4)">Next: Explore places &rarr;</button>
+        <button type="button" onclick="nextStep(4)">Next: Itinerary &rarr;</button>
       </div>
     </div>
 
     <div class="card step-panel" id="step4">
-      <h3>4. Explore places &amp; daily expenses</h3>
-      <p class="muted">Discover attractions, view them on the map and add selected places to your day-wise plan.</p>
+      <h3>4. Day-wise itinerary &amp; expenses</h3>
+      <p class="muted">Search spots by category or type custom stops into each day with time slots.</p>
       <div class="field">
         <label for="tripExploreCategory">PLACE CATEGORY</label>
         <select id="tripExploreCategory">
-          <option value="tourism.sights">Historical sights &amp; attractions</option>
-          <option value="religion">Temples &amp; religious places</option>
+          <option value="tourism.sights">Historical sights &amp; landmarks</option>
+          <option value="religion">Temples &amp; spiritual places</option>
           <option value="leisure.park">Parks &amp; gardens</option>
           <option value="beach">Beaches</option>
           <option value="entertainment">Amusement &amp; entertainment</option>
@@ -366,17 +403,17 @@
         </select>
       </div>
       <div class="actions">
-        <button type="button" onclick="searchTripAttractions()">Find places in destination</button>
+        <button type="button" onclick="searchTripAttractions()">Find spots in destination</button>
       </div>
-      <div id="tripExploreStatus" class="hint" aria-live="polite">Places will be searched around your destination.</div>
+      <div id="tripExploreStatus" class="hint" aria-live="polite">Spots will be searched around your destination.</div>
       <div id="tripExploreMap" class="map-view" role="region" aria-label="Tourist attractions map"></div>
       <div id="tripExploreResults" class="map-results"></div>
       <div id="dayExplore"></div>
 
-      <div class="card" style="box-shadow:none;margin-top:16px;background:var(--surface-subtle)">
-        <h3>Food &amp; other expenses</h3>
+      <div class="card expense-subcard">
+        <h3>Additional expenses</h3>
         <div class="expense-form">
-          <input id="expense-name" placeholder="Expense name">
+          <input id="expense-name" placeholder="Item (e.g. Auto, Entry ticket, Snacks)">
           <select id="expense-category">
             <option>Breakfast</option>
             <option>Lunch</option>
@@ -394,100 +431,92 @@
 
       <div class="actions">
         <button type="button" class="secondary" onclick="nextStep(3)">&larr; Back</button>
-        <button type="button" onclick="finishTrip()">View trip estimate &rarr;</button>
+        <button type="button" onclick="finishTrip()">View budget estimate &rarr;</button>
       </div>
     </div>
 
     <div class="card step-panel" id="step5">
-      <h3>5. Your trip estimate</h3>
-      <div class="card" style="background:var(--accent-soft);border-color:var(--accent-border);box-shadow:none">
-        <div id="tripTitle" style="font-weight:800;font-size:18px;color:var(--accent)"></div>
+      <h3>5. Tour budget estimate</h3>
+      <div class="card estimate-sheet">
+        <div id="tripTitle" class="estimate-heading"></div>
         <p class="muted" id="tripSubtitle"></p>
         <div id="summaryRows"></div>
       </div>
       <div class="actions">
-        <button type="button" class="secondary" onclick="nextStep(4)">&larr; Edit trip</button>
+        <button type="button" class="secondary" onclick="nextStep(4)">&larr; Edit plan</button>
         <button type="button" id="saveTripBtn" onclick="saveCurrentTrip()">Save Trip</button>
-        <button type="button" onclick="downloadTripPDF()">Download PDF / Print</button>
+        <button type="button" onclick="downloadTripPDF()">Print / Save PDF</button>
       </div>
-      <p class="hint" id="saveTripHint">Sign in to save this trip to your Trip History. You can still download your PDF without an account.</p>
-      <p class="hint">Choose &ldquo;Save as PDF&rdquo; in your browser print options.</p>
+      <p class="hint" id="saveTripHint">Sign in to save up to 3 trips to your account, or print/save as PDF anytime.</p>
     </div>
   </div>
 </section>
 
-<!-- EXPLORE -->
+<!-- EXPLORE SCREEN -->
 <section id="exploreScreen" class="screen">
-  <div class="explore-hero">
-    <div class="explore-hero-copy">
-      <span class="eyebrow">Discover somewhere new</span>
-      <h2>Explore places around you.</h2>
-      <p>Find popular spots, check their location and add the places you like to your trip.</p>
-    </div>
-    <div class="explore-hero-mark" aria-hidden="true">&#129517;</div>
+  <div class="section-head">
+    <h2>Explore Places</h2>
+    <p>Browse categories for any city and send stops directly into a trip day.</p>
   </div>
 
-  <div class="card explore-search-card">
+  <div class="card">
     <div class="field">
-      <label for="exploreCity">WHERE DO YOU WANT TO EXPLORE?</label>
+      <label for="exploreCity">CITY OR TOWN</label>
       <div class="explore-search-input">
         <span aria-hidden="true">&#8981;</span>
-        <input id="exploreCity" placeholder="Search city, town or village" autocomplete="off">
+        <input id="exploreCity" placeholder="Enter city, town, or beach destination" autocomplete="off">
       </div>
     </div>
-    <p class="hint">Enter a place name, then choose what you would like to discover.</p>
+    <p class="hint">Type a place name first, then select a category below.</p>
   </div>
 
-  <div class="explore-section-head">
-    <div>
-      <h3>Explore by category</h3>
-      <p>Choose what interests you</p>
-    </div>
-  </div>
   <div id="exploreCategories" class="explore-category-grid"></div>
-
   <div id="exploreCategoryPanel" class="explore-category-panel"></div>
   <div id="generalExploreMap" class="map-view explore-map" role="region" aria-label="Explore city map"></div>
   <div id="generalExploreResults" class="map-results explore-results"></div>
 </section>
 
-<!-- TRIP HISTORY -->
+<!-- SAVED TRIPS / HISTORY SCREEN -->
 <section id="historyScreen" class="screen">
   <div class="section-head">
-    <h2>Trip History</h2>
-    <p>Your saved travel plans in one place.</p>
+    <h2>Saved Trips</h2>
+    <p>Reopen, update, or remove your saved itineraries.</p>
   </div>
   <div id="historyGuestNotice" class="card">
-    <h3>Save your trips with an account</h3>
-    <p class="muted">You can plan trips and download PDFs as a guest. Sign in to save up to 3 trips and access them later.</p>
-    <button type="button" onclick="showScreen('profileScreen')">Sign in / Create account</button>
+    <h3>Sign in to keep saved trips</h3>
+    <p class="muted">Guest planning and PDF exports work right away. Sign in to store up to 3 tours across sessions.</p>
+    <button type="button" onclick="showScreen('profileScreen')">Go to Account &amp; Sign In</button>
   </div>
-  <div id="historyAccountNotice" class="hint hidden">You can keep up to 3 saved trips in your account.</div>
+  <div id="historyAccountNotice" class="hint hidden">Up to 3 saved trips per account.</div>
   <div id="tripHistoryList" class="card">
     <p class="muted">Sign in to view your saved trips.</p>
   </div>
 </section>
 
-<!-- PROFILE -->
+<!-- PROFILE SCREEN -->
 <section id="profileScreen" class="screen">
   <div class="section-head">
-    <h2>My Account</h2>
-    <p>Manage your sign-in, saved trips, and device profile.</p>
+    <h2>Account &amp; Profile</h2>
+    <p>Sign in for saved trips or set your traveller display name.</p>
   </div>
 
   <div class="card profile-main-card" id="authCard">
-    <div class="profile-avatar" id="profileAvatar">DT</div>
-    <h2 id="profileGreeting">Welcome to DAM Tour</h2>
-    <p class="muted" id="authStatusText">You can use DAM Tour without signing in. Sign in when you want to save trips.</p>
+    <div class="profile-head-row">
+      <div class="profile-avatar" id="profileAvatar">DT</div>
+      <div>
+        <h2 id="profileGreeting">Welcome to DAM Tour</h2>
+        <p class="muted" id="authStatusText">Plan freely as a guest or sign in to save your tours.</p>
+      </div>
+    </div>
 
     <div id="authForms" class="auth-forms">
       <button type="button" class="google-auth-btn" id="googleSignInBtn" onclick="signInWithGoogle()">
         <span class="google-g" aria-hidden="true">G</span>
         <span>Continue with Google</span>
       </button>
-      <div class="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
+      <div class="auth-divider"><span>OR WITH EMAIL</span></div>
       <div class="field">
-        <label for="authEmail">EMAIL ADDRESS</label>
+        <label for="authEmail">EMAIL</label>
         <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
       </div>
       <div class="field auth-password-field">
@@ -498,7 +527,7 @@
         <button type="button" id="signInBtn" onclick="signInUser()">Sign In</button>
         <button type="button" class="secondary" id="signUpBtn" onclick="signUpUser()">Create Account</button>
       </div>
-      <p class="hint auth-note">Your account is managed securely by Supabase. Email sign-up may require confirmation.</p>
+      <p class="hint auth-note">Protected by Supabase authentication.</p>
     </div>
 
     <div id="signedInPanel" class="hidden">
@@ -511,17 +540,17 @@
         <span id="savedTripCount">0 / 3</span>
       </div>
       <div class="actions">
-        <button type="button" class="secondary" onclick="showScreen('historyScreen')">View Trip History</button>
+        <button type="button" class="secondary" onclick="showScreen('historyScreen')">Open Saved Trips</button>
         <button type="button" onclick="signOutUser()">Sign Out</button>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <h3>Personal profile</h3>
-    <p class="muted">Stored on this browser to personalize your greeting.</p>
+    <h3>Traveller profile</h3>
+    <p class="muted">Saved locally on this browser for your personal greeting.</p>
     <div class="field">
-      <label for="profileName">YOUR NAME</label>
+      <label for="profileName">DISPLAY NAME</label>
       <input id="profileName" placeholder="Enter your name" maxlength="40">
     </div>
     <div class="actions">
@@ -532,41 +561,52 @@
 
   <div class="card">
     <h3>About DAM Tour</h3>
-    <p class="muted">DAM Tour helps you compare travel options, choose places to visit, record hotel and food costs, add local transport expenses, and estimate your trip budget.</p>
-    <div class="profile-item"><span>App</span><span>DAM Tour</span></div>
-    <div class="profile-item"><span>Version</span><span>1.6</span></div>
-    <div class="profile-item"><span>Trip saving</span><span>Up to 3 trips per account</span></div>
-    <p class="hint">Never share your password or secret keys with anyone.</p>
-  </div>
-
-  <div class="card">
-    <h3>Privacy &amp; help</h3>
-    <div class="profile-item"><span>Trip data</span><span>Private to your account</span></div>
-    <div class="profile-item"><span>Feedback</span><span>Contact the DAM Tour team</span></div>
+    <p class="muted">DAM Tour brings together outbound/return fares, road trip fuel estimates, stay costs, day-by-day attractions, meal &amp; local ride costs, and PDF export.</p>
+    <div class="profile-item"><span>Platform</span><span>DAM Tour</span></div>
+    <div class="profile-item"><span>Release</span><span>1.6</span></div>
+    <div class="profile-item"><span>Storage limit</span><span>Up to 3 trips per account</span></div>
   </div>
 </section>
 </div>
 
-<!-- BOTTOM NAVIGATION -->
-<div class="bottom-nav no-print">
+<!-- FLOATING DOCK NAVIGATION -->
+<nav class="bottom-nav no-print" aria-label="Primary sections">
   <button type="button" class="tab active" data-screen="homeScreen" onclick="showScreen('homeScreen',this)">
-    <span class="tab-icon">&#8962;</span><span class="tab-label">Home</span>
+    <span class="tab-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+    </span>
+    <span class="tab-label">Home</span>
   </button>
-  <button type="button" class="tab" data-screen="tripScreen" onclick="showScreen('tripScreen',this)">
-    <span class="tab-icon">&#129523;</span><span class="tab-label">Trip</span>
-  </button>
-  <button type="button" class="tab" data-screen="exploreScreen" onclick="showScreen('exploreScreen',this)">
-    <span class="tab-icon">&#129517;</span><span class="tab-label">Explore</span>
-  </button>
-  <button type="button" class="tab" data-screen="historyScreen" onclick="showScreen('historyScreen',this)">
-    <span class="tab-icon">&#128450;</span><span class="tab-label">History</span>
-  </button>
-  <button type="button" class="tab" data-screen="profileScreen" onclick="showScreen('profileScreen',this)">
-    <span class="tab-icon">&#128100;</span><span class="tab-label">Profile</span>
-  </button>
-</div>
 
-<!-- MENU BEHAVIOUR -->
+  <button type="button" class="tab" data-screen="tripScreen" onclick="showScreen('tripScreen',this)">
+    <span class="tab-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M10 11v5M14 11v5"/></svg>
+    </span>
+    <span class="tab-label">Tour</span>
+  </button>
+
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="showScreen('exploreScreen',this)">
+    <span class="tab-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>
+    </span>
+    <span class="tab-label">Explore</span>
+  </button>
+
+  <button type="button" class="tab" data-screen="historyScreen" onclick="showScreen('historyScreen',this)">
+    <span class="tab-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    </span>
+    <span class="tab-label">Saved</span>
+  </button>
+
+  <button type="button" class="tab" data-screen="profileScreen" onclick="showScreen('profileScreen',this)">
+    <span class="tab-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    </span>
+    <span class="tab-label">Profile</span>
+  </button>
+</nav>
+
 <script>
 function openMenu() {
   const menu = document.getElementById("sideMenu");
@@ -593,9 +633,7 @@ function updateMenuAuthState() {
   const logout = document.getElementById("menuLogout");
 
   if (login) {
-    login.innerHTML = loggedIn
-      ? "<span>&#128100;</span> My Account"
-      : "<span>&#128272;</span> Login";
+    login.lastElementChild.textContent = loggedIn ? "Account Overview" : "Sign In";
   }
   if (logout) logout.classList.toggle("hidden", !loggedIn);
 }
@@ -604,17 +642,14 @@ function menuNavigate(action) {
   closeMenu();
 
   if (action === "trip") showScreen("tripScreen");
+  if (action === "explore") showScreen("exploreScreen");
+  if (action === "history") showScreen("historyScreen");
   if (action === "profile") showScreen("profileScreen");
 
   if (action === "login") {
     showScreen("profileScreen");
     if (window.damtourSession && window.damtourSession.user) return;
     setTimeout(() => document.getElementById("authEmail")?.focus(), 250);
-  }
-
-  if (action === "guest") {
-    showScreen("profileScreen");
-    setTimeout(() => document.getElementById("profileName")?.focus(), 250);
   }
 
   if (action === "logout") {
