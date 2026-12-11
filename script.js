@@ -40,13 +40,13 @@ const geoState = {
 };
 
 const categoryData = {
-  "Temples": {terms: "famous temples"},
-  "Parks": {terms: "public parks and gardens"},
-  "Malls": {terms: "shopping malls"},
-  "Historical Places": {terms: "famous historical places forts monuments"},
-  "Nature & Waterfalls": {terms: "nature places waterfalls viewpoints"},
-  "Beaches": {terms: "famous beaches"},
-  "Amusement & Water Parks": {terms: "amusement parks water parks theme parks"}
+  "Temples": { terms: "famous temples" },
+  "Parks": { terms: "public parks and gardens" },
+  "Malls": { terms: "shopping malls" },
+  "Historical Places": { terms: "famous historical places forts monuments" },
+  "Nature & Waterfalls": { terms: "nature places waterfalls viewpoints" },
+  "Beaches": { terms: "famous beaches" },
+  "Amusement & Water Parks": { terms: "amusement parks water parks theme parks" }
 };
 
 /* =========================================================
@@ -114,6 +114,23 @@ function safeText(id, value) {
 function safeHidden(id, hidden) {
   const el = $(id);
   if (el) el.classList.toggle('hidden', !!hidden);
+}
+
+function damtourInitials(source) {
+  const clean = String(source || '').trim();
+  if (!clean) return 'DT';
+  const base = clean.includes('@') ? clean.split('@')[0].replace(/[._-]+/g, ' ') : clean;
+  const parts = base.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return base.slice(0, 2).toUpperCase();
+}
+
+function damtourSyncAvatar() {
+  const savedName = safeValue('profileName').trim();
+  const email = damtourSession?.user?.email || '';
+  safeText('profileAvatar', damtourInitials(savedName || email || 'DT'));
 }
 
 /* =========================================================
@@ -289,9 +306,9 @@ function bookingLinks(from, to, mode) {
   }
 
   return a.map((x, i) =>
-    `<a ${i === 0 ? 'style="background:#176b50;color:white"' : ''}
+    `<a ${i === 0 ? 'style="background:#165e47;color:#ffffff;padding:5px 10px;border-radius:6px"' : ''}
       target="_blank" rel="noopener" href="${esc(x[1])}">
-      ${esc(x[0])} ↗
+      ${esc(x[0])} &#8599;
     </a>`
   ).join('');
 }
@@ -334,21 +351,21 @@ function showTransportOptions() {
   box.classList.remove('hidden');
 
   let html = `<h4 style="margin:0 0 10px">
-    ${mode === 'Train' ? '🚆 Train booking options' :
-      mode === 'Bus' ? '🚌 Bus booking options' :
-      mode === 'Flight' ? '✈️ Flight booking options' :
-      '🚗 Road trip details'}
+    ${mode === 'Train' ? 'Train booking options' :
+      mode === 'Bus' ? 'Bus booking options' :
+      mode === 'Flight' ? 'Flight booking options' :
+      'Road trip details'}
   </h4>`;
 
   if (mode === 'Own vehicle') {
     html += `
       <div class="grid">
         <div class="field">
-          <label>ONE-WAY DISTANCE (KM)</label>
+          <label for="distance">ONE-WAY DISTANCE (KM)</label>
           <input id="distance" type="number" min="1" placeholder="Google Maps distance">
         </div>
         <div class="field">
-          <label>FUEL TYPE</label>
+          <label for="fuelType">FUEL TYPE</label>
           <select id="fuelType">
             <option>Petrol</option>
             <option>Diesel</option>
@@ -357,15 +374,15 @@ function showTransportOptions() {
           </select>
         </div>
         <div class="field">
-          <label>MILEAGE (KM / UNIT)</label>
+          <label for="mileage">MILEAGE (KM / UNIT)</label>
           <input id="mileage" type="number" value="15" min="1">
         </div>
         <div class="field">
-          <label>FUEL PRICE (₹ / UNIT)</label>
+          <label for="fuelPrice">FUEL PRICE (₹ / UNIT)</label>
           <input id="fuelPrice" type="number" min="1" placeholder="Current price">
         </div>
         <div class="field full">
-          <label>ROUND-TRIP TOLL (₹)</label>
+          <label for="toll">ROUND-TRIP TOLL (₹)</label>
           <input id="toll" type="number" min="0" value="0">
           <small class="amount-preview" id="roadPreview">
             Enter distance and fuel details.
@@ -511,16 +528,20 @@ function renderExploreCategories() {
 
   let city = el.value.trim();
   const icons = {
-    'Temples':'🛕', 'Parks':'🌳', 'Malls':'🛍️',
-    'Historical Places':'🏛️', 'Nature & Waterfalls':'🏞️',
-    'Beaches':'🏖️', 'Amusement & Water Parks':'🎡'
+    'Temples': '&#128725;',
+    'Parks': '&#127795;',
+    'Malls': '&#128717;',
+    'Historical Places': '&#127963;',
+    'Nature & Waterfalls': '&#127966;',
+    'Beaches': '&#127958;',
+    'Amusement & Water Parks': '&#127905;'
   };
 
   target.innerHTML = categoriesFor(city || '').map(c =>
     `<button type="button" class="explore-category-card" onclick="openExploreCategory('${esc(c)}',this)">
-      <span class="explore-category-icon">${icons[c] || '📍'}</span>
+      <span class="explore-category-icon">${icons[c] || '&#128205;'}</span>
       <span class="explore-category-name">${esc(c)}</span>
-      <span class="explore-category-arrow">↗</span>
+      <span class="explore-category-arrow">&#8599;</span>
     </button>`
   ).join('');
 }
@@ -560,7 +581,6 @@ function renderDayExplore() {
 
   if (!container) return;
 
-  // Preserve previously entered places when revisiting the same planner.
   if (
     container.dataset.renderedDays === String(days) &&
     $('day-list-1')
@@ -573,9 +593,9 @@ function renderDayExplore() {
 
   for (let d = 1; d <= days; d++) {
     out += `
-      <div class="card" style="box-shadow:none">
+      <div class="card" style="box-shadow:none;background:var(--surface-subtle)">
         <div class="day-heading">
-          <h3>Day ${d} – ${esc(city)}</h3>
+          <h3>Day ${d} &ndash; ${esc(city)}</h3>
           <span class="badge">Day ${d}</span>
         </div>
         <div class="place-form">
@@ -586,7 +606,7 @@ function renderDayExplore() {
             <option>Evening</option>
             <option>Night</option>
           </select>
-          <button onclick="addDayPlace(${d})">+ Add place</button>
+          <button type="button" onclick="addDayPlace(${d})">+ Add place</button>
         </div>
         <div id="day-list-${d}"></div>
       </div>`;
@@ -652,22 +672,22 @@ function appendSavedPlace(day, place, time) {
   card.dataset.lon = place.lon ?? '';
 
   card.innerHTML = `
-    <strong>${esc(name)} · ${esc(time || 'Morning')}</strong>
+    <strong>${esc(name)} &middot; ${esc(time || 'Morning')}</strong>
     <div class="place-links">
       <a target="_blank" rel="noopener"
         href="${mapsSearch(name + ' ' + city)}">
-        📍 Maps / Directions
+        Maps / Directions
       </a>
       <a href="#" onclick="showFoodNearPlace(this);return false">
-        🍽 Food near this place (map)
+        Food near this place
       </a>
       <a target="_blank" rel="noopener" href="https://www.swiggy.com/">
-        Swiggy ↗
+        Swiggy &#8599;
       </a>
       <a target="_blank" rel="noopener" href="https://www.zomato.com/">
-        Zomato ↗
+        Zomato &#8599;
       </a>
-      <button class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews()">
+      <button type="button" class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews()">
         Remove
       </button>
     </div>
@@ -680,7 +700,7 @@ function appendSavedPlace(day, place, time) {
             placeholder="Optional amount per person"
             oninput="updateAmountPreviews()">
           <small class="amount-preview food-preview">
-            Per-person amount × travellers = total
+            Per-person amount &times; travellers = total
           </small>
         </div>
       </div>
@@ -693,7 +713,7 @@ function appendSavedPlace(day, place, time) {
     journey.className = 'journey-panel';
 
     journey.innerHTML = `
-      <b>Local travel: ${esc(previous.dataset.name)} → ${esc(name)}</b>
+      <b>Local travel: ${esc(previous.dataset.name)} &rarr; ${esc(name)}</b>
       <div class="journey-grid" style="margin-top:8px">
         <div>
           <label>TRANSPORT</label>
@@ -725,7 +745,7 @@ function appendSavedPlace(day, place, time) {
       <div class="place-links local-links">
         <a target="_blank" rel="noopener"
           href="${googleDirections(previous.dataset.name + ' ' + city, name + ' ' + city)}">
-          🗺️ Google Maps route preview
+          Google Maps route preview
         </a>
       </div>
       <p class="hint local-hint">
@@ -759,36 +779,36 @@ function updateLocalTravelLinks(sel) {
   if (mode === 'Google Directions') {
     html = `<a target="_blank" rel="noopener"
       href="${googleDirections(a + ' ' + city, b + ' ' + city)}">
-      🗺️ Google Maps route preview
+      Google Maps route preview
     </a>`;
   } else if (mode === 'Metro') {
     html = `
       <a target="_blank" rel="noopener"
         href="${mapsSearch('metro route from ' + a + ' to ' + b + ' ' + city)}">
-        🚇 Search metro route
+        Search metro route
       </a>
       <a target="_blank" rel="noopener"
         href="${mapsSearch(city + ' official metro website')}">
-        Official metro information ↗
+        Official metro information &#8599;
       </a>`;
   } else if (mode === 'Local Bus') {
     html = `
       <a target="_blank" rel="noopener"
         href="${mapsSearch('local bus route from ' + a + ' to ' + b + ' ' + city)}">
-        🚌 Search bus route
+        Search bus route
       </a>
       <a target="_blank" rel="noopener"
         href="${mapsSearch(city + ' official city bus transport website')}">
-        Official city bus information ↗
+        Official city bus information &#8599;
       </a>`;
   } else if (mode === 'Cab') {
     html = `
-      <a target="_blank" rel="noopener" href="https://www.olacabs.com/">Ola ↗</a>
-      <a target="_blank" rel="noopener" href="https://www.rapido.bike/">Rapido ↗</a>`;
+      <a target="_blank" rel="noopener" href="https://www.olacabs.com/">Ola &#8599;</a>
+      <a target="_blank" rel="noopener" href="https://www.rapido.bike/">Rapido &#8599;</a>`;
   } else {
     html = `<a target="_blank" rel="noopener"
       href="${googleDirections(a + ' ' + city, b + ' ' + city)}">
-      🚶 Walking directions
+      Walking directions
     </a>`;
   }
 
@@ -810,11 +830,11 @@ function addExpense() {
   }
 
   otherExpenses += amount;
-  otherExpenseRows.push({name, amount, cat});
+  otherExpenseRows.push({ name, amount, cat });
 
   let row = document.createElement('div');
   row.className = 'summary-row';
-  row.innerHTML = `<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
+  row.innerHTML = `<span>${esc(cat)} &middot; ${esc(name)}</span><b>${money(amount)}</b>`;
 
   $('expense-list')?.appendChild(row);
 
@@ -842,7 +862,7 @@ function calculateEstimate() {
     local += amount * (type === 'person' ? people : 1);
   });
 
-  return {food, local};
+  return { food, local };
 }
 
 function updateAmountPreviews() {
@@ -1031,7 +1051,7 @@ function finishTrip() {
       </div>
       <div class="summary-row">
         <span>Budget remaining</span>
-        <b style="color:${budget - total < 0 ? '#b42318' : '#176b50'}">
+        <b style="color:${budget - total < 0 ? '#b42318' : '#165e47'}">
           ${money(budget - total)}
         </b>
       </div>`;
@@ -1065,6 +1085,7 @@ function saveProfile() {
   } catch (e) {}
 
   safeText('profileGreeting', 'Hello, ' + name + '!');
+  damtourSyncAvatar();
   alert('Name saved on this device.');
 }
 
@@ -1082,6 +1103,7 @@ function loadProfile() {
     'profileGreeting',
     n ? 'Hello, ' + n + '!' : 'Welcome to DAM Tour'
   );
+  damtourSyncAvatar();
 }
 
 function editProfile() {
@@ -1254,10 +1276,10 @@ function renderPlaceCards(targetId, places, kind) {
       <div class="place-links">
         <a target="_blank" rel="noopener"
           href="${mapsSearch(p.name + ' ' + (p.address || safeValue('to')))}">
-          📍 Open in Maps
+          Open in Maps
         </a>
         ${p.website
-          ? `<a target="_blank" rel="noopener" href="${esc(p.website)}">Website ↗</a>`
+          ? `<a target="_blank" rel="noopener" href="${esc(p.website)}">Website &#8599;</a>`
           : ''}
       </div>
       ${kind === 'trip' ? `
@@ -1265,7 +1287,7 @@ function renderPlaceCards(targetId, places, kind) {
           <label>ADD TO</label>
           <select class="choose-day">
             ${Array.from(
-              {length: parseInt(safeValue('days')) || 1},
+              { length: parseInt(safeValue('days')) || 1 },
               (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`
             ).join('')}
           </select>
@@ -1275,7 +1297,7 @@ function renderPlaceCards(targetId, places, kind) {
   ).join('') +
   (places.length > visible ? `
     <div class="show-more-wrap">
-      <button class="show-more-btn"
+      <button type="button" class="show-more-btn"
         onclick="showMoreResults('${targetId}')">
         Show More (${places.length - visible} more)
       </button>
@@ -1465,7 +1487,7 @@ async function searchFoodAtPlace(query, panel) {
         <p>${esc(p.address)}</p>
         <a target="_blank" rel="noopener"
           href="${mapsSearch(p.name + ' ' + p.address)}">
-          Open in Maps ↗
+          Open in Maps &#8599;
         </a>
       </article>`
     ).join('') || '<p class="hint">No nearby restaurants found.</p>';
@@ -1473,7 +1495,7 @@ async function searchFoodAtPlace(query, panel) {
     if (r.places.length > 4) {
       target.insertAdjacentHTML('beforeend',
         `<div class="show-more-wrap">
-          <button class="show-more-btn"
+          <button type="button" class="show-more-btn"
             onclick="showMoreResults('${target.id}')">
             Show More (${r.places.length - 4} more)
           </button>
@@ -1499,9 +1521,9 @@ async function searchGeneralPlaces(city, category, label) {
 
   status.innerHTML = `
     <div class="explore-results-heading">
-      <div><span class="eyebrow">NOW EXPLORING</span><h3>${esc(label)}</h3>
+      <div><span class="eyebrow">Now exploring</span><h3>${esc(label)}</h3>
       <p>Popular places around ${esc(city)}</p></div>
-      <span class="explore-heading-icon">📍</span>
+      <span class="explore-heading-icon">&#128205;</span>
     </div>
     <div class="explore-mini-highlights">
       <div class="explore-mini-card explore-mini-one"><img loading="lazy" src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=360&q=55" alt="City travel view"><span>DISCOVER</span><strong>Local favourites</strong></div>
@@ -1525,20 +1547,20 @@ async function searchGeneralPlaces(city, category, label) {
         <div class="explore-place-topline"><span class="explore-place-number">${String(i + 1).padStart(2, '0')}</span><span class="explore-place-type">${esc(label)}</span></div>
         <h4>${esc(p.name)}</h4>
         <p class="explore-place-address">${esc(p.address || 'Address not available')}</p>
-        <a class="explore-map-link" target="_blank" rel="noopener" href="${mapsSearch(p.name + ' ' + (p.address || city))}">📍 Open in Maps</a>
+        <a class="explore-map-link" target="_blank" rel="noopener" href="${mapsSearch(p.name + ' ' + (p.address || city))}">Open in Maps</a>
         <div class="explore-add-row">
           <label for="explore-day-${i}">ADD TO</label>
           <select id="explore-day-${i}" aria-label="Choose trip day for ${esc(p.name)}">
-            ${Array.from({length:Math.max(1,Math.min(14,parseInt(safeValue('days')) || 3))},(_,d)=>`<option value="${d+1}">Day ${d+1}</option>`).join('')}
+            ${Array.from({ length: Math.max(1, Math.min(14, parseInt(safeValue('days')) || 3)) }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}
           </select>
           <button type="button" class="explore-add-btn" onclick="addGeneralExplorePlace(${i},this)">+ Add</button>
         </div>
       </article>`
-    ).join('') || '<div class="explore-empty-state"><span>📍</span><strong>No matching places found</strong><p>Try another city or category.</p></div>';
+    ).join('') || '<div class="explore-empty-state"><span>&#128205;</span><strong>No matching places found</strong><p>Try another city or category.</p></div>';
 
     if (r.places.length > 4) {
       target.insertAdjacentHTML('beforeend',
-        `<div class="show-more-wrap"><button class="show-more-btn" onclick="showMoreResults('generalExploreResults')">Show More (${r.places.length - 4} more)</button></div>`
+        `<div class="show-more-wrap"><button type="button" class="show-more-btn" onclick="showMoreResults('generalExploreResults')">Show More (${r.places.length - 4} more)</button></div>`
       );
     }
 
@@ -1732,7 +1754,7 @@ function damtourCollectTrip() {
       };
     });
 
-    days.push({day, places});
+    days.push({ day, places });
   });
 
   return {
@@ -1762,13 +1784,13 @@ function damtourRenderExpenses(rows) {
     const cat = String(item.cat || 'Other');
 
     otherExpenses += amount;
-    otherExpenseRows.push({name, amount, cat});
+    otherExpenseRows.push({ name, amount, cat });
 
     if (list) {
       const row = document.createElement('div');
       row.className = 'summary-row';
       row.innerHTML =
-        `<span>${esc(cat)} · ${esc(name)}</span><b>${money(amount)}</b>`;
+        `<span>${esc(cat)} &middot; ${esc(name)}</span><b>${money(amount)}</b>`;
       list.appendChild(row);
     }
   });
@@ -1862,7 +1884,7 @@ function damtourRestoreTrip(data) {
   const saveButton = $('saveTripBtn');
 
   if (saveButton) {
-    saveButton.textContent = '↻ Update Saved Trip';
+    saveButton.textContent = 'Update Saved Trip';
   }
 
   nextStep(1);
@@ -1882,7 +1904,7 @@ async function signInWithGoogle() {
 
   try {
     const sb = damtourGetClient();
-    const {error} = await sb.auth.signInWithOAuth({
+    const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: window.location.origin + window.location.pathname
@@ -1913,7 +1935,7 @@ async function signUpUser() {
   try {
     const sb = damtourGetClient();
 
-    const {data, error} = await sb.auth.signUp({
+    const { data, error } = await sb.auth.signUp({
       email,
       password
     });
@@ -1949,7 +1971,7 @@ async function signInUser() {
   try {
     const sb = damtourGetClient();
 
-    const {error} = await sb.auth.signInWithPassword({
+    const { error } = await sb.auth.signInWithPassword({
       email,
       password
     });
@@ -1969,7 +1991,7 @@ async function signOutUser() {
   try {
     const sb = damtourGetClient();
 
-    const {error} = await sb.auth.signOut();
+    const { error } = await sb.auth.signOut();
 
     if (error) throw error;
 
@@ -1987,7 +2009,6 @@ async function signOutUser() {
 function damtourUpdateAuthUI() {
   const signedIn = !!damtourSession?.user;
 
-  // Expose session to the HTML menu.
   window.damtourSession = damtourSession;
 
   damtourSetHidden('authForms', signedIn);
@@ -1998,7 +2019,7 @@ function damtourUpdateAuthUI() {
   damtourSetText(
     'authStatusText',
     signedIn
-      ? 'Your account is active. Your saved trips are private to your account.'
+      ? 'Your account is active. Saved trips stay private to your account.'
       : 'You can use DAM Tour without signing in. Sign in when you want to save trips.'
   );
 
@@ -2019,15 +2040,16 @@ function damtourUpdateAuthUI() {
       : 'Sign in to save this trip to your Trip History. You can still download your PDF without an account.'
   );
 
+  damtourSyncAvatar();
+
   const saveBtn = $('saveTripBtn');
 
   if (saveBtn) {
     saveBtn.textContent = signedIn
-      ? '☁️ Save Trip'
-      : '🔐 Sign in to Save';
+      ? 'Save Trip'
+      : 'Sign in to Save';
   }
 
-  // Update the drawer's Login / My Account / Logout labels.
   if (typeof window.updateMenuAuthState === 'function') {
     window.updateMenuAuthState();
   }
@@ -2048,10 +2070,10 @@ async function damtourLoadHistory() {
   try {
     const sb = damtourGetClient();
 
-    const {data, error} = await sb
+    const { data, error } = await sb
       .from('damtour_trips')
       .select('id,title,trip_data,created_at,updated_at')
-      .order('updated_at', {ascending: false});
+      .order('updated_at', { ascending: false });
 
     if (error) throw error;
 
@@ -2136,7 +2158,7 @@ async function saveCurrentTrip() {
     const title =
       `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
 
-    const {data, error} = await sb.rpc('save_trip_with_limit', {
+    const { data, error } = await sb.rpc('save_trip_with_limit', {
       p_trip_id: damtourEditingTripId,
       p_title: title,
       p_trip_data: payload
@@ -2202,7 +2224,7 @@ async function updateSavedTrip(id) {
     const title =
       `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
 
-    const {error} = await sb.rpc('save_trip_with_limit', {
+    const { error } = await sb.rpc('save_trip_with_limit', {
       p_trip_id: id,
       p_title: title,
       p_trip_data: payload
@@ -2231,7 +2253,7 @@ async function deleteSavedTrip(id) {
   try {
     const sb = damtourGetClient();
 
-    const {error} = await sb
+    const { error } = await sb
       .from('damtour_trips')
       .delete()
       .eq('id', id);
@@ -2253,7 +2275,7 @@ async function damtourInitAuth() {
   try {
     const sb = damtourGetClient();
 
-    const {data, error} = await sb.auth.getSession();
+    const { data, error } = await sb.auth.getSession();
 
     if (error) throw error;
 
@@ -2270,7 +2292,6 @@ async function damtourInitAuth() {
 
       damtourUpdateAuthUI();
 
-      // Run history loading after the auth callback completes.
       Promise.resolve().then(() => damtourLoadHistory());
     });
 
@@ -2304,7 +2325,6 @@ async function damtourInitAuth() {
    MENU NAVIGATION INTEGRATION
 ========================================================= */
 
-// Preserve the original screen navigation logic.
 const damtourOriginalShowScreen = showScreen;
 
 showScreen = function(id, button) {
@@ -2314,7 +2334,7 @@ showScreen = function(id, button) {
     const saveButton = $('saveTripBtn');
 
     if (saveButton) {
-      saveButton.textContent = '☁️ Save Trip';
+      saveButton.textContent = damtourSession?.user ? 'Save Trip' : 'Sign in to Save';
     }
   }
 
@@ -2335,6 +2355,7 @@ function damtourInitializeApp() {
   renderExploreCategories();
   showTransportOptions();
   updateAmountPreviews();
+  loadProfile();
 
   window.damtourSession = damtourSession;
 
@@ -2345,7 +2366,7 @@ if (document.readyState === 'loading') {
   document.addEventListener(
     'DOMContentLoaded',
     damtourInitializeApp,
-    {once: true}
+    { once: true }
   );
 } else {
   damtourInitializeApp();
