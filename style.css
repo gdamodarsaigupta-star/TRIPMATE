@@ -118,7 +118,7 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   padding: 12px 0;
   margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
@@ -129,11 +129,12 @@ svg {
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   padding: 2px 4px 2px 0;
   border: 0;
   background: transparent;
   text-align: left;
+  min-width: 0;
 }
 
 .brand-mark {
@@ -143,39 +144,51 @@ svg {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--brand);
-  color: #ffffff;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
   flex-shrink: 0;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-wordmark {
   display: flex;
   flex-direction: column;
   line-height: 1.15;
+  min-width: 0;
 }
 
 .brand-wordmark strong {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .brand-wordmark small {
   font-size: 11px;
   color: var(--muted);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .header-actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .header-pill {
   min-height: 38px;
-  padding: 0 14px;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--brand-border);
   background: var(--brand-soft);
@@ -397,9 +410,10 @@ svg {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: 20px;
+  padding: 18px;
   margin-bottom: 16px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .card h2,
@@ -509,12 +523,14 @@ button.secondary:hover {
 .field input,
 .field select,
 .field textarea,
+.place-form input,
+.place-form select,
 .expense-form input,
 .expense-form select {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 10px 13px;
+  padding: 10px 12px;
   border: 1px solid #d4dbd7;
   border-radius: var(--r-sm);
   background: var(--surface);
@@ -527,6 +543,8 @@ button.secondary:hover {
 .field input:focus,
 .field select:focus,
 .field textarea:focus,
+.place-form input:focus,
+.place-form select:focus,
 .expense-form input:focus,
 .expense-form select:focus {
   border-color: var(--brand);
@@ -534,6 +552,7 @@ button.secondary:hover {
 }
 
 .field input::placeholder,
+.place-form input::placeholder,
 .expense-form input::placeholder {
   color: #939e99;
 }
@@ -563,7 +582,7 @@ button.secondary:hover {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: 26px 24px;
+  padding: 24px 20px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -590,8 +609,13 @@ button.secondary:hover {
   margin-top: 20px;
 }
 
+.quick-input-wrap {
+  min-width: 0;
+}
+
 .quick-input-wrap input {
   width: 100%;
+  min-width: 0;
   min-height: 46px;
   padding: 10px 14px;
   border: 1px solid #cfd7d2;
@@ -624,6 +648,7 @@ button.secondary:hover {
   border-radius: var(--r-sm);
   background: var(--surface-alt);
   border: 1px solid var(--line);
+  min-width: 0;
 }
 
 .hero-pill-item strong {
@@ -696,6 +721,7 @@ button.secondary:hover {
   border-radius: var(--r-md);
   padding: 18px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .tile-num {
@@ -805,6 +831,8 @@ button.secondary:hover {
 
 .day-heading h3 {
   margin: 0;
+  font-size: 15.5px;
+  min-width: 0;
 }
 
 .badge {
@@ -815,19 +843,20 @@ button.secondary:hover {
   color: var(--brand);
   font-size: 11.5px;
   font-weight: 700;
+  flex-shrink: 0;
 }
 
 .place-form,
 .expense-form {
   display: grid;
-  grid-template-columns: 1.4fr 1fr auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(112px, 1fr) auto;
   gap: 8px;
   align-items: center;
   margin-bottom: 10px;
 }
 
 .expense-form {
-  grid-template-columns: 1.3fr 1fr 0.8fr auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(112px, 1fr) minmax(96px, 0.8fr) auto;
 }
 
 .expense-form button,
@@ -868,6 +897,7 @@ button.secondary:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
+  min-width: 0;
 }
 
 .saved-place > strong {
@@ -939,6 +969,7 @@ button.secondary:hover {
 .journey-grid select,
 .meal-grid input {
   width: 100%;
+  min-width: 0;
   min-height: 38px;
   padding: 6px 10px;
   border: 1px solid #d4dbd7;
@@ -1005,6 +1036,7 @@ button.secondary:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
+  min-width: 0;
 }
 
 .map-place strong {
@@ -1122,6 +1154,7 @@ button.secondary:hover {
   text-align: left;
   box-shadow: var(--shadow-sm);
   transition: border-color 0.15s ease, background-color 0.15s ease;
+  min-width: 0;
 }
 
 .explore-category-card:hover {
@@ -1251,6 +1284,7 @@ button.secondary:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
+  min-width: 0;
 }
 
 .explore-place-topline {
@@ -1368,7 +1402,7 @@ button.secondary:hover {
 ========================================================= */
 
 .profile-main-card {
-  padding: 22px;
+  padding: 20px;
 }
 
 .profile-head-row {
@@ -1378,6 +1412,11 @@ button.secondary:hover {
   margin-bottom: 18px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.profile-head-row > div:last-child {
+  min-width: 0;
 }
 
 .profile-head-row h2 {
@@ -1597,8 +1636,12 @@ footer {
     width: calc(100% - 24px);
   }
 
+  .card {
+    padding: 15px;
+  }
+
   .hero-editorial {
-    padding: 20px 18px;
+    padding: 20px 16px;
   }
 
   .quick-start-bar,
@@ -1613,14 +1656,22 @@ footer {
     grid-column: auto;
   }
 
-  .place-form,
-  .expense-form {
-    grid-template-columns: 1fr 1fr;
+  .place-form {
+    grid-template-columns: minmax(0, 1fr) 108px;
   }
 
-  .place-form button,
+  .place-form button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .expense-form {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+
   .expense-form button {
     grid-column: 1 / -1;
+    width: 100%;
   }
 
   .map-view {
