@@ -306,7 +306,7 @@ function bookingLinks(from, to, mode) {
   }
 
   return a.map((x, i) =>
-    `<a ${i === 0 ? 'style="background:#165e47;color:#ffffff;padding:5px 10px;border-radius:6px"' : ''}
+    `<a ${i === 0 ? 'style="background:#c85a32;color:#ffffff;padding:5px 10px;border-radius:6px"' : ''}
       target="_blank" rel="noopener" href="${esc(x[1])}">
       ${esc(x[0])} &#8599;
     </a>`
@@ -1051,7 +1051,7 @@ function finishTrip() {
       </div>
       <div class="summary-row">
         <span>Budget remaining</span>
-        <b style="color:${budget - total < 0 ? '#b42318' : '#165e47'}">
+        <b style="color:${budget - total < 0 ? '#b42318' : '#157347'}">
           ${money(budget - total)}
         </b>
       </div>`;
