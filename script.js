@@ -1,6 +1,6 @@
 /* =========================================================
    DAM TOUR 1.6
-   India-focused travel planner
+   India-focused tour & budget planner
    Nearby maps + Day-wise planner + Supabase trip history
 ========================================================= */
 
@@ -116,6 +116,15 @@ function safeHidden(id, hidden) {
   if (el) el.classList.toggle('hidden', !!hidden);
 }
 
+function damtourFormatName(rawName) {
+  return String(rawName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 function damtourInitials(source) {
   const clean = String(source || '').trim();
   if (!clean) return 'DT';
@@ -203,7 +212,7 @@ function backToModes() {
 }
 
 /* =========================================================
-   TRIP PLANNER STEPS
+   TOUR PLANNER STEPS
 ========================================================= */
 
 function nextStep(n) {
@@ -306,7 +315,7 @@ function bookingLinks(from, to, mode) {
   }
 
   return a.map((x, i) =>
-    `<a ${i === 0 ? 'style="background:#c85a32;color:#ffffff;padding:5px 10px;border-radius:6px"' : ''}
+    `<a ${i === 0 ? 'style="background:#1e3a34;color:#ffffff;padding:5px 10px;border-radius:6px"' : ''}
       target="_blank" rel="noopener" href="${esc(x[1])}">
       ${esc(x[0])} &#8599;
     </a>`
@@ -593,7 +602,7 @@ function renderDayExplore() {
 
   for (let d = 1; d <= days; d++) {
     out += `
-      <div class="card" style="box-shadow:none;background:var(--surface-subtle)">
+      <div class="card" style="box-shadow:none;background:var(--surface-alt)">
         <div class="day-heading">
           <h3>Day ${d} &ndash; ${esc(city)}</h3>
           <span class="badge">Day ${d}</span>
@@ -1073,12 +1082,15 @@ function downloadTripPDF() {
 ========================================================= */
 
 function saveProfile() {
-  let name = safeValue('profileName').trim();
+  let raw = safeValue('profileName').trim();
 
-  if (!name) {
+  if (!raw) {
     alert('Please enter your name.');
     return;
   }
+
+  let name = damtourFormatName(raw);
+  if ($('profileName')) $('profileName').value = name;
 
   try {
     localStorage.setItem('damtour_profile_name', name);
@@ -1093,8 +1105,10 @@ function loadProfile() {
   let n = '';
 
   try {
-    n = localStorage.getItem('damtour_profile_name') ||
-      localStorage.getItem('tripmate_profile_name') || '';
+    n = damtourFormatName(
+      localStorage.getItem('damtour_profile_name') ||
+      localStorage.getItem('tripmate_profile_name') || ''
+    );
   } catch (e) {}
 
   if ($('profileName')) $('profileName').value = n;
@@ -1370,14 +1384,14 @@ async function searchTripAttractions(category) {
   if (!status) return;
 
   if (!city) {
-    status.textContent = 'Enter your destination in Basic trip details first.';
+    status.textContent = 'Enter your destination in Tour basics first.';
     return;
   }
 
   category = category || safeValue('tripExploreCategory');
 
   status.classList.remove('map-status-error');
-  status.textContent = 'Finding attractions around ' + city + '…';
+  status.textContent = 'Finding spots around ' + city + '…';
 
   try {
     let r = await searchPlacesAround(indiaSearchText(city), category, 20);
@@ -1389,7 +1403,7 @@ async function searchTripAttractions(category) {
     renderPlaceCards('tripExploreResults', r.places, 'trip');
 
     status.textContent =
-      `Found ${r.places.length} matching places around ${city}. Choose a day on each result before adding it.`;
+      `Found ${r.places.length} matching spots around ${city}. Choose a day on each result before adding it.`;
 
     setTimeout(() => resizeMap('trip'), 100);
 
@@ -1890,7 +1904,7 @@ function damtourRestoreTrip(data) {
   nextStep(1);
 
   alert(
-    'Saved trip loaded. Review it and continue editing, then choose View trip estimate to refresh the total.'
+    'Saved trip loaded. Review it and continue editing, then choose View budget estimate to refresh the total.'
   );
 }
 
@@ -2020,7 +2034,7 @@ function damtourUpdateAuthUI() {
     'authStatusText',
     signedIn
       ? 'Your account is active. Saved trips stay private to your account.'
-      : 'You can use DAM Tour without signing in. Sign in when you want to save trips.'
+      : 'Plan freely as a guest or sign in to save your tours.'
   );
 
   damtourSetText(
@@ -2037,7 +2051,7 @@ function damtourUpdateAuthUI() {
     'saveTripHint',
     signedIn
       ? 'Your trip will be saved privately to your account. Maximum 3 saved trips.'
-      : 'Sign in to save this trip to your Trip History. You can still download your PDF without an account.'
+      : 'Sign in to save up to 3 trips to your account, or print/save as PDF anytime.'
   );
 
   damtourSyncAvatar();
