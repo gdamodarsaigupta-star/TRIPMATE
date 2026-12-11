@@ -506,18 +506,26 @@ function categoriesFor(c) {
 
 function renderExploreCategories() {
   let el = $('exploreCity');
-  if (!el) return;
+  let target = $('exploreCategories');
+  if (!el || !target) return;
 
   let city = el.value.trim();
+  const icons = {
+    'Temples':'🛕', 'Parks':'🌳', 'Malls':'🛍️',
+    'Historical Places':'🏛️', 'Nature & Waterfalls':'🏞️',
+    'Beaches':'🏖️', 'Amusement & Water Parks':'🎡'
+  };
 
-  $('exploreCategories').innerHTML = categoriesFor(city || '').map(c =>
-    `<button class="category-btn" onclick="openExploreCategory('${esc(c)}')">
-      ${esc(c)}
+  target.innerHTML = categoriesFor(city || '').map(c =>
+    `<button type="button" class="explore-category-card" onclick="openExploreCategory('${esc(c)}',this)">
+      <span class="explore-category-icon">${icons[c] || '📍'}</span>
+      <span class="explore-category-name">${esc(c)}</span>
+      <span class="explore-category-arrow">↗</span>
     </button>`
   ).join('');
 }
 
-function openExploreCategory(cat) {
+function openExploreCategory(cat, button) {
   let city = safeValue('exploreCity').trim();
 
   if (!city) {
@@ -525,6 +533,9 @@ function openExploreCategory(cat) {
     $('exploreCity')?.focus();
     return;
   }
+
+  document.querySelectorAll('.explore-category-card').forEach(x => x.classList.remove('active'));
+  if (button) button.classList.add('active');
 
   let lookup =
     cat === 'Temples' ? 'religion' :
@@ -1486,9 +1497,17 @@ async function searchGeneralPlaces(city, category, label) {
   let status = $('exploreCategoryPanel');
   if (!status) return;
 
-  status.innerHTML =
-    '<p class="hint">Searching ' + esc(label) +
-    ' around ' + esc(city) + '…</p>';
+  status.innerHTML = `
+    <div class="explore-results-heading">
+      <div><span class="eyebrow">NOW EXPLORING</span><h3>${esc(label)}</h3>
+      <p>Popular places around ${esc(city)}</p></div>
+      <span class="explore-heading-icon">📍</span>
+    </div>
+    <div class="explore-mini-highlights">
+      <div class="explore-mini-card explore-mini-one"><img loading="lazy" src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=360&q=55" alt="City travel view"><span>DISCOVER</span><strong>Local favourites</strong></div>
+      <div class="explore-mini-card explore-mini-two"><img loading="lazy" src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=360&q=55" alt="Nature travel view"><span>PLAN AHEAD</span><strong>Places worth a visit</strong></div>
+    </div>
+    <p class="hint explore-loading">Finding places around ${esc(city)}…</p>`;
 
   try {
     let r = await searchPlacesAround(indiaSearchText(city), category, 20);
@@ -1502,35 +1521,70 @@ async function searchGeneralPlaces(city, category, label) {
     if (!target) return;
 
     target.innerHTML = r.places.slice(0, 20).map((p, i) =>
-      `<article class="map-place ${i >= 4 ? 'progressive-hidden hidden' : ''}">
-        <strong>${i + 1}. ${esc(p.name)}</strong>
-        <p>${esc(p.address)}</p>
-        <a target="_blank" rel="noopener"
-          href="${mapsSearch(p.name + ' ' + p.address)}">
-          Open in Maps ↗
-        </a>
+      `<article class="explore-place-card ${i >= 4 ? 'progressive-hidden hidden' : ''}">
+        <div class="explore-place-topline"><span class="explore-place-number">${String(i + 1).padStart(2, '0')}</span><span class="explore-place-type">${esc(label)}</span></div>
+        <h4>${esc(p.name)}</h4>
+        <p class="explore-place-address">${esc(p.address || 'Address not available')}</p>
+        <a class="explore-map-link" target="_blank" rel="noopener" href="${mapsSearch(p.name + ' ' + (p.address || city))}">📍 Open in Maps</a>
+        <div class="explore-add-row">
+          <label for="explore-day-${i}">ADD TO</label>
+          <select id="explore-day-${i}" aria-label="Choose trip day for ${esc(p.name)}">
+            ${Array.from({length:Math.max(1,Math.min(14,parseInt(safeValue('days')) || 3))},(_,d)=>`<option value="${d+1}">Day ${d+1}</option>`).join('')}
+          </select>
+          <button type="button" class="explore-add-btn" onclick="addGeneralExplorePlace(${i},this)">+ Add</button>
+        </div>
       </article>`
-    ).join('') || '<p class="hint">No matching places found.</p>';
+    ).join('') || '<div class="explore-empty-state"><span>📍</span><strong>No matching places found</strong><p>Try another city or category.</p></div>';
 
     if (r.places.length > 4) {
       target.insertAdjacentHTML('beforeend',
-        `<div class="show-more-wrap">
-          <button class="show-more-btn"
-            onclick="showMoreResults('generalExploreResults')">
-            Show More (${r.places.length - 4} more)
-          </button>
-        </div>`
+        `<div class="show-more-wrap"><button class="show-more-btn" onclick="showMoreResults('generalExploreResults')">Show More (${r.places.length - 4} more)</button></div>`
       );
     }
 
-    status.innerHTML =
-      `<p class="hint">Found ${r.places.length} ${esc(label)} results near ${esc(city)}.</p>`;
-
+    status.querySelector('.explore-loading')?.remove();
+    status.insertAdjacentHTML('beforeend', `<p class="hint explore-found-note">Found ${r.places.length} ${esc(label)} places near ${esc(city)}.</p>`);
     setTimeout(() => resizeMap('general'), 100);
 
   } catch (e) {
-    status.innerHTML =
-      '<p class="hint map-status-error">' + esc(e.message) + '</p>';
+    status.querySelector('.explore-loading')?.remove();
+    status.insertAdjacentHTML('beforeend', '<p class="hint map-status-error">' + esc(e.message) + '</p>');
+  }
+}
+
+function addGeneralExplorePlace(index, button) {
+  const place = geoState.places.general[index];
+  if (!place) return;
+
+  const city = safeValue('exploreCity').trim();
+  const destination = $('to');
+  if (destination && !destination.value.trim()) destination.value = city;
+
+  const daysField = $('days');
+  const selectedDay = Number(button?.closest('.explore-place-card')?.querySelector('select')?.value) || 1;
+  if (daysField && parseInt(daysField.value) < selectedDay) {
+    const option = Array.from(daysField.options).find(o => parseInt(o.value) >= selectedDay || parseInt(o.textContent) >= selectedDay);
+    if (option) daysField.value = option.value;
+  }
+
+  const dayCount = Math.max(selectedDay, parseInt(safeValue('days')) || 1);
+  if (!$('day-list-' + selectedDay) || $('dayExplore')?.dataset.renderedDays !== String(dayCount)) {
+    delete $('dayExplore').dataset.renderedDays;
+    renderDayExplore();
+  }
+
+  const list = $('day-list-' + selectedDay);
+  const alreadyAdded = list && Array.from(list.querySelectorAll('.saved-place')).some(x => x.dataset.name.toLowerCase() === String(place.name).toLowerCase());
+  if (alreadyAdded) {
+    if (button) { button.textContent = 'Added ✓'; button.disabled = true; }
+    return;
+  }
+
+  appendSavedPlace(selectedDay, place, 'Morning');
+  if (button) {
+    button.textContent = 'Added ✓';
+    button.disabled = true;
+    button.classList.add('added');
   }
 }
 
@@ -1816,6 +1870,29 @@ function damtourRestoreTrip(data) {
   alert(
     'Saved trip loaded. Review it and continue editing, then choose View trip estimate to refresh the total.'
   );
+}
+
+/* =========================================================
+   GOOGLE SIGN IN (SUPABASE OAUTH)
+========================================================= */
+
+async function signInWithGoogle() {
+  const button = $('googleSignInBtn');
+  if (button) { button.disabled = true; button.classList.add('is-loading'); }
+
+  try {
+    const sb = damtourGetClient();
+    const {error} = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+    if (error) throw error;
+  } catch (e) {
+    alert(e.message || 'Google sign-in could not be started. Check Supabase Google provider settings.');
+    if (button) { button.disabled = false; button.classList.remove('is-loading'); }
+  }
 }
 
 /* =========================================================
