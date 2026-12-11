@@ -30,10 +30,7 @@
     <span class="logo">
       <img src="/dam-tour-favicon.png" alt="DAM Tour logo">
     </span>
-    <span class="brand-copy">
-      <strong>DAMTOUR</strong>
-      <small>Plan your next adventure</small>
-    </span>
+    DAM Tour
   </div>
 
   <button class="menu-toggle" id="menuToggle"
@@ -357,21 +354,34 @@
 
 <!-- EXPLORE -->
 <section id="exploreScreen" class="screen">
-  <div class="section-head">
-    <h2>🧭 Explore places</h2>
-    <p>Choose a city and discover places worth visiting.</p>
-  </div>
-  <div class="card">
-    <div class="field">
-      <label>SEARCH CITY / TOWN / VILLAGE</label>
-      <input id="exploreCity" placeholder="e.g. Hyderabad, Eluru, Jangareddygudem">
+  <div class="explore-hero">
+    <div class="explore-hero-copy">
+      <span class="eyebrow">DISCOVER SOMEWHERE NEW</span>
+      <h2>Explore places<br>around you.</h2>
+      <p>Find popular spots, check their location and add the places you like to your trip.</p>
     </div>
-    <div class="hint">Choose a category below to find nearby places on the map.</div>
-    <div id="exploreCategories" class="category-row"></div>
-    <div id="exploreCategoryPanel"></div>
-    <div id="generalExploreMap" class="map-view" role="region" aria-label="Explore city map"></div>
-    <div id="generalExploreResults" class="map-results"></div>
+    <div class="explore-hero-mark" aria-hidden="true">🧭</div>
   </div>
+
+  <div class="card explore-search-card">
+    <div class="field">
+      <label for="exploreCity">WHERE DO YOU WANT TO EXPLORE?</label>
+      <div class="explore-search-input">
+        <span aria-hidden="true">⌕</span>
+        <input id="exploreCity" placeholder="Search city, town or village" autocomplete="off">
+      </div>
+    </div>
+    <p class="hint">Enter a place name, then choose what you would like to discover.</p>
+  </div>
+
+  <div class="explore-section-head">
+    <div><h3>Explore by category</h3><p>Choose what interests you</p></div>
+  </div>
+  <div id="exploreCategories" class="explore-category-grid"></div>
+
+  <div id="exploreCategoryPanel" class="explore-category-panel"></div>
+  <div id="generalExploreMap" class="map-view explore-map" role="region" aria-label="Explore city map"></div>
+  <div id="generalExploreResults" class="map-results explore-results"></div>
 </section>
 
 <!-- TRIP HISTORY -->
@@ -394,8 +404,8 @@
 <!-- PROFILE -->
 <section id="profileScreen" class="screen">
   <div class="section-head">
-    <h2>My Account</h2>
-    <p>Your profile, saved trips and account details.</p>
+    <h2>👤 My Account</h2>
+    <p>Sign in to keep your trips saved and access them anytime.</p>
   </div>
 
   <div class="card profile-main-card" id="authCard">
@@ -403,20 +413,25 @@
     <h2 id="profileGreeting">Welcome to DAM Tour</h2>
     <p class="muted" id="authStatusText">You can use DAM Tour without signing in. Sign in when you want to save trips.</p>
 
-    <div id="authForms">
+    <div id="authForms" class="auth-forms">
+      <button type="button" class="google-auth-btn" id="googleSignInBtn" onclick="signInWithGoogle()">
+        <span class="google-g" aria-hidden="true">G</span>
+        <span>Continue with Google</span>
+      </button>
+      <div class="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
       <div class="field">
-        <label>EMAIL ADDRESS</label>
+        <label for="authEmail">EMAIL ADDRESS</label>
         <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
       </div>
-      <div class="field" style="margin-top:10px">
-        <label>PASSWORD</label>
+      <div class="field auth-password-field">
+        <label for="authPassword">PASSWORD</label>
         <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters">
       </div>
-      <div class="actions">
+      <div class="auth-actions">
         <button id="signInBtn" onclick="signInUser()">Sign In</button>
         <button class="secondary" id="signUpBtn" onclick="signUpUser()">Create Account</button>
       </div>
-      <p class="hint">Use an email address you can access. Supabase may send an email confirmation before your account can sign in.</p>
+      <p class="hint auth-note">Your account is managed securely by Supabase. Email sign-up may require confirmation.</p>
     </div>
 
     <div id="signedInPanel" class="hidden">
@@ -430,8 +445,8 @@
   </div>
 
   <div class="card">
-    <h3>Personal details</h3>
-    <p class="muted">Add your name to personalise your DAMTOUR experience.</p>
+    <h3>Personal profile</h3>
+    <p class="muted">This name is stored on this device to personalise your experience.</p>
     <div class="field">
       <label>YOUR NAME</label>
       <input id="profileName" placeholder="Enter your name" maxlength="40">
