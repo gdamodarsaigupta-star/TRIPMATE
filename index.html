@@ -26,7 +26,7 @@
 
 <!-- TOP HEADER -->
 <header class="topbar">
-  <button type="button" class="brand-lockup" onclick="showScreen('homeScreen')" aria-label="DAM Tour Home">
+  <button type="button" class="brand-lockup" onclick="navigateTo('home')" aria-label="DAM Tour Home">
     <span class="brand-mark" aria-hidden="true">
       <img src="/dam-tour-favicon.png" alt="DAM Tour logo">
     </span>
@@ -37,7 +37,7 @@
   </button>
 
   <div class="header-actions">
-    <button type="button" class="header-pill" onclick="showScreen('tripScreen')">
+    <button type="button" class="header-pill" onclick="navigateTo('trip')">
       + New Tour
     </button>
     <button class="menu-toggle" id="menuToggle"
@@ -223,11 +223,11 @@
 
   <div id="manualPlanner">
     <div class="stepbar" id="stepbar">
-      <div class="step active"><b>1</b>Basics</div>
-      <div class="step"><b>2</b>Travel</div>
-      <div class="step"><b>3</b>Stay</div>
-      <div class="step"><b>4</b>Itinerary</div>
-      <div class="step"><b>5</b>Estimate</div>
+      <div class="step active" onclick="nextStep(1)"><b>1</b>Basics</div>
+      <div class="step" onclick="nextStep(2)"><b>2</b>Travel</div>
+      <div class="step" onclick="nextStep(3)"><b>3</b>Stay</div>
+      <div class="step" onclick="nextStep(4)"><b>4</b>Itinerary</div>
+      <div class="step" onclick="nextStep(5)"><b>5</b>Estimate</div>
     </div>
 
     <div class="card step-panel active" id="step1">
@@ -278,38 +278,44 @@
 
     <div class="card step-panel" id="step2">
       <h3>2. Outbound &amp; return travel</h3>
-      <div class="field">
-        <label for="mode">OUTBOUND MODE</label>
-        <select id="mode" onchange="showTransportOptions()">
-          <option value="Any / suggest best">Any / suggest best</option>
-          <option value="Train">Train</option>
-          <option value="Bus">Bus</option>
-          <option value="Own vehicle">Own vehicle</option>
-          <option value="Flight">Flight</option>
-        </select>
+      <div class="grid">
+        <div class="field">
+          <label for="mode">OUTBOUND MODE</label>
+          <select id="mode" onchange="showTransportOptions()">
+            <option value="Any / suggest best">Any / suggest best</option>
+            <option value="Train">Train (Sleeper)</option>
+            <option value="Bus">Bus (RTC / Sleeper)</option>
+            <option value="Own vehicle">Own vehicle</option>
+            <option value="Flight">Flight</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="routeDistance">ROUTE DISTANCE (KM) &middot; AUTO / MANUAL</label>
+          <input id="routeDistance" type="number" min="1" placeholder="Auto-estimated from cities">
+        </div>
       </div>
+      <small class="amount-preview" id="distanceStatus">Enter starting city and destination to estimate route distance.</small>
+
       <div id="transportOptions" class="category-box hidden"></div>
-      <div class="field">
-        <label for="actualFare">ONE-WAY FARE PER PERSON (₹) &middot; OPTIONAL</label>
-        <input id="actualFare" type="number" min="0" placeholder="Enter fare after checking booking site">
-        <small class="amount-preview" id="outboundPreview">Enter fare to see total for all travellers.</small>
+
+      <div class="field" style="margin-top:12px">
+        <label for="actualFare">ONE-WAY FARE PER PERSON (₹) &middot; AUTO-ESTIMATED / OVERRIDE</label>
+        <input id="actualFare" type="number" min="0" placeholder="Leave blank to use distance-based estimate">
+        <small class="amount-preview" id="outboundPreview">Distance-based fare will be applied automatically.</small>
       </div>
-      <div class="link-row" id="outboundLinks"></div>
+
       <div class="field">
         <label for="arrivalPoint">ARRIVAL STATION / STAND / AIRPORT</label>
         <input id="arrivalPoint" placeholder="e.g. Chennai Central, Majestic, Rajiv Gandhi Airport" autocomplete="off">
       </div>
       <div class="actions">
         <button type="button" class="secondary" onclick="searchArrival('map')">Show arrival on map</button>
+        <button type="button" class="secondary" onclick="searchArrival('hotels')">Nearby hotels</button>
+        <button type="button" class="secondary" onclick="searchArrival('restaurants')">Nearby food</button>
       </div>
       <div id="arrivalMapStatus" class="hint" aria-live="polite">Enter your arrival point and view it on the map.</div>
       <div id="arrivalMap" class="map-view" role="region" aria-label="Arrival location map"></div>
       <div id="arrivalResults" class="map-results"></div>
-      <div class="link-row">
-        <a href="#" onclick="searchArrival('hotels');return false">Nearby hotels</a>
-        <a href="#" onclick="searchArrival('restaurants');return false">Nearby food</a>
-        <a href="#" onclick="searchArrival('route');return false">Directions</a>
-      </div>
 
       <div class="return-box">
         <h3>Return journey</h3>
@@ -332,23 +338,22 @@
           </div>
           <div class="field full">
             <label for="returnMode">RETURN MODE</label>
-            <select id="returnMode" onchange="updateReturnLinks()">
-              <option>Train</option>
-              <option>Bus</option>
-              <option>Flight</option>
-              <option>Own vehicle</option>
+            <select id="returnMode" onchange="updateAmountPreviews()">
+              <option value="Train">Train (Sleeper)</option>
+              <option value="Bus">Bus (RTC / Sleeper)</option>
+              <option value="Flight">Flight</option>
+              <option value="Own vehicle">Own vehicle</option>
             </select>
           </div>
           <div class="field full">
-            <label for="returnFare">RETURN FARE PER PERSON (₹) &middot; OPTIONAL</label>
-            <input id="returnFare" type="number" min="0" placeholder="Actual return fare">
-            <small class="amount-preview" id="returnPreview">Enter fare to see return total.</small>
+            <label for="returnFare">RETURN FARE PER PERSON (₹) &middot; AUTO-ESTIMATED / OVERRIDE</label>
+            <input id="returnFare" type="number" min="0" placeholder="Leave blank to use distance-based return estimate">
+            <small class="amount-preview" id="returnPreview">Distance-based return fare will be applied automatically.</small>
           </div>
         </div>
-        <div class="link-row" id="returnLinks"></div>
       </div>
 
-      <p class="hint">A ₹50 buffer per traveller is added on entered ticket fares. External links open official or partner sites directly.</p>
+      <p class="hint">Distance-based slab rates are calculated automatically when fare fields are left blank, or enter your exact ticket price to override.</p>
       <div class="actions">
         <button type="button" class="secondary" onclick="nextStep(1)">&larr; Back</button>
         <button type="button" onclick="nextStep(3)">Next: Stay &rarr;</button>
@@ -357,7 +362,7 @@
 
     <div class="card step-panel" id="step3">
       <h3>3. Hotel &amp; stay</h3>
-      <p class="muted">Find hotels and restaurants around your destination or preferred neighbourhood.</p>
+      <p class="muted">Find hotels and restaurants around your destination or preferred neighbourhood, and apply estimated stay costs directly.</p>
       <div class="field">
         <label for="stayArea">STAY AREA OR LANDMARK</label>
         <input id="stayArea" placeholder="e.g. T. Nagar, Banjara Hills, Indiranagar">
@@ -371,12 +376,13 @@
       <div id="stayResults" class="map-results"></div>
       <hr class="soft-rule">
       <div class="field">
-        <label for="hotelAmount">TOTAL STAY COST (₹) &middot; OPTIONAL</label>
+        <label for="selectedHotelName">SELECTED HOTEL / STAY</label>
+        <input id="selectedHotelName" placeholder="Select a hotel above or type stay name">
+      </div>
+      <div class="field">
+        <label for="hotelAmount">TOTAL STAY COST (₹)</label>
         <input id="hotelAmount" type="number" min="0" placeholder="Full-stay hotel bill">
         <small class="amount-preview" id="hotelPreview">Hotel amount is counted once for the full stay.</small>
-      </div>
-      <div class="link-row">
-        <a id="hotelSearchLink" target="_blank" rel="noopener" href="#">Search hotels near destination</a>
       </div>
       <div class="actions">
         <button type="button" class="secondary" onclick="nextStep(2)">&larr; Back</button>
@@ -482,7 +488,7 @@
   <div id="historyGuestNotice" class="card">
     <h3>Sign in to keep saved trips</h3>
     <p class="muted">Guest planning and PDF exports work right away. Sign in to store up to 3 tours across sessions.</p>
-    <button type="button" onclick="showScreen('profileScreen')">Go to Account &amp; Sign In</button>
+    <button type="button" onclick="navigateTo('profile')">Go to Account &amp; Sign In</button>
   </div>
   <div id="historyAccountNotice" class="hint hidden">Up to 3 saved trips per account.</div>
   <div id="tripHistoryList" class="card">
@@ -537,7 +543,7 @@
         <span id="savedTripCount">0 / 3</span>
       </div>
       <div class="actions">
-        <button type="button" class="secondary" onclick="showScreen('historyScreen')">Open Saved Trips</button>
+        <button type="button" class="secondary" onclick="navigateTo('history')">Open Saved Trips</button>
         <button type="button" onclick="signOutUser()">Sign Out</button>
       </div>
     </div>
@@ -568,35 +574,35 @@
 
 <!-- FLOATING DOCK NAVIGATION -->
 <nav class="bottom-nav no-print" aria-label="Primary sections">
-  <button type="button" class="tab active" data-screen="homeScreen" onclick="showScreen('homeScreen',this)">
+  <button type="button" class="tab active" data-screen="homeScreen" onclick="navigateTo('home')">
     <span class="tab-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
     </span>
     <span class="tab-label">Home</span>
   </button>
 
-  <button type="button" class="tab" data-screen="tripScreen" onclick="showScreen('tripScreen',this)">
+  <button type="button" class="tab" data-screen="tripScreen" onclick="navigateTo('trip')">
     <span class="tab-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M10 11v5M14 11v5"/></svg>
     </span>
     <span class="tab-label">Tour</span>
   </button>
 
-  <button type="button" class="tab" data-screen="exploreScreen" onclick="showScreen('exploreScreen',this)">
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="navigateTo('explore')">
     <span class="tab-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>
     </span>
     <span class="tab-label">Explore</span>
   </button>
 
-  <button type="button" class="tab" data-screen="historyScreen" onclick="showScreen('historyScreen',this)">
+  <button type="button" class="tab" data-screen="historyScreen" onclick="navigateTo('history')">
     <span class="tab-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
     </span>
     <span class="tab-label">Saved</span>
   </button>
 
-  <button type="button" class="tab" data-screen="profileScreen" onclick="showScreen('profileScreen',this)">
+  <button type="button" class="tab" data-screen="profileScreen" onclick="navigateTo('profile')">
     <span class="tab-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
     </span>
@@ -638,13 +644,13 @@ function updateMenuAuthState() {
 function menuNavigate(action) {
   closeMenu();
 
-  if (action === "trip") showScreen("tripScreen");
-  if (action === "explore") showScreen("exploreScreen");
-  if (action === "history") showScreen("historyScreen");
-  if (action === "profile") showScreen("profileScreen");
+  if (action === "trip") navigateTo("trip");
+  if (action === "explore") navigateTo("explore");
+  if (action === "history") navigateTo("history");
+  if (action === "profile") navigateTo("profile");
 
   if (action === "login") {
-    showScreen("profileScreen");
+    navigateTo("profile");
     if (window.damtourSession && window.damtourSession.user) return;
     setTimeout(() => document.getElementById("authEmail")?.focus(), 250);
   }
