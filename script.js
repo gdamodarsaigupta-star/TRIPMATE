@@ -29,6 +29,11 @@ let currentSummary = null;
 let estimatedDistanceKm = 0;
 let lastResolvedRouteKey = '';
 
+let lastAutoOutboundFare = null;
+let lastAutoReturnFare = null;
+let userEditedOutboundFare = false;
+let userEditedReturnFare = false;
+
 const geoState = {
   maps: {},
   markers: {},
@@ -69,20 +74,68 @@ function money(n) {
   return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 }
 
-function indiaSearchText(place, city = '') {
-  let p = String(place || '').trim();
-  let c = String(city || '').trim();
+function resolveSmartStationOrStand(rawPlace, city = '') {
+  const p = String(rawPlace || '').trim();
+  const c = String(city || '').trim();
+  const lowerP = p.toLowerCase();
+  const lowerC = c.toLowerCase();
+
+  // Bus stand / bus stop mapping to city main bus station / complex
+  if (/\b(bus\s*stand|bus\s*stop|bus\s*depot|rtc\s*stand|main\s*bus)\b/i.test(lowerP)) {
+    if (lowerC.includes('vizag') || lowerC.includes('visakhapatnam')) {
+      return 'Dwaraka Bus Station RTC Complex, Visakhapatnam, Andhra Pradesh, India';
+    }
+    if (lowerC.includes('hyderabad') || lowerC.includes('secunderabad')) {
+      return 'Mahatma Gandhi Bus Station MGBS, Hyderabad, Telangana, India';
+    }
+    if (lowerC.includes('vijayawada')) {
+      return 'PNBS Pandit Nehru Bus Station, Vijayawada, Andhra Pradesh, India';
+    }
+    if (lowerC.includes('chennai')) {
+      return 'CMBT Koyambedu Bus Terminus, Chennai, Tamil Nadu, India';
+    }
+    if (lowerC.includes('bengaluru') || lowerC.includes('bangalore')) {
+      return 'Kempegowda Bus Station Majestic, Bengaluru, Karnataka, India';
+    }
+    if (c) {
+      return `${c} main RTC bus stand bus station, India`;
+    }
+  }
+
+  // Generic "railway station" / "train station" mapping to city primary junction/station
+  if (/^(railway\s*station|train\s*station|main\s*station|junction)$/i.test(lowerP)) {
+    if (lowerC.includes('hyderabad')) {
+      return 'Secunderabad Junction Railway Station, Hyderabad, Telangana, India';
+    }
+    if (lowerC.includes('vizag') || lowerC.includes('visakhapatnam')) {
+      return 'Visakhapatnam Junction Railway Station, Visakhapatnam, Andhra Pradesh, India';
+    }
+    if (lowerC.includes('vijayawada')) {
+      return 'Vijayawada Junction Railway Station, Vijayawada, Andhra Pradesh, India';
+    }
+    if (lowerC.includes('chennai')) {
+      return 'Puratchi Thalaivar Dr MGR Central Railway Station, Chennai, Tamil Nadu, India';
+    }
+    if (lowerC.includes('bengaluru') || lowerC.includes('bangalore')) {
+      return 'KSR Bengaluru City Junction Railway Station, Bengaluru, Karnataka, India';
+    }
+    if (c) {
+      return `${c} main railway station junction, India`;
+    }
+  }
+
   let q = p;
-
   if (c && !q.toLowerCase().includes(c.toLowerCase())) {
-    q = q ? q + ', ' + c : c;
+    q = q ? `${q}, ${c}` : c;
   }
-
   if (!/\bindia\b/i.test(q)) {
-    q = q ? q + ', India' : 'India';
+    q = q ? `${q}, India` : 'India';
   }
-
   return q;
+}
+
+function indiaSearchText(place, city = '') {
+  return resolveSmartStationOrStand(place, city);
 }
 
 function hasGeoKey() {
@@ -549,12 +602,14 @@ async function searchArrival(kind = 'map') {
     }
   }
 
+  let resolvedQuery = indiaSearchText(p, dest);
+
   if (kind === 'map') {
     status.textContent = 'Finding your arrival location…';
     status.classList.remove('map-status-error');
 
     try {
-      let loc = await geocode(indiaSearchText(p, dest));
+      let loc = await geocode(resolvedQuery);
       let center = [Number(loc.lat), Number(loc.lon)];
 
       let map = ensureMap('arrival', 'arrivalMap', center, 15);
@@ -565,14 +620,14 @@ async function searchArrival(kind = 'map') {
 
       L.marker(center)
         .addTo(geoState.markers.arrival)
-        .bindPopup('<b>' + esc(p) + '</b><br>' +
+        .bindPopup('<b>' + esc(loc.name || p) + '</b><br>' +
           esc(loc.formatted || loc.address || dest))
         .openPopup();
 
       map.setView(center, 15);
 
       status.textContent =
-        'Selected arrival location shown on the map. Map tiles: OpenStreetMap.';
+        `Showing ${loc.name || p} on the map. Map tiles: OpenStreetMap.`;
 
       setTimeout(() => resizeMap('arrival'), 100);
 
@@ -596,7 +651,7 @@ async function searchArrival(kind = 'map') {
 
   try {
     let r = await searchPlacesAround(
-      indiaSearchText(p, dest),
+      resolvedQuery,
       category,
       20
     );
@@ -607,7 +662,7 @@ async function searchArrival(kind = 'map') {
     addMapMarkers('arrival', r.places);
     renderPlaceCards('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
 
-    status.textContent = `Found ${r.places.length} nearby results.`;
+    status.textContent = `Found ${r.places.length} nearby results around ${r.location?.name || p}.`;
 
     setTimeout(() => resizeMap('arrival'), 100);
 
@@ -933,6 +988,27 @@ function calculateEstimate() {
   return { food, local };
 }
 
+function syncAutoFareInput(inputId, autoValue, flagName) {
+  const inputEl = $(inputId);
+  if (!inputEl) return;
+
+  const isUserEdited = flagName === 'out' ? userEditedOutboundFare : userEditedReturnFare;
+  const prevAuto = flagName === 'out' ? lastAutoOutboundFare : lastAutoReturnFare;
+
+  if (autoValue > 0) {
+    if (!isUserEdited || inputEl.value === '' || Number(inputEl.value) === prevAuto) {
+      inputEl.value = String(autoValue);
+      if (flagName === 'out') userEditedOutboundFare = false;
+      else userEditedReturnFare = false;
+    }
+  } else if (!isUserEdited && inputEl.value !== '' && Number(inputEl.value) === prevAuto) {
+    inputEl.value = '';
+  }
+
+  if (flagName === 'out') lastAutoOutboundFare = autoValue > 0 ? autoValue : null;
+  else lastAutoReturnFare = autoValue > 0 ? autoValue : null;
+}
+
 function getEffectiveOutboundCost() {
   let people = peopleCount();
   let mode = safeValue('mode');
@@ -954,22 +1030,14 @@ function getEffectiveOutboundCost() {
     return { perPerson: 0, total: 0, isAuto: true, isRoad: true };
   }
 
-  let rawVal = safeValue('actualFare').trim();
-  if (rawVal !== '') {
-    let perPerson = Number(rawVal) || 0;
-    return {
-      perPerson,
-      total: perPerson * people,
-      isAuto: false,
-      isRoad: false
-    };
-  }
+  let autoPerPerson = calculateSlabFarePerPerson(mode, km);
+  syncAutoFareInput('actualFare', autoPerPerson, 'out');
 
-  let estPerPerson = calculateSlabFarePerPerson(mode, km);
+  let perPerson = Number(safeValue('actualFare')) || 0;
   return {
-    perPerson: estPerPerson,
-    total: estPerPerson * people,
-    isAuto: true,
+    perPerson,
+    total: perPerson * people,
+    isAuto: !userEditedOutboundFare && perPerson === autoPerPerson,
     isRoad: false
   };
 }
@@ -987,22 +1055,14 @@ function getEffectiveReturnCost() {
     return { perPerson: 0, total: 0, isAuto: true, includedInRoad: true };
   }
 
-  let rawVal = safeValue('returnFare').trim();
-  if (rawVal !== '') {
-    let perPerson = Number(rawVal) || 0;
-    return {
-      perPerson,
-      total: perPerson * n,
-      isAuto: false,
-      includedInRoad: false
-    };
-  }
+  let autoPerPerson = calculateSlabFarePerPerson(returnMode, km);
+  syncAutoFareInput('returnFare', autoPerPerson, 'ret');
 
-  let estPerPerson = calculateSlabFarePerPerson(returnMode, km);
+  let perPerson = Number(safeValue('returnFare')) || 0;
   return {
-    perPerson: estPerPerson,
-    total: estPerPerson * n,
-    isAuto: true,
+    perPerson,
+    total: perPerson * n,
+    isAuto: !userEditedReturnFare && perPerson === autoPerPerson,
     includedInRoad: false
   };
 }
@@ -1019,11 +1079,9 @@ function updateAmountPreviews() {
         ? `Round-trip road fuel + toll estimate: ${money(outCalc.total)}`
         : 'Enter route distance to estimate fuel cost.';
     } else if (outCalc.total > 0) {
-      out.textContent = outCalc.isAuto
-        ? `Auto slab estimate (~${km} km): ${money(outCalc.perPerson)}/person × ${people} = ${money(outCalc.total)}`
-        : `Custom fare: ${money(outCalc.perPerson)}/person × ${people} = ${money(outCalc.total)}`;
+      out.textContent = `${money(outCalc.perPerson)}/person × ${people} = ${money(outCalc.total)}${outCalc.isAuto && km ? ` (Auto slab for ~${km} km — edit above if needed)` : ' (Editable per-person fare)'}`;
     } else {
-      out.textContent = 'Enter cities or distance to see slab-based fare estimate.';
+      out.textContent = 'Enter cities or distance to see fare preview.';
     }
   }
 
@@ -1037,11 +1095,9 @@ function updateAmountPreviews() {
     if (retCalc.includedInRoad) {
       rp.textContent = 'Return fuel is already included in your round-trip road calculation.';
     } else if (retCalc.total > 0) {
-      rp.textContent = retCalc.isAuto
-        ? `Auto return slab estimate (~${km} km): ${money(retCalc.perPerson)}/person × ${n} = ${money(retCalc.total)}`
-        : `Custom return fare: ${money(retCalc.perPerson)}/person × ${n} = ${money(retCalc.total)}`;
+      rp.textContent = `${money(retCalc.perPerson)}/person × ${n} = ${money(retCalc.total)}${retCalc.isAuto && km ? ` (Auto return slab for ~${km} km — edit above if needed)` : ' (Editable return fare)'}`;
     } else {
-      rp.textContent = 'Enter cities or distance to see return fare estimate.';
+      rp.textContent = 'Enter cities or distance to see return fare preview.';
     }
   }
 
@@ -1525,8 +1581,9 @@ async function searchStayPlaces(category) {
   status.textContent = 'Searching nearby places…';
 
   try {
+    let resolvedQuery = indiaSearchText(area, city);
     let r = await searchPlacesAround(
-      indiaSearchText(area, city),
+      resolvedQuery,
       category,
       20
     );
@@ -1537,8 +1594,9 @@ async function searchStayPlaces(category) {
     addMapMarkers('stay', r.places);
     renderPlaceCards('stayResults', r.places, 'stay');
 
+    let anchorLabel = r.location?.name || area;
     status.textContent =
-      `Found ${r.places.length} nearby places. Select a hotel below to auto-fill stay cost.`;
+      `Found ${r.places.length} nearby places around ${anchorLabel}. Select a hotel below to auto-fill stay cost.`;
 
     setTimeout(() => resizeMap('stay'), 100);
 
@@ -1815,15 +1873,32 @@ function initializePlannerListeners() {
     let el = $(id);
     if (!el) return;
 
-    el.addEventListener('input', updateAmountPreviews);
-    el.addEventListener('change', updateAmountPreviews);
+    el.addEventListener('input', e => {
+      if (e.target.id === 'actualFare') userEditedOutboundFare = true;
+      if (e.target.id === 'returnFare') userEditedReturnFare = true;
+      updateAmountPreviews();
+    });
+
+    el.addEventListener('change', e => {
+      if (e.target.id === 'mode' || e.target.id === 'routeDistance') {
+        userEditedOutboundFare = false;
+      }
+      if (e.target.id === 'returnMode' || e.target.id === 'routeDistance') {
+        userEditedReturnFare = false;
+      }
+      updateAmountPreviews();
+    });
 
     if (id === 'mode') {
       el.addEventListener('change', showTransportOptions);
     }
 
     if (id === 'from' || id === 'to') {
-      el.addEventListener('change', autoCalculateRouteDistance);
+      el.addEventListener('change', () => {
+        userEditedOutboundFare = false;
+        userEditedReturnFare = false;
+        autoCalculateRouteDistance();
+      });
     }
   });
 
