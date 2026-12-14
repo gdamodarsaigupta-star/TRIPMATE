@@ -6,17 +6,17 @@
 <meta name="google-site-verification" content="4jANYBCIl2vX143Kt74s06eidRjYAhOzIpwIrCvCO74">
 <meta name="google-site-verification" content="NUE6mzMbRNo8ChQ5oeGEDM_eQusU5oUNQpBNlcMOheg">
 
-<title id="metaTitle">DAM Tour – India AI Trip Planner, Day-Wise Itinerary &amp; Budget Studio</title>
-<meta id="metaDescription" name="description" content="Plan day-by-day India tours with AI or Manual Planner, compare train, bus, flight &amp; fuel fares, map nearby hotels and tourist places, and estimate your full trip budget on DAM Tour.">
-<meta id="metaKeywords" name="keywords" content="DAM Tour, India trip planner, AI tour planner, day wise itinerary, travel budget calculator, hotel map planner, Hyderabad tour, Goa trip budget, Visakhapatnam itinerary">
+<title id="metaTitle">DAM Tour – India Tour Planner, Day-Wise Itinerary &amp; Budget Studio</title>
+<meta id="metaDescription" name="description" content="Plan day-by-day India tours, compare train, bus, flight &amp; fuel fares, map nearby hotels and tourist places, and estimate your full trip budget on DAM Tour.">
+<meta id="metaKeywords" name="keywords" content="DAM Tour, India trip planner, tour planner, day wise itinerary, travel budget calculator, hotel map planner, Hyderabad tour, Goa trip budget, Visakhapatnam itinerary">
 <link id="canonicalLink" rel="canonical" href="https://www.damtour.online/">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
 <meta name="theme-color" content="#1e3a34">
 
 <meta property="og:site_name" content="DAM Tour">
 <meta id="ogUrl" property="og:url" content="https://www.damtour.online/">
-<meta id="ogTitle" property="og:title" content="DAM Tour – India AI Trip Planner, Day-Wise Itinerary &amp; Budget Studio">
-<meta id="ogDescription" property="og:description" content="Plan day-by-day India tours with AI or Manual Planner, compare travel fares, map nearby hotels &amp; attractions, and calculate exact trip budgets.">
+<meta id="ogTitle" property="og:title" content="DAM Tour – India Tour Planner, Day-Wise Itinerary &amp; Budget Studio">
+<meta id="ogDescription" property="og:description" content="Plan day-by-day India tours, compare travel fares, map nearby hotels &amp; attractions, and calculate exact trip budgets.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=1200&q=80">
 
@@ -30,7 +30,7 @@
       "@id": "https://www.damtour.online/#webapp",
       "name": "DAM Tour",
       "url": "https://www.damtour.online/",
-      "description": "Smart India AI & Manual Tour Planner for day-wise itineraries, travel fare comparison, hotel mapping, and real-time budget calculation.",
+      "description": "Smart India Tour Planner for day-wise itineraries, travel fare comparison, hotel mapping, and real-time budget calculation.",
       "applicationCategory": "TravelApplication",
       "operatingSystem": "All",
       "offers": {
@@ -53,10 +53,10 @@
         },
         {
           "@type": "Question",
-          "name": "Can I edit an AI generated itinerary in the Manual Planner?",
+          "name": "Can I edit a generated itinerary in the planner?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Every AI-generated tour syncs its hotel stay estimate, meal amounts, local rides, and day-wise stops directly into the Manual Planner for full customization."
+            "text": "Yes. Every generated tour syncs its hotel stay estimate, meal amounts, local rides, and day-wise stops directly into the planner for full customization."
           }
         }
       ]
@@ -87,12 +87,6 @@
   </button>
 
   <div class="header-actions">
-    <button type="button" class="header-pill" onclick="openAIPlanner()">
-      &#10024; AI Planner
-    </button>
-    <button type="button" class="header-pill" onclick="openManualPlanner(1)">
-      + Manual Plan
-    </button>
     <button class="menu-toggle" id="menuToggle"
       type="button"
       aria-label="Open menu"
@@ -125,16 +119,11 @@
       <span>Home Overview</span>
     </button>
 
-    <button type="button" onclick="menuNavigate('ai')">
-      <span class="menu-ico" aria-hidden="true">&#10024;</span>
-      <span>AI Trip Planner</span>
-    </button>
-
     <button type="button" onclick="menuNavigate('trip')">
       <span class="menu-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
       </span>
-      <span>Manual Planner</span>
+      <span>Tour Planner</span>
     </button>
 
     <button type="button" onclick="menuNavigate('explore')">
@@ -182,22 +171,21 @@
 <section id="homeScreen" class="screen active" aria-label="Home">
   <header class="hero-editorial visual-hero">
     <div class="hero-content-col">
-      <span class="eyebrow">India AI &amp; Manual Tour Studio</span>
+      <span class="eyebrow">India Tour Studio</span>
       <h1>Build a clear day-by-day tour before you step out.</h1>
-      <p>Generate an instant AI itinerary with mapped routes or fine-tune every fare, hotel stay, meal, and local stop in the Manual Planner.</p>
+      <p>Plan routes, compare travel fares, map nearby hotels and tourist places, and estimate your full trip budget in one place.</p>
 
       <div class="quick-start-bar">
         <div class="quick-input-wrap">
           <label for="homeDestination" class="sr-only">Destination city</label>
           <input id="homeDestination" placeholder="Where are you heading? (e.g. Visakhapatnam, Goa, Ooty)">
         </div>
-        <button type="button" class="primary" onclick="startAIFromHome()">&#10024; AI Plan</button>
-        <button type="button" class="secondary" onclick="startFromHome()">Manual Plan &rarr;</button>
+        <button type="button" class="primary" onclick="startFromHome()">Start Planning &rarr;</button>
       </div>
 
       <div class="hero-highlights">
         <div class="hero-pill-item">
-          <strong>AI + Manual Sync</strong>
+          <strong>Day-Wise Route</strong>
           <span>Zero budget mismatch</span>
         </div>
         <div class="hero-pill-item">
@@ -231,7 +219,7 @@
 
   <div class="section-head">
     <h2>Popular Indian destinations</h2>
-    <p>Tap any city to auto-generate a day-wise route map and budget estimate</p>
+    <p>Tap any city to open a day-wise route map and budget estimate</p>
   </div>
 
   <div class="destinations">
@@ -270,7 +258,7 @@
 
   <div class="section-head">
     <h2>How a tour comes together</h2>
-    <p>Unified AI and Manual Planner workflow with transparent rupee totals</p>
+    <p>Unified tour planning workflow with transparent rupee totals</p>
   </div>
 
   <div class="feature-grid">
@@ -315,7 +303,6 @@
 <section id="tripScreen" class="screen" aria-label="Tour Planner">
   <div class="section-head">
     <h2 id="plannerMainHeading">Tour Planner</h2>
-    <p>Generate a day-wise route with AI or customize every stop, stay, and fare in the Manual Planner.</p>
   </div>
 
   <div class="planner-mode-bar" role="tablist" aria-label="Planner mode">
@@ -323,11 +310,11 @@
     <button type="button" id="modeManualBtn" class="secondary" onclick="switchPlannerMode('manual')">Manual Planner</button>
   </div>
 
-  <!-- AI TRIP PLANNER + WANDERLOG STYLE DAY MAP PREVIEW -->
+  <!-- AI TRIP PLANNER -->
   <div id="aiPlannerSection" class="ai-planner-box">
     <div class="ai-header-strip">
       <div>
-        <span class="eyebrow">Smart Route Engine</span>
+        <span class="eyebrow">SMART ROUTE ENGINE</span>
         <h3 style="margin-top:8px">AI Trip Generator</h3>
         <p class="muted" style="margin-bottom:0">Pick your route, dates, travellers, and interests. Every stay, meal, ride, and stop syncs cleanly into the Manual Planner.</p>
       </div>
@@ -408,7 +395,6 @@
 
   <!-- MANUAL PLANNER -->
   <div id="manualPlanner" class="hidden">
-    <!-- REAL-TIME LIVE BUDGET PILL -->
     <div id="liveBudgetPill" class="live-budget-pill" aria-live="polite">
       <div class="live-pill-left">
         <span class="live-pill-dot"></span>
