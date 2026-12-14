@@ -34,6 +34,21 @@
 <link rel="apple-touch-icon" href="/dam-tour-favicon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  .ai-planner-box { border: 1px solid rgba(30,58,52,.18); background: var(--surface, #fff); border-radius: 16px; padding: 18px; margin-bottom: 18px; }
+  .ai-chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .ai-chip { padding: 8px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 13px; }
+  .ai-chip.active { background: #1e3a34; color: #fff; border-color: #1e3a34; }
+  .ai-day-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .ai-day-tab { padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .ai-day-tab.active { background: #1e3a34; color: #fff; border-color: #1e3a34; }
+  .ai-stop-row { padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .ai-budget-banner { padding: 12px 14px; border-radius: 12px; margin: 12px 0; font-weight: 600; }
+  .ai-budget-ok { background: #ecfdf3; color: #157347; border: 1px solid #abefc6; }
+  .ai-budget-over { background: #fef3f2; color: #b42318; border: 1px solid #fecdca; }
+  .ai-budget-info { background: #eff8ff; color: #175cd3; border: 1px solid #b2ddff; }
+  .planner-mode-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+</style>
 </head>
 
 <body>
@@ -52,7 +67,10 @@
   </button>
 
   <div class="header-actions">
-    <button type="button" class="header-pill" onclick="navigateTo('trip')">
+    <button type="button" class="header-pill" onclick="openAIPlanner()">
+      &#10024; AI Trip Planner
+    </button>
+    <button type="button" class="header-pill" onclick="navigateTo('trip', 1)">
       + New Tour
     </button>
     <button class="menu-toggle" id="menuToggle"
@@ -82,11 +100,16 @@
   </div>
 
   <div class="menu-links">
+    <button type="button" onclick="menuNavigate('ai')">
+      <span class="menu-ico" aria-hidden="true">&#10024;</span>
+      <span>AI Trip Planner</span>
+    </button>
+
     <button type="button" onclick="menuNavigate('trip')">
       <span class="menu-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
       </span>
-      <span>Plan Tour</span>
+      <span>5-Step Tour Planner</span>
     </button>
 
     <button type="button" onclick="menuNavigate('explore')">
@@ -141,6 +164,7 @@
         <input id="homeDestination" placeholder="Where are you heading? (e.g. Chennai, Goa, Ooty)">
       </div>
       <button type="button" class="primary" onclick="startFromHome()">Build Itinerary &rarr;</button>
+      <button type="button" class="secondary" onclick="startAIFromHome()">&#10024; AI Plan</button>
     </div>
 
     <div class="hero-highlights">
@@ -233,7 +257,87 @@
 <section id="tripScreen" class="screen">
   <div class="section-head">
     <h2>Tour Planner</h2>
-    <p>Move step by step from route and stay to daily stops and budget.</p>
+    <p>Generate a smart day-wise itinerary with AI or build step-by-step in the 5-step planner.</p>
+  </div>
+
+  <div class="planner-mode-bar">
+    <button type="button" id="modeAiBtn" class="primary" onclick="switchPlannerMode('ai')">&#10024; AI Trip Planner</button>
+    <button type="button" id="modeManualBtn" class="secondary" onclick="switchPlannerMode('manual')">5-Step Manual Planner</button>
+  </div>
+
+  <!-- AI TRIP PLANNER + WANDERLOG STYLE DAY MAP PREVIEW -->
+  <div id="aiPlannerSection" class="ai-planner-box">
+    <h3>Smart AI Trip Generator</h3>
+    <p class="muted">Enter source, destination, start date, travellers, pick up to 5 categories, and optional budget. Then edit directly in the 5-step planner anytime.</p>
+
+    <div class="grid">
+      <div class="field">
+        <label for="aiSource">SOURCE CITY</label>
+        <input id="aiSource" placeholder="e.g. Hyderabad, Vijayawada">
+      </div>
+      <div class="field">
+        <label for="aiDestination">DESTINATION CITY</label>
+        <input id="aiDestination" placeholder="e.g. Visakhapatnam, Goa, Ooty">
+      </div>
+      <div class="field">
+        <label for="aiStartDate">STARTING DATE</label>
+        <input id="aiStartDate" type="date">
+      </div>
+      <div class="field">
+        <label for="aiPax">TRAVELLERS (PAX)</label>
+        <select id="aiPax">
+          <option value="1">1 traveller</option>
+          <option value="2" selected>2 travellers</option>
+          <option value="3">3 travellers</option>
+          <option value="4">4 travellers</option>
+          <option value="5">5 travellers</option>
+          <option value="6">6+ travellers</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="aiDays">DURATION (DAYS)</label>
+        <select id="aiDays">
+          <option value="2">2 days</option>
+          <option value="3" selected>3 days</option>
+          <option value="4">4 days</option>
+          <option value="5">5 days</option>
+          <option value="6">6 days</option>
+          <option value="7">7 days</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="aiBudget">BUDGET (₹) &middot; OPTIONAL</label>
+        <input id="aiBudget" type="number" min="0" placeholder="Leave blank for AI estimate">
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:12px">
+      <label>PICK UP TO 5 CATEGORIES (OPTIONAL)</label>
+      <div id="aiCategoryChips" class="ai-chip-grid">
+        <button type="button" class="ai-chip active" data-cat="Temples" onclick="toggleAICategory(this)">Temples</button>
+        <button type="button" class="ai-chip active" data-cat="Nature & Waterfalls" onclick="toggleAICategory(this)">Nature &amp; Waterfalls</button>
+        <button type="button" class="ai-chip active" data-cat="Historical Places" onclick="toggleAICategory(this)">Historical Places</button>
+        <button type="button" class="ai-chip" data-cat="Beaches" onclick="toggleAICategory(this)">Beaches</button>
+        <button type="button" class="ai-chip" data-cat="Parks" onclick="toggleAICategory(this)">Parks</button>
+        <button type="button" class="ai-chip" data-cat="Malls" onclick="toggleAICategory(this)">Malls</button>
+        <button type="button" class="ai-chip" data-cat="Amusement & Water Parks" onclick="toggleAICategory(this)">Amusement &amp; Water Parks</button>
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top:14px">
+      <button type="button" onclick="generateAITripPlan()">Generate AI Tour Plan</button>
+      <button type="button" class="secondary" onclick="pushAIToManualPlanner(1)">Edit in 5-Step Planner &rarr;</button>
+    </div>
+
+    <div id="aiResultPanel" class="hidden" style="margin-top:16px">
+      <div id="aiBudgetBanner" class="ai-budget-banner ai-budget-info"></div>
+      <div id="aiDayTabs" class="ai-day-tabs"></div>
+      <div id="aiDayStops"></div>
+      <div id="aiRouteMap" class="map-view" role="region" aria-label="AI day-wise route map"></div>
+      <div class="actions" style="margin-top:12px">
+        <button type="button" onclick="pushAIToManualPlanner(4)">Open Full Itinerary &amp; Budget in 5-Step Planner</button>
+      </div>
+    </div>
   </div>
 
   <div id="manualPlanner">
@@ -659,7 +763,8 @@ function updateMenuAuthState() {
 function menuNavigate(action) {
   closeMenu();
 
-  if (action === "trip") navigateTo("trip");
+  if (action === "ai") openAIPlanner();
+  if (action === "trip") navigateTo("trip", 1);
   if (action === "explore") navigateTo("explore");
   if (action === "history") navigateTo("history");
   if (action === "profile") navigateTo("profile");
