@@ -1,11 +1,7 @@
 /* =========================================================
-   DAM TOUR 1.6
+   DAM TOUR 1.6 + DYNAMIC SEO ROUTING (PART 1)
    India-focused tour & budget planner
    Nearby maps + Day-wise planner + Distance pricing + Routing
-========================================================= */
-
-/* =========================================================
-   API CONFIGURATION
 ========================================================= */
 
 // Paste your Geoapify API key between the quotes.
@@ -80,7 +76,6 @@ function resolveSmartStationOrStand(rawPlace, city = '') {
   const lowerP = p.toLowerCase();
   const lowerC = c.toLowerCase();
 
-  // Bus stand / bus stop mapping to city main bus station / complex
   if (/\b(bus\s*stand|bus\s*stop|bus\s*depot|rtc\s*stand|main\s*bus)\b/i.test(lowerP)) {
     if (lowerC.includes('vizag') || lowerC.includes('visakhapatnam')) {
       return 'Dwaraka Bus Station RTC Complex, Visakhapatnam, Andhra Pradesh, India';
@@ -102,7 +97,6 @@ function resolveSmartStationOrStand(rawPlace, city = '') {
     }
   }
 
-  // Generic "railway station" / "train station" mapping to city primary junction/station
   if (/^(railway\s*station|train\s*station|main\s*station|junction)$/i.test(lowerP)) {
     if (lowerC.includes('hyderabad')) {
       return 'Secunderabad Junction Railway Station, Hyderabad, Telangana, India';
@@ -139,10 +133,7 @@ function indiaSearchText(place, city = '') {
 }
 
 function hasGeoKey() {
-  return Boolean(
-    GEOAPIFY_API_KEY &&
-    GEOAPIFY_API_KEY.trim()
-  );
+  return Boolean(GEOAPIFY_API_KEY && GEOAPIFY_API_KEY.trim());
 }
 
 function safeValue(id, fallback = '') {
@@ -186,7 +177,7 @@ function damtourSyncAvatar() {
 }
 
 /* =========================================================
-   URL ROUTER & SCREEN NAVIGATION
+   DYNAMIC SEO & URL ROUTER
 ========================================================= */
 
 const ROUTE_MAP = {
@@ -206,33 +197,149 @@ const SCREEN_TO_ROUTE = {
   profileScreen: 'profile'
 };
 
+function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
+  const baseOrigin = 'https://www.damtour.online';
+  const url = new URL(baseOrigin + '/');
+
+  const fromVal = safeValue('from').trim();
+  const toVal = safeValue('to').trim();
+  const daysVal = safeValue('days').trim();
+  const exploreCityVal = safeValue('exploreCity').trim();
+
+  let title = 'DAM Tour – Smart Tour & Budget Planner';
+  let description = 'Plan day-by-day tours, compare travel modes, map nearby hotels and attractions, and estimate your full trip budget with DAM Tour.';
+
+  if (canonicalRoute === 'trip') {
+    url.searchParams.set('page', 'trip');
+    if (fromVal) url.searchParams.set('from', fromVal);
+    if (toVal) url.searchParams.set('to', toVal);
+    if (daysVal) url.searchParams.set('days', daysVal.replace(/\s+/g, '-').toLowerCase());
+    if (stepNum) url.searchParams.set('step', String(stepNum));
+
+    if (fromVal && toVal) {
+      title = `${fromVal} to ${toVal} ${daysVal || ''} Tour Plan & Budget Estimator | DAM Tour`.replace(/\s+/g, ' ').trim();
+      description = `${fromVal} to ${toVal} ${daysVal || ''} tour itinerary, travel fare & fuel math, nearby stays, and full budget estimate on DAM Tour.`.replace(/\s+/g, ' ').trim();
+    } else if (toVal) {
+      title = `${toVal} Tour Itinerary & Budget Planner (${daysVal || 'Day-wise'}) | DAM Tour`;
+      description = `Plan a ${daysVal || 'day-by-day'} trip to ${toVal}. Explore tourist spots, nearby hotels, local travel costs, and full budget on DAM Tour.`;
+    } else {
+      title = 'Tour Planner – Day-by-Day Itinerary & Budget Estimator | DAM Tour';
+      description = 'Build a step-by-step tour plan with outbound/return fares, hotel stay costs, daily stops, and budget estimate.';
+    }
+  } else if (canonicalRoute === 'explore') {
+    url.searchParams.set('page', 'explore');
+    if (exploreCityVal) {
+      url.searchParams.set('city', exploreCityVal);
+      title = `Places to Visit in ${exploreCityVal} – Temples, Beaches, Parks & Malls | DAM Tour`;
+      description = `Discover top tourist attractions, temples, parks, beaches, and shopping places in ${exploreCityVal} and add them to your trip day.`;
+    } else {
+      title = 'Explore Tourist Places Across India | DAM Tour';
+      description = 'Browse temples, parks, beaches, historical spots, and viewpoints for any city and add stops directly into your tour.';
+    }
+  } else if (canonicalRoute === 'saved') {
+    url.searchParams.set('page', 'saved');
+    title = 'Saved Trips & Itineraries | DAM Tour';
+    description = 'View, reopen, edit, or export your saved tour plans and travel budgets on DAM Tour.';
+  } else if (canonicalRoute === 'profile') {
+    url.searchParams.set('page', 'profile');
+    title = 'Account & Traveller Profile | DAM Tour';
+    description = 'Manage your DAM Tour account, saved trips, and traveller display preferences.';
+  }
+
+  document.title = title;
+  $('metaDescription')?.setAttribute('content', description);
+  $('canonicalLink')?.setAttribute('href', url.toString());
+  $('ogUrl')?.setAttribute('content', url.toString());
+  $('ogTitle')?.setAttribute('content', title);
+  $('ogDescription')?.setAttribute('content', description);
+
+  const schemaEl = $('seoSchema');
+  if (schemaEl) {
+    try {
+      const schemaObj = JSON.parse(schemaEl.textContent);
+      schemaObj.name = title;
+      schemaObj.url = url.toString();
+      schemaObj.description = description;
+      schemaEl.textContent = JSON.stringify(schemaObj, null, 2);
+    } catch (e) {}
+  }
+
+  if (!skipPush) {
+    const nextSearch = url.search || '/';
+    if ((window.location.search || '/') !== nextSearch) {
+      window.history.pushState({ route: canonicalRoute, step: stepNum }, title, nextSearch);
+    }
+  }
+}
+
 function navigateTo(route, stepNum = null, skipPush = false) {
   const cleanRoute = String(route || 'home').toLowerCase();
   const screenId = ROUTE_MAP[cleanRoute] || 'homeScreen';
   const canonicalRoute = SCREEN_TO_ROUTE[screenId] || 'home';
 
-  if (!skipPush) {
-    const hash = canonicalRoute === 'trip' && stepNum
-      ? `#trip/step-${stepNum}`
-      : `#${canonicalRoute}`;
-
-    if (window.location.hash !== hash) {
-      window.history.pushState({ route: canonicalRoute, step: stepNum }, '', hash);
-    }
-  }
-
   showScreen(screenId, null, stepNum);
+  updateDynamicSEO(canonicalRoute, canonicalRoute === 'trip' ? (stepNum || activeStep || 1) : null, skipPush);
 }
 
-function handleRouteFromHash() {
+function applyQueryParamsToInputs(params) {
+  const page = (params.get('page') || '').toLowerCase();
+  const from = params.get('from');
+  const to = params.get('to');
+  const days = params.get('days');
+  const city = params.get('city');
+  const stepParam = parseInt(params.get('step') || '', 10);
+
+  if (from && $('from')) $('from').value = from;
+  if (to && $('to')) {
+    $('to').value = to;
+    if ($('homeDestination')) $('homeDestination').value = to;
+  }
+  if (days && $('days')) {
+    const normalizedDays = days.replace(/-/g, ' ').toLowerCase();
+    const matchOpt = Array.from($('days').options).find(o => o.textContent.toLowerCase() === normalizedDays);
+    if (matchOpt) $('days').value = matchOpt.value;
+  }
+  if (city && $('exploreCity')) {
+    $('exploreCity').value = city;
+  }
+
+  let route = 'home';
+  if (page && ROUTE_MAP[page]) {
+    route = page;
+  } else if (to || from) {
+    route = 'trip';
+  } else if (city) {
+    route = 'explore';
+  }
+
+  const validStep = stepParam >= 1 && stepParam <= 5 ? stepParam : 1;
+  showScreen(ROUTE_MAP[route] || 'homeScreen', null, route === 'trip' ? validStep : null);
+  updateDynamicSEO(route, route === 'trip' ? validStep : null, true);
+
+  if (from && to) {
+    autoCalculateRouteDistance();
+  }
+}
+
+function handleRouteFromURL() {
+  const params = new URLSearchParams(window.location.search);
+  const hasQuery = Array.from(params.keys()).length > 0;
+
+  if (hasQuery) {
+    applyQueryParamsToInputs(params);
+    return;
+  }
+
   const rawHash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
   if (!rawHash) {
     showScreen('homeScreen', null, null);
+    updateDynamicSEO('home', null, true);
     return;
   }
 
   const [section, sub] = rawHash.split('/');
   const screenId = ROUTE_MAP[section] || 'homeScreen';
+  const canonicalRoute = SCREEN_TO_ROUTE[screenId] || 'home';
   let stepNum = null;
 
   if (screenId === 'tripScreen' && sub && sub.startsWith('step-')) {
@@ -241,10 +348,11 @@ function handleRouteFromHash() {
   }
 
   showScreen(screenId, null, stepNum);
+  updateDynamicSEO(canonicalRoute, canonicalRoute === 'trip' ? (stepNum || activeStep || 1) : null, true);
 }
 
-window.addEventListener('hashchange', handleRouteFromHash);
-window.addEventListener('popstate', handleRouteFromHash);
+window.addEventListener('hashchange', handleRouteFromURL);
+window.addEventListener('popstate', handleRouteFromURL);
 
 function showScreen(id, button, targetStep = null) {
   document.querySelectorAll('.screen').forEach(s =>
@@ -493,10 +601,7 @@ function nextStep(n, skipHash = false) {
   });
 
   if (!skipHash) {
-    const hash = `#trip/step-${n}`;
-    if (window.location.hash !== hash) {
-      window.history.pushState({ route: 'trip', step: n }, '', hash);
-    }
+    updateDynamicSEO('trip', n, false);
   }
 
   window.scrollTo({
@@ -733,6 +838,8 @@ function openExploreCategory(cat, button) {
     return;
   }
 
+  updateDynamicSEO('explore', null, false);
+
   document.querySelectorAll('.explore-category-card').forEach(x => x.classList.remove('active'));
   if (button) button.classList.add('active');
 
@@ -747,9 +854,8 @@ function openExploreCategory(cat, button) {
 
   searchGeneralPlaces(city, lookup, cat);
 }
-
 /* =========================================================
-   DAY-WISE PLANNER
+   DAY-WISE PLANNER (PART 2)
 ========================================================= */
 
 function renderDayExplore() {
@@ -1358,7 +1464,6 @@ async function geocode(text) {
 
 function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
   if (!window.L) return null;
-
   if (!$(id)) return null;
 
   if (!geoState.maps[key]) {
@@ -1371,7 +1476,6 @@ function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
 
     geoState.maps[key] = map;
     geoState.markers[key] = L.layerGroup().addTo(map);
-
   } else {
     geoState.maps[key].setView(center, zoom);
     geoState.markers[key].clearLayers();
@@ -1458,10 +1562,7 @@ async function searchPlacesAround(query, categories, limit = 20, opts = {}) {
 
   let places = (data.features || [])
     .map((feat, i) => placeProps(feat, i))
-    .filter(p =>
-      Number.isFinite(p.lat) &&
-      Number.isFinite(p.lon)
-    );
+    .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
   return {
     center: [lat, lon],
@@ -1469,8 +1570,9 @@ async function searchPlacesAround(query, categories, limit = 20, opts = {}) {
     location: loc
   };
 }
+
 /* =========================================================
-   PLACE RESULT CARDS (INTERNAL INTEGRATION ONLY)
+   PLACE RESULT CARDS
 ========================================================= */
 
 function selectStayHotel(hotelName, nightlyRate, button) {
@@ -1562,7 +1664,7 @@ function showMoreResults(targetId) {
 }
 
 /* =========================================================
-   STAY SEARCH
+   STAY & ATTRACTIONS SEARCH
 ========================================================= */
 
 async function searchStayPlaces(category) {
@@ -1582,11 +1684,7 @@ async function searchStayPlaces(category) {
 
   try {
     let resolvedQuery = indiaSearchText(area, city);
-    let r = await searchPlacesAround(
-      resolvedQuery,
-      category,
-      20
-    );
+    let r = await searchPlacesAround(resolvedQuery, category, 20);
 
     geoState.places.stay = r.places;
 
@@ -1599,16 +1697,11 @@ async function searchStayPlaces(category) {
       `Found ${r.places.length} nearby places around ${anchorLabel}. Select a hotel below to auto-fill stay cost.`;
 
     setTimeout(() => resizeMap('stay'), 100);
-
   } catch (e) {
     status.textContent = e.message;
     status.classList.add('map-status-error');
   }
 }
-
-/* =========================================================
-   TRIP ATTRACTIONS
-========================================================= */
 
 async function searchTripAttractions(category) {
   let city = safeValue('to').trim();
@@ -1639,7 +1732,6 @@ async function searchTripAttractions(category) {
       `Found ${r.places.length} matching spots around ${city}. Choose a day on each result before adding it.`;
 
     setTimeout(() => resizeMap('trip'), 100);
-
   } catch (e) {
     status.textContent = e.message;
     status.classList.add('map-status-error');
@@ -1667,10 +1759,6 @@ function addGeoPlace(index, button) {
     button.classList.add('secondary');
   }
 }
-
-/* =========================================================
-   FOOD NEAR SELECTED PLACE
-========================================================= */
 
 function showFoodNearPlace(button) {
   let place = button.closest('.saved-place');
@@ -1700,12 +1788,7 @@ function showFoodNearPlace(button) {
 
 async function searchFoodAtPlace(query, panel) {
   try {
-    let r = await searchPlacesAround(
-      indiaSearchText(query),
-      'catering.restaurant',
-      20
-    );
-
+    let r = await searchPlacesAround(indiaSearchText(query), 'catering.restaurant', 20);
     let mapId = 'foodmap-' + Math.random().toString(36).slice(2);
 
     panel.querySelector('.food-near-map').id = mapId;
@@ -1747,16 +1830,11 @@ async function searchFoodAtPlace(query, panel) {
     }
 
     setTimeout(() => map.invalidateSize(), 100);
-
   } catch (e) {
     let hint = panel.querySelector('.hint');
     if (hint) hint.textContent = e.message;
   }
 }
-
-/* =========================================================
-   GENERAL EXPLORE SEARCH
-========================================================= */
 
 async function searchGeneralPlaces(city, category, label) {
   let status = $('exploreCategoryPanel');
@@ -1809,7 +1887,6 @@ async function searchGeneralPlaces(city, category, label) {
     status.querySelector('.explore-loading')?.remove();
     status.insertAdjacentHTML('beforeend', `<p class="hint explore-found-note">Found ${r.places.length} ${esc(label)} places near ${esc(city)}.</p>`);
     setTimeout(() => resizeMap('general'), 100);
-
   } catch (e) {
     status.querySelector('.explore-loading')?.remove();
     status.insertAdjacentHTML('beforeend', '<p class="hint map-status-error">' + esc(e.message) + '</p>');
@@ -1877,6 +1954,9 @@ function initializePlannerListeners() {
       if (e.target.id === 'actualFare') userEditedOutboundFare = true;
       if (e.target.id === 'returnFare') userEditedReturnFare = true;
       updateAmountPreviews();
+      if (e.target.id === 'from' || e.target.id === 'to') {
+        updateDynamicSEO('trip', activeStep || 1, true);
+      }
     });
 
     el.addEventListener('change', e => {
@@ -1887,6 +1967,9 @@ function initializePlannerListeners() {
         userEditedReturnFare = false;
       }
       updateAmountPreviews();
+      if (e.target.id === 'from' || e.target.id === 'to' || e.target.id === 'days') {
+        updateDynamicSEO('trip', activeStep || 1, false);
+      }
     });
 
     if (id === 'mode') {
@@ -1908,7 +1991,14 @@ function initializePlannerListeners() {
     }
   });
 
-  $('exploreCity')?.addEventListener('input', renderExploreCategories);
+  $('exploreCity')?.addEventListener('input', () => {
+    renderExploreCategories();
+    updateDynamicSEO('explore', null, true);
+  });
+
+  $('exploreCity')?.addEventListener('change', () => {
+    updateDynamicSEO('explore', null, false);
+  });
 
   $('days')?.addEventListener('change', () => {
     updateAmountPreviews();
@@ -1934,9 +2024,7 @@ function damtourGetClient() {
   if (damtourSupabase) return damtourSupabase;
 
   if (!window.supabase || !window.supabase.createClient) {
-    throw new Error(
-      'Supabase library did not load. Check your internet connection and script order.'
-    );
+    throw new Error('Supabase library did not load. Check your internet connection and script order.');
   }
 
   if (
@@ -1945,9 +2033,7 @@ function damtourGetClient() {
     DAMTOUR_SUPABASE_URL.includes('PASTE_') ||
     DAMTOUR_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')
   ) {
-    throw new Error(
-      'Add your Supabase Project URL and Publishable key in script.js.'
-    );
+    throw new Error('Add your Supabase Project URL and Publishable key in script.js.');
   }
 
   try {
@@ -1956,9 +2042,7 @@ function damtourGetClient() {
       DAMTOUR_SUPABASE_PUBLISHABLE_KEY
     );
   } catch (e) {
-    throw new Error(
-      'Invalid Supabase configuration. Check your Project URL and Publishable key.'
-    );
+    throw new Error('Invalid Supabase configuration. Check your Project URL and Publishable key.');
   }
 
   return damtourSupabase;
@@ -1973,10 +2057,6 @@ function damtourSetHidden(id, hidden) {
   const el = $(id);
   if (el) el.classList.toggle('hidden', !!hidden);
 }
-
-/* =========================================================
-   COLLECT TRIP DATA
-========================================================= */
 
 function damtourCollectTrip() {
   const fields = {};
@@ -2024,10 +2104,6 @@ function damtourCollectTrip() {
   };
 }
 
-/* =========================================================
-   RESTORE EXPENSES
-========================================================= */
-
 function damtourRenderExpenses(rows) {
   otherExpenses = 0;
   otherExpenseRows = [];
@@ -2053,10 +2129,6 @@ function damtourRenderExpenses(rows) {
   });
 }
 
-/* =========================================================
-   RESTORE SAVED TRIP
-========================================================= */
-
 function damtourRestoreTrip(data) {
   if (!data || typeof data !== 'object') {
     throw new Error('This saved trip has no readable trip data.');
@@ -2066,11 +2138,7 @@ function damtourRestoreTrip(data) {
 
   Object.entries(fields).forEach(([id, value]) => {
     const el = $(id);
-
-    if (
-      el &&
-      el.matches('#tripScreen input, #tripScreen select, #tripScreen textarea')
-    ) {
+    if (el && el.matches('#tripScreen input, #tripScreen select, #tripScreen textarea')) {
       el.value = value == null ? '' : String(value);
     }
   });
@@ -2092,18 +2160,13 @@ function damtourRestoreTrip(data) {
         formatted: safeValue('to')
       }, saved.time || 'Morning');
 
-      const cards = Array.from(
-        $('day-list-' + day).querySelectorAll('.saved-place')
-      );
-
+      const cards = Array.from($('day-list-' + day).querySelectorAll('.saved-place'));
       const card = cards[cards.length - 1];
       if (!card) return;
 
       const strong = card.querySelector('strong');
-
       if (strong) {
-        strong.textContent =
-          String(saved.name || '') + ' · ' + (saved.time || 'Morning');
+        strong.textContent = String(saved.name || '') + ' · ' + (saved.time || 'Morning');
       }
 
       if (saved.foodAmount !== undefined && card.querySelector('.food-input')) {
@@ -2114,22 +2177,13 @@ function damtourRestoreTrip(data) {
       const amount = card.querySelector('.local-amount');
       const type = card.querySelector('.local-type');
 
-      if (mode && saved.localMode) {
-        mode.value = saved.localMode;
-      }
-
-      if (amount && saved.localAmount !== undefined) {
-        amount.value = saved.localAmount;
-      }
-
-      if (type && saved.localType) {
-        type.value = saved.localType;
-      }
+      if (mode && saved.localMode) mode.value = saved.localMode;
+      if (amount && saved.localAmount !== undefined) amount.value = saved.localAmount;
+      if (type && saved.localType) type.value = saved.localType;
     });
   });
 
   damtourRenderExpenses(data.expenses || []);
-
   updateAmountPreviews();
   currentSummary = data.summary || null;
 
@@ -2138,19 +2192,10 @@ function damtourRestoreTrip(data) {
   damtourRestoringTrip = false;
 
   const saveButton = $('saveTripBtn');
+  if (saveButton) saveButton.textContent = 'Update Saved Trip';
 
-  if (saveButton) {
-    saveButton.textContent = 'Update Saved Trip';
-  }
-
-  alert(
-    'Saved trip loaded. Review it and continue editing, then choose View budget estimate to refresh the total.'
-  );
+  alert('Saved trip loaded. Review it and continue editing, then choose View budget estimate to refresh the total.');
 }
-
-/* =========================================================
-   GOOGLE SIGN IN (SUPABASE OAUTH)
-========================================================= */
 
 async function signInWithGoogle() {
   const button = $('googleSignInBtn');
@@ -2171,47 +2216,29 @@ async function signInWithGoogle() {
   }
 }
 
-/* =========================================================
-   SIGN UP
-========================================================= */
-
 async function signUpUser() {
   const email = safeValue('authEmail').trim();
   const password = safeValue('authPassword');
 
   if (!email || password.length < 6) {
-    alert(
-      'Enter a valid email address and a password with at least 6 characters.'
-    );
+    alert('Enter a valid email address and a password with at least 6 characters.');
     return;
   }
 
   try {
     const sb = damtourGetClient();
-
-    const { data, error } = await sb.auth.signUp({
-      email,
-      password
-    });
-
+    const { data, error } = await sb.auth.signUp({ email, password });
     if (error) throw error;
 
     if (data.session) {
       alert('Account created and signed in successfully.');
     } else {
-      alert(
-        'Account created. Check your email for the confirmation link, then sign in.'
-      );
+      alert('Account created. Check your email for the confirmation link, then sign in.');
     }
-
   } catch (e) {
     alert(e.message || 'Could not create your account.');
   }
 }
-
-/* =========================================================
-   SIGN IN
-========================================================= */
 
 async function signInUser() {
   const email = safeValue('authEmail').trim();
@@ -2224,41 +2251,23 @@ async function signInUser() {
 
   try {
     const sb = damtourGetClient();
-
-    const { error } = await sb.auth.signInWithPassword({
-      email,
-      password
-    });
-
+    const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
-
   } catch (e) {
     alert(e.message || 'Sign in failed.');
   }
 }
 
-/* =========================================================
-   SIGN OUT
-========================================================= */
-
 async function signOutUser() {
   try {
     const sb = damtourGetClient();
-
     const { error } = await sb.auth.signOut();
-
     if (error) throw error;
-
     damtourEditingTripId = null;
-
   } catch (e) {
     alert(e.message || 'Could not sign out.');
   }
 }
-
-/* =========================================================
-   AUTH UI + MENU SYNC
-========================================================= */
 
 function damtourUpdateAuthUI() {
   const signedIn = !!damtourSession?.user;
@@ -2277,15 +2286,8 @@ function damtourUpdateAuthUI() {
       : 'Plan freely as a guest or sign in to save your tours.'
   );
 
-  damtourSetText(
-    'signedInEmail',
-    damtourSession?.user?.email || ''
-  );
-
-  damtourSetText(
-    'savedTripCount',
-    `${damtourHistory.length} / 3`
-  );
+  damtourSetText('signedInEmail', damtourSession?.user?.email || '');
+  damtourSetText('savedTripCount', `${damtourHistory.length} / 3`);
 
   damtourSetText(
     'saveTripHint',
@@ -2297,21 +2299,14 @@ function damtourUpdateAuthUI() {
   damtourSyncAvatar();
 
   const saveBtn = $('saveTripBtn');
-
   if (saveBtn) {
-    saveBtn.textContent = signedIn
-      ? 'Save Trip'
-      : 'Sign in to Save';
+    saveBtn.textContent = signedIn ? 'Save Trip' : 'Sign in to Save';
   }
 
   if (typeof window.updateMenuAuthState === 'function') {
     window.updateMenuAuthState();
   }
 }
-
-/* =========================================================
-   LOAD PRIVATE TRIP HISTORY
-========================================================= */
 
 async function damtourLoadHistory() {
   if (!damtourSession?.user) {
@@ -2323,7 +2318,6 @@ async function damtourLoadHistory() {
 
   try {
     const sb = damtourGetClient();
-
     const { data, error } = await sb
       .from('damtour_trips')
       .select('id,title,trip_data,created_at,updated_at')
@@ -2332,85 +2326,57 @@ async function damtourLoadHistory() {
     if (error) throw error;
 
     damtourHistory = data || [];
-
     damtourRenderHistory();
     damtourUpdateAuthUI();
-
   } catch (e) {
     const target = $('tripHistoryList');
-
     if (target) {
-      target.innerHTML =
-        `<p class="hint map-status-error">${esc(e.message || 'Could not load Trip History.')}</p>`;
+      target.innerHTML = `<p class="hint map-status-error">${esc(e.message || 'Could not load Trip History.')}</p>`;
     }
   }
 }
-
-/* =========================================================
-   RENDER TRIP HISTORY
-========================================================= */
 
 function damtourRenderHistory() {
   const target = $('tripHistoryList');
   if (!target) return;
 
   if (!damtourSession?.user) {
-    target.innerHTML =
-      '<p class="muted">Sign in to view your saved trips.</p>';
+    target.innerHTML = '<p class="muted">Sign in to view your saved trips.</p>';
     return;
   }
 
   if (!damtourHistory.length) {
-    target.innerHTML =
-      '<p class="muted">No saved trips yet. Finish a plan and tap Save Trip.</p>';
+    target.innerHTML = '<p class="muted">No saved trips yet. Finish a plan and tap Save Trip.</p>';
     return;
   }
 
   target.innerHTML = damtourHistory.map(trip => {
     const title = esc(trip.title || 'My trip');
-    const date = trip.updated_at
-      ? new Date(trip.updated_at).toLocaleDateString()
-      : '';
+    const date = trip.updated_at ? new Date(trip.updated_at).toLocaleDateString() : '';
 
     return `
       <article class="summary-row" style="display:block;padding:14px 0">
         <strong>${title}</strong>
         <p class="muted">Last updated: ${esc(date)}</p>
         <div class="actions">
-          <button type="button"
-            onclick="loadSavedTrip('${esc(trip.id)}')">
-            Open / Edit
-          </button>
-          <button type="button" class="secondary"
-            onclick="deleteSavedTrip('${esc(trip.id)}')">
-            Delete
-          </button>
+          <button type="button" onclick="loadSavedTrip('${esc(trip.id)}')">Open / Edit</button>
+          <button type="button" class="secondary" onclick="deleteSavedTrip('${esc(trip.id)}')">Delete</button>
         </div>
       </article>`;
   }).join('');
 }
 
-/* =========================================================
-   SAVE TRIP
-========================================================= */
-
 async function saveCurrentTrip() {
   if (!damtourSession?.user) {
     navigateTo('profile');
-
-    alert(
-      'Please sign in or create an account before saving a trip. You can still download the PDF as a guest.'
-    );
-
+    alert('Please sign in or create an account before saving a trip. You can still download the PDF as a guest.');
     return;
   }
 
   try {
     const sb = damtourGetClient();
     const payload = damtourCollectTrip();
-
-    const title =
-      `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
+    const title = `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
 
     const { data, error } = await sb.rpc('save_trip_with_limit', {
       p_trip_id: damtourEditingTripId,
@@ -2420,63 +2386,34 @@ async function saveCurrentTrip() {
 
     if (error) throw error;
 
-    const savedId = typeof data === 'string'
-      ? data
-      : data?.id;
-
+    const savedId = typeof data === 'string' ? data : data?.id;
     await damtourLoadHistory();
-
     damtourEditingTripId = savedId || damtourEditingTripId;
 
-    alert(
-      damtourEditingTripId
-        ? 'Trip saved / updated in your Trip History.'
-        : 'Trip saved to your Trip History.'
-    );
-
+    alert(damtourEditingTripId ? 'Trip saved / updated in your Trip History.' : 'Trip saved to your Trip History.');
     return savedId;
-
   } catch (e) {
-    alert(
-      e.message || 'Could not save trip. Check your connection and database setup.'
-    );
+    alert(e.message || 'Could not save trip. Check your connection and database setup.');
   }
 }
-
-/* =========================================================
-   OPEN SAVED TRIP
-========================================================= */
 
 async function loadSavedTrip(id) {
   try {
     const trip = damtourHistory.find(x => x.id === id);
-
-    if (!trip) {
-      throw new Error(
-        'Saved trip not found. Refresh Trip History and try again.'
-      );
-    }
+    if (!trip) throw new Error('Saved trip not found. Refresh Trip History and try again.');
 
     damtourEditingTripId = trip.id;
-
     damtourRestoreTrip(trip.trip_data);
-
   } catch (e) {
     alert(e.message || 'Could not open this trip.');
   }
 }
 
-/* =========================================================
-   UPDATE SAVED TRIP
-========================================================= */
-
 async function updateSavedTrip(id) {
   try {
     const sb = damtourGetClient();
     const payload = damtourCollectTrip();
-
-    const title =
-      `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
+    const title = `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
 
     const { error } = await sb.rpc('save_trip_with_limit', {
       p_trip_id: id,
@@ -2487,87 +2424,55 @@ async function updateSavedTrip(id) {
     if (error) throw error;
 
     await damtourLoadHistory();
-
     alert('Trip changes updated.');
-
   } catch (e) {
     alert(e.message || 'Could not update trip.');
   }
 }
 
-/* =========================================================
-   DELETE SAVED TRIP
-========================================================= */
-
 async function deleteSavedTrip(id) {
-  if (!confirm('Delete this saved trip? This cannot be undone.')) {
-    return;
-  }
+  if (!confirm('Delete this saved trip? This cannot be undone.')) return;
 
   try {
     const sb = damtourGetClient();
-
-    const { error } = await sb
-      .from('damtour_trips')
-      .delete()
-      .eq('id', id);
-
+    const { error } = await sb.from('damtour_trips').delete().eq('id', id);
     if (error) throw error;
-
     await damtourLoadHistory();
-
   } catch (e) {
     alert(e.message || 'Could not delete trip.');
   }
 }
 
-/* =========================================================
-   INITIALIZE SUPABASE AUTH
-========================================================= */
-
 async function damtourInitAuth() {
   try {
     const sb = damtourGetClient();
-
     const { data, error } = await sb.auth.getSession();
-
     if (error) throw error;
 
     damtourSession = data.session;
     damtourAuthReady = true;
-
     damtourUpdateAuthUI();
-
     await damtourLoadHistory();
 
     sb.auth.onAuthStateChange((_event, session) => {
       damtourSession = session;
       damtourAuthReady = true;
-
       damtourUpdateAuthUI();
-
       Promise.resolve().then(() => damtourLoadHistory());
     });
-
   } catch (e) {
     damtourAuthReady = true;
-
     damtourSession = null;
     window.damtourSession = null;
 
     damtourSetText(
       'authStatusText',
-      e.message ||
-      'Account sign-in is not configured yet. Guest trip planning and PDF download remain available.'
+      e.message || 'Account sign-in is not configured yet. Guest trip planning and PDF download remain available.'
     );
 
     damtourSetHidden('authForms', false);
     damtourSetHidden('signedInPanel', true);
-
-    damtourSetText(
-      'tripHistoryList',
-      'Sign in to view your saved trips.'
-    );
+    damtourSetText('tripHistoryList', 'Sign in to view your saved trips.');
 
     if (typeof window.updateMenuAuthState === 'function') {
       window.updateMenuAuthState();
@@ -2575,18 +2480,12 @@ async function damtourInitAuth() {
   }
 }
 
-/* =========================================================
-   MENU NAVIGATION INTEGRATION
-========================================================= */
-
 const damtourOriginalShowScreen = showScreen;
 
 showScreen = function(id, button, targetStep = null) {
   if (id === 'tripScreen' && !damtourRestoringTrip) {
     damtourEditingTripId = null;
-
     const saveButton = $('saveTripBtn');
-
     if (saveButton) {
       saveButton.textContent = damtourSession?.user ? 'Save Trip' : 'Sign in to Save';
     }
@@ -2599,13 +2498,8 @@ showScreen = function(id, button, targetStep = null) {
   }
 };
 
-/* =========================================================
-   APP INITIALIZATION
-========================================================= */
-
 function damtourInitializeApp() {
   initializePlannerListeners();
-
   renderExploreCategories();
   showTransportOptions();
   updateAmountPreviews();
@@ -2613,16 +2507,12 @@ function damtourInitializeApp() {
 
   window.damtourSession = damtourSession;
 
-  handleRouteFromHash();
+  handleRouteFromURL();
   damtourInitAuth();
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener(
-    'DOMContentLoaded',
-    damtourInitializeApp,
-    { once: true }
-  );
+  document.addEventListener('DOMContentLoaded', damtourInitializeApp, { once: true });
 } else {
   damtourInitializeApp();
 }
