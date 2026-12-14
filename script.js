@@ -1,5 +1,5 @@
 /* =========================================================
-   DAM TOUR 1.6 + AI PLANNER + WANDERLOG ROUTE MAP + SEO ROUTER (PART 1)
+   DAM TOUR 1.6 + AI PLANNER + MANUAL PLANNER SYNC + SEO (PART 1)
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -7,7 +7,6 @@ const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
 const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
 
 const $ = id => document.getElementById(id);
-const $safe = id => $(id);
 
 let activeStep = 1;
 let otherExpenses = 0;
@@ -131,11 +130,6 @@ function safeText(id, value) {
   if (el) el.textContent = value;
 }
 
-function safeHidden(id, hidden) {
-  const el = $(id);
-  if (el) el.classList.toggle('hidden', !!hidden);
-}
-
 function damtourFormatName(rawName) {
   return String(rawName || '')
     .trim()
@@ -163,7 +157,7 @@ function damtourSyncAvatar() {
 }
 
 /* =========================================================
-   DYNAMIC SEO & URL ROUTER
+   DYNAMIC SEO, PAGE STRUCTURE & URL ROUTER FOR GOOGLE BOTS
 ========================================================= */
 
 const ROUTE_MAP = {
@@ -196,8 +190,10 @@ function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
 
   let title = 'DAM Tour – Smart Tour & Budget Planner';
   let description = 'Plan day-by-day tours, compare travel modes, map nearby hotels and attractions, and estimate your full trip budget with DAM Tour.';
+  let pageName = 'Home';
 
   if (canonicalRoute === 'trip') {
+    pageName = 'Tour Planner';
     url.searchParams.set('page', 'trip');
     if (fromVal) url.searchParams.set('from', fromVal);
     if (toVal) url.searchParams.set('to', toVal);
@@ -206,16 +202,17 @@ function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
     if (stepNum) url.searchParams.set('step', String(stepNum));
 
     if (fromVal && toVal) {
-      title = `${fromVal} to ${toVal} ${daysVal || ''} AI Tour Plan & Budget | DAM Tour`.replace(/\s+/g, ' ').trim();
-      description = `${fromVal} to ${toVal} ${daysVal || ''} day-by-day itinerary, route map, travel fare & fuel math, and budget estimate on DAM Tour.`.replace(/\s+/g, ' ').trim();
+      title = `${fromVal} to ${toVal} ${daysVal || ''} Tour Plan, Hotels, Food & Budget | DAM Tour`.replace(/\s+/g, ' ').trim();
+      description = `${fromVal} to ${toVal} ${daysVal || ''} itinerary, hotel & food costs, day-wise stops, and full budget estimate on DAM Tour.`.replace(/\s+/g, ' ').trim();
     } else if (toVal) {
-      title = `${toVal} Tour Itinerary & Budget Planner (${daysVal || 'Day-wise'}) | DAM Tour`;
-      description = `Plan a ${daysVal || 'day-by-day'} trip to ${toVal}. Explore tourist spots, nearby hotels, local travel costs, and full budget on DAM Tour.`;
+      title = `${toVal} Tour Itinerary, Hotels, Food & Budget (${daysVal || 'Day-wise'}) | DAM Tour`;
+      description = `Plan a ${daysVal || 'day-by-day'} trip to ${toVal}. View hotels, food estimates, tourist spots, and full budget on DAM Tour.`;
     } else {
-      title = 'AI & 5-Step Tour Planner – Itinerary & Budget Estimator | DAM Tour';
-      description = 'Generate an AI day-by-day tour plan with map routes or customize in our 5-step planner with outbound/return fares and hotel stay costs.';
+      title = 'AI & Manual Tour Planner – Itinerary, Hotels & Budget | DAM Tour';
+      description = 'Generate an AI tour plan with hotel, food, and stop details synced directly into Manual Planner with full budget tracking.';
     }
   } else if (canonicalRoute === 'explore') {
+    pageName = 'Explore Places';
     url.searchParams.set('page', 'explore');
     if (exploreCityVal) {
       url.searchParams.set('city', exploreCityVal);
@@ -226,10 +223,12 @@ function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
       description = 'Browse temples, parks, beaches, historical spots, and viewpoints for any city and add stops directly into your tour.';
     }
   } else if (canonicalRoute === 'saved') {
+    pageName = 'Saved Trips';
     url.searchParams.set('page', 'saved');
     title = 'Saved Trips & Itineraries | DAM Tour';
     description = 'View, reopen, edit, or export your saved tour plans and travel budgets on DAM Tour.';
   } else if (canonicalRoute === 'profile') {
+    pageName = 'Account & Profile';
     url.searchParams.set('page', 'profile');
     title = 'Account & Traveller Profile | DAM Tour';
     description = 'Manage your DAM Tour account, saved trips, and traveller display preferences.';
@@ -249,6 +248,11 @@ function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
       schemaObj.name = title;
       schemaObj.url = url.toString();
       schemaObj.description = description;
+      schemaObj.mainEntityOfPage = {
+        "@type": "WebPage",
+        "@id": url.toString(),
+        "name": pageName
+      };
       schemaEl.textContent = JSON.stringify(schemaObj, null, 2);
     } catch (e) {}
   }
@@ -309,7 +313,7 @@ function applyQueryParamsToInputs(params) {
     }
     const numDays = parseInt(days, 10);
     if (numDays && $('aiDays')) {
-      $('aiDays').value = String(Math.min(7, Math.max(2, numDays)));
+      $('aiDays').value = String(Math.min(7, Math.max(1, numDays)));
     }
   }
   if (cats) {
@@ -390,7 +394,6 @@ function showScreen(id, button, targetStep = null) {
   );
 
   if (id === 'tripScreen') {
-    $('manualPlanner')?.classList.remove('hidden');
     if (targetStep && targetStep >= 1 && targetStep <= 5) {
       nextStep(targetStep, true);
     } else if (!damtourRestoringTrip) {
@@ -426,6 +429,12 @@ function switchPlannerMode(mode) {
   $('modeManualBtn')?.classList.toggle('secondary', isAI);
   if (isAI && aiPlanState) {
     setTimeout(() => renderAIRouteMap(activeAIDay), 150);
+  }
+  if (!isAI) {
+    if (aiPlanState) {
+      syncAIPlanToManualPlanner();
+    }
+    setTimeout(() => resizeMap('arrival'), 150);
   }
 }
 
@@ -474,21 +483,8 @@ function chooseCity(c) {
   generateAITripPlan();
 }
 
-function selectPlanner(which) {
-  if (which === 'ai') {
-    switchPlannerMode('ai');
-  } else {
-    switchPlannerMode('manual');
-    nextStep(1);
-  }
-}
-
-function backToModes() {
-  navigateTo('home');
-}
-
 /* =========================================================
-   AI TRIP PLANNER + WANDERLOG ROUTE VISUALIZATION
+   AI TRIP PLANNER + FULL SYNC TO MANUAL PLANNER
 ========================================================= */
 
 function toggleAICategory(btn) {
@@ -573,32 +569,11 @@ function generateAITripPlan(silent = false) {
     return;
   }
 
-  if ($('from') && !safeValue('from').trim()) $('from').value = source;
-  if ($('to')) $('to').value = dest;
-  if ($('aiSource') && !safeValue('aiSource').trim()) $('aiSource').value = source;
-  if ($('aiDestination')) $('aiDestination').value = dest;
-
-  const daySelect = $('days');
-  if (daySelect) {
-    const opt = Array.from(daySelect.options).find(o => parseInt(o.value, 10) === days || o.textContent.startsWith(days + ' '));
-    if (opt) daySelect.value = opt.value;
-  }
-
-  const peopleSelect = $('people');
-  if (peopleSelect) {
-    const pOpt = Array.from(peopleSelect.options).find(o => o.textContent.startsWith(pax + ' '));
-    if (pOpt) peopleSelect.value = pOpt.value;
-  }
-
-  if (userBudget !== null && userBudget >= 0 && $('budget')) {
-    $('budget').value = String(userBudget);
-  }
-
+  const dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
   const c1 = lookupFallbackCoords(source);
   const c2 = lookupFallbackCoords(dest);
   const distKm = (c1 && c2) ? Math.max(25, haversineKm(c1[0], c1[1], c2[0], c2[1])) : (estimatedDistanceKm || 220);
   estimatedDistanceKm = distKm;
-  if ($('routeDistance')) $('routeDistance').value = String(distKm);
 
   const outboundPerPerson = calculateSlabFarePerPerson('Train', distKm);
   const returnPerPerson = calculateSlabFarePerPerson('Train', distKm);
@@ -606,9 +581,9 @@ function generateAITripPlan(silent = false) {
 
   const nights = Math.max(1, days - 1);
   const rooms = Math.max(1, Math.ceil(pax / 2));
+  const hotelName = `${dest} Comfort Stay (${nights} Night${nights > 1 ? 's' : ''})`;
   const stayTotal = 1600 * nights * rooms;
 
-  const dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
   let activitiesAndFoodTotal = 0;
   dayPlans.forEach(dp => {
     dp.stops.forEach(st => {
@@ -628,15 +603,85 @@ function generateAITripPlan(silent = false) {
     distKm,
     outboundPerPerson,
     returnPerPerson,
+    hotelName,
     stayTotal,
     estimatedTotal,
     userBudget,
     dayPlans
   };
 
+  syncAIPlanToManualPlanner();
   activeAIDay = 1;
   renderAIPreview();
   updateDynamicSEO('trip', activeStep || 1, false);
+}
+
+function syncAIPlanToManualPlanner() {
+  if (!aiPlanState) return;
+
+  if ($('from')) $('from').value = aiPlanState.source;
+  if ($('to')) $('to').value = aiPlanState.dest;
+  if ($('routeDistance')) $('routeDistance').value = String(aiPlanState.distKm);
+
+  const peopleSelect = $('people');
+  if (peopleSelect) {
+    const pOpt = Array.from(peopleSelect.options).find(o => o.textContent.startsWith(aiPlanState.pax + ' '));
+    if (pOpt) peopleSelect.value = pOpt.value;
+  }
+
+  const daySelect = $('days');
+  if (daySelect) {
+    const dOpt = Array.from(daySelect.options).find(o => parseInt(o.value, 10) === aiPlanState.days || o.textContent.startsWith(aiPlanState.days + ' '));
+    if (dOpt) daySelect.value = dOpt.value;
+  }
+
+  if ($('actualFare')) {
+    $('actualFare').value = String(aiPlanState.outboundPerPerson);
+    userEditedOutboundFare = false;
+  }
+  if ($('returnFare')) {
+    $('returnFare').value = String(aiPlanState.returnPerPerson);
+    userEditedReturnFare = false;
+  }
+
+  if ($('selectedHotelName')) $('selectedHotelName').value = aiPlanState.hotelName;
+  if ($('hotelAmount')) $('hotelAmount').value = String(aiPlanState.stayTotal);
+  if ($('stayArea') && !safeValue('stayArea').trim()) $('stayArea').value = aiPlanState.dest;
+
+  if (aiPlanState.userBudget !== null && aiPlanState.userBudget >= 0 && $('budget')) {
+    $('budget').value = String(aiPlanState.userBudget);
+  }
+
+  if ($('dayExplore')) {
+    delete $('dayExplore').dataset.renderedDays;
+    renderDayExplore();
+
+    aiPlanState.dayPlans.forEach(dp => {
+      const list = $('day-list-' + dp.day);
+      if (!list) return;
+      list.innerHTML = '';
+      dp.stops.forEach((st, idx) => {
+        appendSavedPlace(dp.day, {
+          name: st.name,
+          lat: st.lat,
+          lon: st.lon,
+          formatted: aiPlanState.dest
+        }, st.time);
+
+        const cards = list.querySelectorAll('.saved-place');
+        const card = cards[cards.length - 1];
+        if (card) {
+          const foodInput = card.querySelector('.food-input');
+          if (foodInput) foodInput.value = String(st.foodPerPerson || 0);
+
+          const localAmt = card.querySelector('.local-amount');
+          if (localAmt && idx > 0) localAmt.value = String(st.localTravelTotal || 0);
+        }
+      });
+    });
+  }
+
+  updateAmountPreviews();
 }
 
 function renderAIPreview() {
@@ -648,20 +693,20 @@ function renderAIPreview() {
 
   panel.classList.remove('hidden');
 
-  const { estimatedTotal, userBudget, pax, days, dest, source, distKm, startDate } = aiPlanState;
+  const { estimatedTotal, userBudget, pax, days, dest, source, distKm, startDate, hotelName, stayTotal } = aiPlanState;
 
   if (userBudget !== null && userBudget > 0) {
     const diff = userBudget - estimatedTotal;
     if (diff >= 0) {
       banner.className = 'ai-budget-banner ai-budget-ok';
-      banner.textContent = `Estimated Total: ${money(estimatedTotal)} vs Budget ${money(userBudget)} · Remaining savings: ${money(diff)} (${pax} pax, ${days} days${startDate ? ', starts ' + startDate : ''})`;
+      banner.textContent = `Estimated Total: ${money(estimatedTotal)} (Stay: ${money(stayTotal)} · ${hotelName}) vs Budget ${money(userBudget)} · Remaining: ${money(diff)} (${pax} pax, ${days} days${startDate ? ', ' + startDate : ''})`;
     } else {
       banner.className = 'ai-budget-banner ai-budget-over';
-      banner.textContent = `Estimated Total: ${money(estimatedTotal)} vs Budget ${money(userBudget)} · Extra budget needed: ${money(Math.abs(diff))} (${source} → ${dest}, ~${distKm} km)`;
+      banner.textContent = `Estimated Total: ${money(estimatedTotal)} (Stay: ${money(stayTotal)}) vs Budget ${money(userBudget)} · Extra needed: ${money(Math.abs(diff))} (${source} → ${dest}, ~${distKm} km)`;
     }
   } else {
     banner.className = 'ai-budget-banner ai-budget-info';
-    banner.textContent = `No budget entered — AI Estimated Total: ${money(estimatedTotal)} for ${pax} traveller(s), ${days} day(s) (${source} → ${dest}, ~${distKm} km)`;
+    banner.textContent = `AI Estimated Total: ${money(estimatedTotal)} · Hotel: ${money(stayTotal)} (${hotelName}) for ${pax} traveller(s), ${days} day(s) (${source} → ${dest}, ~${distKm} km)`;
   }
 
   tabsEl.innerHTML = aiPlanState.dayPlans.map(dp =>
@@ -693,7 +738,7 @@ function renderAIDayStops(dayNum) {
     `<div class="ai-stop-row">
       <div>
         <strong>${idx + 1}. ${esc(st.name)}</strong>
-        <div class="muted" style="font-size:12px">${esc(st.time)} &middot; ${esc(st.category)} &middot; Est. ${money((st.entryPerPerson + st.foodPerPerson) * aiPlanState.pax + st.localTravelTotal)}</div>
+        <div class="muted" style="font-size:12px">${esc(st.time)} &middot; ${esc(st.category)} &middot; Food ${money(st.foodPerPerson)}/pax &middot; Est. ${money((st.entryPerPerson + st.foodPerPerson) * aiPlanState.pax + st.localTravelTotal)}</div>
       </div>
       <span class="badge">${esc(st.time)}</span>
     </div>`
@@ -732,46 +777,9 @@ function pushAIToManualPlanner(targetStep = 4) {
     generateAITripPlan();
     if (!aiPlanState) return;
   }
-
-  if ($('from')) $('from').value = aiPlanState.source;
-  if ($('to')) $('to').value = aiPlanState.dest;
-  if ($('routeDistance')) $('routeDistance').value = String(aiPlanState.distKm);
-  if ($('actualFare')) {
-    $('actualFare').value = String(aiPlanState.outboundPerPerson);
-    userEditedOutboundFare = false;
-  }
-  if ($('returnFare')) {
-    $('returnFare').value = String(aiPlanState.returnPerPerson);
-    userEditedReturnFare = false;
-  }
-  if ($('hotelAmount') && !safeValue('hotelAmount').trim()) {
-    $('hotelAmount').value = String(aiPlanState.stayTotal);
-  }
-  if (aiPlanState.userBudget !== null && aiPlanState.userBudget >= 0 && $('budget')) {
-    $('budget').value = String(aiPlanState.userBudget);
-  }
-
+  syncAIPlanToManualPlanner();
   switchPlannerMode('manual');
   nextStep(targetStep);
-
-  delete $('dayExplore').dataset.renderedDays;
-  renderDayExplore();
-
-  aiPlanState.dayPlans.forEach(dp => {
-    const list = $('day-list-' + dp.day);
-    if (!list) return;
-    list.innerHTML = '';
-    dp.stops.forEach(st => {
-      appendSavedPlace(dp.day, {
-        name: st.name,
-        lat: st.lat,
-        lon: st.lon,
-        formatted: aiPlanState.dest
-      }, st.time);
-    });
-  });
-
-  updateAmountPreviews();
 }
 
 const CITY_COORDS_FALLBACK = {
@@ -1518,9 +1526,10 @@ function updateAmountPreviews() {
   if (hotel && hp) {
     let v = Number(hotel.value) || 0;
     let nights = Math.max(1, tripDaysCount() - 1);
+    let stayName = safeValue('selectedHotelName').trim();
 
     hp.textContent = v > 0
-      ? `Full-stay hotel total: ${money(v)} (${nights} night(s) / stay).`
+      ? `Full-stay hotel total: ${money(v)} (${nights} night(s)${stayName ? ' · ' + stayName : ''}).`
       : 'Select a hotel above or enter full-stay bill.';
   }
 
@@ -1699,8 +1708,7 @@ function loadProfile() {
 
   try {
     n = damtourFormatName(
-      localStorage.getItem('damtour_profile_name') ||
-      localStorage.getItem('tripmate_profile_name') || ''
+      localStorage.getItem('damtour_profile_name') || ''
     );
   } catch (e) {}
 
@@ -2222,6 +2230,7 @@ function initializePlannerListeners() {
     'returnFare',
     'returnPeople',
     'hotelAmount',
+    'selectedHotelName',
     'expense-amount',
     'people',
     'mode',
@@ -2684,27 +2693,6 @@ async function loadSavedTrip(id) {
     damtourRestoreTrip(trip.trip_data);
   } catch (e) {
     alert(e.message || 'Could not open this trip.');
-  }
-}
-
-async function updateSavedTrip(id) {
-  try {
-    const sb = damtourGetClient();
-    const payload = damtourCollectTrip();
-    const title = `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'My destination'}`;
-
-    const { error } = await sb.rpc('save_trip_with_limit', {
-      p_trip_id: id,
-      p_title: title,
-      p_trip_data: payload
-    });
-
-    if (error) throw error;
-
-    await damtourLoadHistory();
-    alert('Trip changes updated.');
-  } catch (e) {
-    alert(e.message || 'Could not update trip.');
   }
 }
 
