@@ -6,27 +6,62 @@
 <meta name="google-site-verification" content="4jANYBCIl2vX143Kt74s06eidRjYAhOzIpwIrCvCO74">
 <meta name="google-site-verification" content="NUE6mzMbRNo8ChQ5oeGEDM_eQusU5oUNQpBNlcMOheg">
 
-<title id="metaTitle">DAM Tour – Smart Tour &amp; Budget Planner</title>
-<meta id="metaDescription" name="description" content="Plan day-by-day tours, compare travel modes, map nearby hotels and attractions, and estimate your full trip budget with DAM Tour.">
+<title id="metaTitle">DAM Tour – India AI Trip Planner, Day-Wise Itinerary &amp; Budget Studio</title>
+<meta id="metaDescription" name="description" content="Plan day-by-day India tours with AI or Manual Planner, compare train, bus, flight &amp; fuel fares, map nearby hotels and tourist places, and estimate your full trip budget on DAM Tour.">
+<meta id="metaKeywords" name="keywords" content="DAM Tour, India trip planner, AI tour planner, day wise itinerary, travel budget calculator, hotel map planner, Hyderabad tour, Goa trip budget, Visakhapatnam itinerary">
 <link id="canonicalLink" rel="canonical" href="https://www.damtour.online/">
-<meta name="robots" content="index, follow">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
 <meta name="theme-color" content="#1e3a34">
 
 <meta property="og:site_name" content="DAM Tour">
 <meta id="ogUrl" property="og:url" content="https://www.damtour.online/">
-<meta id="ogTitle" property="og:title" content="DAM Tour – Smart Tour &amp; Budget Planner">
-<meta id="ogDescription" property="og:description" content="Plan day-by-day tours, compare travel modes, map nearby hotels and attractions, and estimate your full trip budget with DAM Tour.">
+<meta id="ogTitle" property="og:title" content="DAM Tour – India AI Trip Planner, Day-Wise Itinerary &amp; Budget Studio">
+<meta id="ogDescription" property="og:description" content="Plan day-by-day India tours with AI or Manual Planner, compare travel fares, map nearby hotels &amp; attractions, and calculate exact trip budgets.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=1200&q=80">
 
+<!-- Structured Data for Google Search Bots -->
 <script id="seoSchema" type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "DAM Tour",
-  "url": "https://www.damtour.online/",
-  "description": "Smart India Tour & Budget Planner for day-wise itineraries, travel fare comparison, and hotel mapping.",
-  "applicationCategory": "TravelApplication",
-  "operatingSystem": "All"
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://www.damtour.online/#webapp",
+      "name": "DAM Tour",
+      "url": "https://www.damtour.online/",
+      "description": "Smart India AI & Manual Tour Planner for day-wise itineraries, travel fare comparison, hotel mapping, and real-time budget calculation.",
+      "applicationCategory": "TravelApplication",
+      "operatingSystem": "All",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "INR"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://www.damtour.online/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How does DAM Tour calculate trip budgets?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "DAM Tour calculates outbound and return fares for train, bus, flight, or self-drive fuel plus tolls, full-stay hotel costs, per-person meal estimates, and local stop-to-stop transport in Indian Rupees."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I edit an AI generated itinerary in the Manual Planner?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Every AI-generated tour syncs its hotel stay estimate, meal amounts, local rides, and day-wise stops directly into the Manual Planner for full customization."
+          }
+        }
+      ]
+    }
+  ]
 }
 </script>
 
@@ -34,21 +69,6 @@
 <link rel="apple-touch-icon" href="/dam-tour-favicon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<style>
-  .ai-planner-box { border: 1px solid rgba(30,58,52,.18); background: var(--surface, #fff); border-radius: 16px; padding: 18px; margin-bottom: 18px; }
-  .ai-chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .ai-chip { padding: 8px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 13px; }
-  .ai-chip.active { background: #1e3a34; color: #fff; border-color: #1e3a34; }
-  .ai-day-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-  .ai-day-tab { padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; font-weight: 600; font-size: 13px; }
-  .ai-day-tab.active { background: #1e3a34; color: #fff; border-color: #1e3a34; }
-  .ai-stop-row { padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-  .ai-budget-banner { padding: 12px 14px; border-radius: 12px; margin: 12px 0; font-weight: 600; }
-  .ai-budget-ok { background: #ecfdf3; color: #157347; border: 1px solid #abefc6; }
-  .ai-budget-over { background: #fef3f2; color: #b42318; border: 1px solid #fecdca; }
-  .ai-budget-info { background: #eff8ff; color: #175cd3; border: 1px solid #b2ddff; }
-  .planner-mode-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-</style>
 </head>
 
 <body>
@@ -68,10 +88,10 @@
 
   <div class="header-actions">
     <button type="button" class="header-pill" onclick="openAIPlanner()">
-      &#10024; AI Trip Planner
+      &#10024; AI Planner
     </button>
-    <button type="button" class="header-pill" onclick="navigateTo('trip', 1)">
-      + New Tour
+    <button type="button" class="header-pill" onclick="openManualPlanner(1)">
+      + Manual Plan
     </button>
     <button class="menu-toggle" id="menuToggle"
       type="button"
@@ -99,7 +119,12 @@
       onclick="closeMenu()" aria-label="Close menu">&times;</button>
   </div>
 
-  <div class="menu-links">
+  <nav class="menu-links" aria-label="Drawer pages">
+    <button type="button" onclick="menuNavigate('home')">
+      <span class="menu-ico" aria-hidden="true">&#127968;</span>
+      <span>Home Overview</span>
+    </button>
+
     <button type="button" onclick="menuNavigate('ai')">
       <span class="menu-ico" aria-hidden="true">&#10024;</span>
       <span>AI Trip Planner</span>
@@ -109,7 +134,7 @@
       <span class="menu-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
       </span>
-      <span>5-Step Tour Planner</span>
+      <span>Manual Planner</span>
     </button>
 
     <button type="button" onclick="menuNavigate('explore')">
@@ -139,7 +164,7 @@
       </span>
       <span>Sign In</span>
     </button>
-  </div>
+  </nav>
 
   <div class="menu-bottom">
     <button type="button" id="menuLogout"
@@ -151,57 +176,78 @@
   </div>
 </aside>
 
-<!-- HOME SCREEN -->
-<section id="homeScreen" class="screen active">
-  <header class="hero-editorial">
-    <span class="eyebrow">India Tour &amp; Expense Planner</span>
-    <h1>Build a clear day-by-day tour before you step out.</h1>
-    <p>Enter a city, pick your travel mode, check nearby stays and spots on the map, and see your real trip budget in minutes.</p>
+<main id="mainContent">
 
-    <div class="quick-start-bar">
-      <div class="quick-input-wrap">
-        <label for="homeDestination" class="sr-only">Destination city</label>
-        <input id="homeDestination" placeholder="Where are you heading? (e.g. Chennai, Goa, Ooty)">
+<!-- HOME SCREEN -->
+<section id="homeScreen" class="screen active" aria-label="Home">
+  <header class="hero-editorial visual-hero">
+    <div class="hero-content-col">
+      <span class="eyebrow">India AI &amp; Manual Tour Studio</span>
+      <h1>Build a clear day-by-day tour before you step out.</h1>
+      <p>Generate an instant AI itinerary with mapped routes or fine-tune every fare, hotel stay, meal, and local stop in the Manual Planner.</p>
+
+      <div class="quick-start-bar">
+        <div class="quick-input-wrap">
+          <label for="homeDestination" class="sr-only">Destination city</label>
+          <input id="homeDestination" placeholder="Where are you heading? (e.g. Visakhapatnam, Goa, Ooty)">
+        </div>
+        <button type="button" class="primary" onclick="startAIFromHome()">&#10024; AI Plan</button>
+        <button type="button" class="secondary" onclick="startFromHome()">Manual Plan &rarr;</button>
       </div>
-      <button type="button" class="primary" onclick="startFromHome()">Build Itinerary &rarr;</button>
-      <button type="button" class="secondary" onclick="startAIFromHome()">&#10024; AI Plan</button>
+
+      <div class="hero-highlights">
+        <div class="hero-pill-item">
+          <strong>AI + Manual Sync</strong>
+          <span>Zero budget mismatch</span>
+        </div>
+        <div class="hero-pill-item">
+          <strong>Fare + Fuel Math</strong>
+          <span>Train, bus, flight &amp; road</span>
+        </div>
+        <div class="hero-pill-item">
+          <strong>Live Map &amp; PDF</strong>
+          <span>Save trips or print plan</span>
+        </div>
+      </div>
     </div>
 
-    <div class="hero-highlights">
-      <div class="hero-pill-item">
-        <strong>Day-wise stops</strong>
-        <span>Morning to night flow</span>
+    <div class="hero-visual-mosaic" aria-hidden="true">
+      <div class="mosaic-card mosaic-main">
+        <img src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" alt="Coastal beach destination">
+        <span class="mosaic-tag">Coast &amp; Leisure</span>
       </div>
-      <div class="hero-pill-item">
-        <strong>Fare + fuel math</strong>
-        <span>Per-person &amp; road totals</span>
-      </div>
-      <div class="hero-pill-item">
-        <strong>Live map &amp; PDF</strong>
-        <span>Save trips or print plan</span>
+      <div class="mosaic-stack">
+        <div class="mosaic-card">
+          <img src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=500&q=75" alt="Heritage temple architecture">
+          <span class="mosaic-tag">Temples</span>
+        </div>
+        <div class="mosaic-card">
+          <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=75" alt="Misty hills and nature">
+          <span class="mosaic-tag">Hill Stations</span>
+        </div>
       </div>
     </div>
   </header>
 
   <div class="section-head">
-    <h2>Popular destinations</h2>
-    <p>Tap a city to load it into your tour planner</p>
+    <h2>Popular Indian destinations</h2>
+    <p>Tap any city to auto-generate a day-wise route map and budget estimate</p>
   </div>
 
   <div class="destinations">
+    <article class="dest" onclick="chooseCity('Visakhapatnam')">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1621996659490-3275b4d0d951?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=75'" alt="Visakhapatnam RK Beach and hills">
+      <div class="dest-info">
+        <strong>Visakhapatnam</strong>
+        <small>Beaches, Araku hills &amp; temples</small>
+      </div>
+    </article>
+
     <article class="dest" onclick="chooseCity('Chennai')">
       <img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Chennai Kapaleeshwarar Temple">
       <div class="dest-info">
         <strong>Chennai</strong>
-        <small>Heritage temples &amp; coast</small>
-      </div>
-    </article>
-
-    <article class="dest" onclick="chooseCity('Mumbai')">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Mumbai Gateway of India">
-      <div class="dest-info">
-        <strong>Mumbai</strong>
-        <small>Promenade, streets &amp; bays</small>
+        <small>Heritage temples &amp; Marina coast</small>
       </div>
     </article>
 
@@ -209,68 +255,85 @@
       <img loading="lazy" src="https://images.unsplash.com/photo-1566552881560-0be862a7c445?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=600&q=75'" alt="Hyderabad Charminar">
       <div class="dest-info">
         <strong>Hyderabad</strong>
-        <small>Old city, lakes &amp; food</small>
+        <small>Old city, forts &amp; culinary trails</small>
       </div>
     </article>
 
-    <article class="dest" onclick="chooseCity('Bengaluru')">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Bengaluru city">
+    <article class="dest" onclick="chooseCity('Goa')">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Goa palm coastline">
       <div class="dest-info">
-        <strong>Bengaluru</strong>
-        <small>Parks, cafes &amp; weekend escapes</small>
+        <strong>Goa</strong>
+        <small>Beaches, forts &amp; coastal stays</small>
       </div>
     </article>
   </div>
 
   <div class="section-head">
     <h2>How a tour comes together</h2>
-    <p>Five focused steps with zero clutter</p>
+    <p>Unified AI and Manual Planner workflow with transparent rupee totals</p>
   </div>
 
   <div class="feature-grid">
     <div class="feature-tile">
-      <span class="tile-num">01</span>
-      <h3>Route &amp; fare</h3>
-      <p>Pick train, bus, flight, or self-drive with fuel &amp; toll calculation plus return trip totals.</p>
+      <img class="tile-thumb" loading="lazy" src="https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&w=500&q=70" alt="Train and road travel">
+      <div class="tile-body">
+        <span class="tile-num">01 &middot; ROUTE &amp; FARE</span>
+        <h3>Outbound &amp; return math</h3>
+        <p>Auto-calculates distance slabs for train, bus, flight, or self-drive fuel and round-trip tolls.</p>
+      </div>
     </div>
     <div class="feature-tile">
-      <span class="tile-num">02</span>
-      <h3>Stay &amp; nearby food</h3>
-      <p>Check hotels and restaurants on the map around your arrival point or preferred stay area.</p>
+      <img class="tile-thumb" loading="lazy" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=500&q=70" alt="Hotel stay">
+      <div class="tile-body">
+        <span class="tile-num">02 &middot; STAY &amp; FOOD</span>
+        <h3>Verified hotels &amp; dining</h3>
+        <p>Inspect hotels near your arrival point on the map and sync stay bills directly into your budget.</p>
+      </div>
     </div>
     <div class="feature-tile">
-      <span class="tile-num">03</span>
-      <h3>Day-by-day schedule</h3>
-      <p>Assign places to Morning, Afternoon, Evening, or Night and add inter-stop local travel costs.</p>
+      <img class="tile-thumb" loading="lazy" src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=500&q=70" alt="Historical landmark">
+      <div class="tile-body">
+        <span class="tile-num">03 &middot; DAY-WISE STOPS</span>
+        <h3>Morning to night flow</h3>
+        <p>Organize stops by slot with per-person food costs and auto/metro ride estimates between spots.</p>
+      </div>
     </div>
     <div class="feature-tile">
-      <span class="tile-num">04</span>
-      <h3>Budget &amp; PDF export</h3>
-      <p>Compare your total estimate against your budget, save to your account, or print as PDF.</p>
+      <img class="tile-thumb" loading="lazy" src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=500&q=70" alt="Budget breakdown">
+      <div class="tile-body">
+        <span class="tile-num">04 &middot; SYNC &amp; EXPORT</span>
+        <h3>Live budget &amp; PDF sheet</h3>
+        <p>Track remaining balance in real time, save up to 3 tours to your account, or export a clean PDF.</p>
+      </div>
     </div>
   </div>
 
-  <footer>DAM Tour &middot; Practical tour &amp; budget planning for travellers</footer>
+  <footer>DAM Tour &middot; Practical tour &amp; budget planning for Indian travellers</footer>
 </section>
 
 <!-- TRIP PLANNER -->
-<section id="tripScreen" class="screen">
+<section id="tripScreen" class="screen" aria-label="Tour Planner">
   <div class="section-head">
-    <h2>Tour Planner</h2>
-    <p>Generate a smart day-wise itinerary with AI or build step-by-step in the 5-step planner.</p>
+    <h2 id="plannerMainHeading">Tour Planner</h2>
+    <p>Generate a day-wise route with AI or customize every stop, stay, and fare in the Manual Planner.</p>
   </div>
 
-  <div class="planner-mode-bar">
+  <div class="planner-mode-bar" role="tablist" aria-label="Planner mode">
     <button type="button" id="modeAiBtn" class="primary" onclick="switchPlannerMode('ai')">&#10024; AI Trip Planner</button>
-    <button type="button" id="modeManualBtn" class="secondary" onclick="switchPlannerMode('manual')">5-Step Manual Planner</button>
+    <button type="button" id="modeManualBtn" class="secondary" onclick="switchPlannerMode('manual')">Manual Planner</button>
   </div>
 
   <!-- AI TRIP PLANNER + WANDERLOG STYLE DAY MAP PREVIEW -->
   <div id="aiPlannerSection" class="ai-planner-box">
-    <h3>Smart AI Trip Generator</h3>
-    <p class="muted">Enter source, destination, start date, travellers, pick up to 5 categories, and optional budget. Then edit directly in the 5-step planner anytime.</p>
+    <div class="ai-header-strip">
+      <div>
+        <span class="eyebrow">Smart Route Engine</span>
+        <h3 style="margin-top:8px">AI Trip Generator</h3>
+        <p class="muted" style="margin-bottom:0">Pick your route, dates, travellers, and interests. Every stay, meal, ride, and stop syncs cleanly into the Manual Planner.</p>
+      </div>
+    </div>
 
-    <div class="grid">
+    <div class="grid" style="margin-top:14px">
       <div class="field">
         <label for="aiSource">SOURCE CITY</label>
         <input id="aiSource" placeholder="e.g. Hyderabad, Vijayawada">
@@ -297,6 +360,7 @@
       <div class="field">
         <label for="aiDays">DURATION (DAYS)</label>
         <select id="aiDays">
+          <option value="1">1 day (Weekend quick)</option>
           <option value="2">2 days</option>
           <option value="3" selected>3 days</option>
           <option value="4">4 days</option>
@@ -311,42 +375,54 @@
       </div>
     </div>
 
-    <div class="field" style="margin-top:12px">
+    <div class="field" style="margin-top:8px">
       <label>PICK UP TO 5 CATEGORIES (OPTIONAL)</label>
       <div id="aiCategoryChips" class="ai-chip-grid">
-        <button type="button" class="ai-chip active" data-cat="Temples" onclick="toggleAICategory(this)">Temples</button>
-        <button type="button" class="ai-chip active" data-cat="Nature & Waterfalls" onclick="toggleAICategory(this)">Nature &amp; Waterfalls</button>
-        <button type="button" class="ai-chip active" data-cat="Historical Places" onclick="toggleAICategory(this)">Historical Places</button>
-        <button type="button" class="ai-chip" data-cat="Beaches" onclick="toggleAICategory(this)">Beaches</button>
-        <button type="button" class="ai-chip" data-cat="Parks" onclick="toggleAICategory(this)">Parks</button>
-        <button type="button" class="ai-chip" data-cat="Malls" onclick="toggleAICategory(this)">Malls</button>
-        <button type="button" class="ai-chip" data-cat="Amusement & Water Parks" onclick="toggleAICategory(this)">Amusement &amp; Water Parks</button>
+        <button type="button" class="ai-chip active" data-cat="Temples" onclick="toggleAICategory(this)">&#128725; Temples</button>
+        <button type="button" class="ai-chip active" data-cat="Nature & Waterfalls" onclick="toggleAICategory(this)">&#127966; Nature &amp; Waterfalls</button>
+        <button type="button" class="ai-chip active" data-cat="Historical Places" onclick="toggleAICategory(this)">&#127963; Historical Places</button>
+        <button type="button" class="ai-chip" data-cat="Beaches" onclick="toggleAICategory(this)">&#127958; Beaches</button>
+        <button type="button" class="ai-chip" data-cat="Parks" onclick="toggleAICategory(this)">&#127795; Parks</button>
+        <button type="button" class="ai-chip" data-cat="Malls" onclick="toggleAICategory(this)">&#128717; Malls</button>
+        <button type="button" class="ai-chip" data-cat="Amusement & Water Parks" onclick="toggleAICategory(this)">&#127905; Amusement &amp; Water Parks</button>
       </div>
     </div>
 
     <div class="actions" style="margin-top:14px">
-      <button type="button" onclick="generateAITripPlan()">Generate AI Tour Plan</button>
-      <button type="button" class="secondary" onclick="pushAIToManualPlanner(1)">Edit in 5-Step Planner &rarr;</button>
+      <button type="button" onclick="generateAITripPlan()">&#10024; Generate AI Tour Plan</button>
+      <button type="button" class="secondary" onclick="pushAIToManualPlanner(1)">Edit in Manual Planner &rarr;</button>
     </div>
 
-    <div id="aiResultPanel" class="hidden" style="margin-top:16px">
+    <div id="aiResultPanel" class="hidden" style="margin-top:18px">
       <div id="aiBudgetBanner" class="ai-budget-banner ai-budget-info"></div>
+      <div id="aiCostBreakdownStrip" class="ai-cost-strip"></div>
       <div id="aiDayTabs" class="ai-day-tabs"></div>
       <div id="aiDayStops"></div>
       <div id="aiRouteMap" class="map-view" role="region" aria-label="AI day-wise route map"></div>
-      <div class="actions" style="margin-top:12px">
-        <button type="button" onclick="pushAIToManualPlanner(4)">Open Full Itinerary &amp; Budget in 5-Step Planner</button>
+      <div class="actions" style="margin-top:14px">
+        <button type="button" onclick="pushAIToManualPlanner(5)">Open Exact Budget &amp; Edit in Manual Planner &rarr;</button>
+        <button type="button" class="secondary" onclick="pushAIToManualPlanner(4)">Customize Day Stops</button>
       </div>
     </div>
   </div>
 
-  <div id="manualPlanner">
-    <div class="stepbar" id="stepbar">
-      <div class="step active" onclick="nextStep(1)"><b>1</b>Basics</div>
-      <div class="step" onclick="nextStep(2)"><b>2</b>Travel</div>
-      <div class="step" onclick="nextStep(3)"><b>3</b>Stay</div>
-      <div class="step" onclick="nextStep(4)"><b>4</b>Itinerary</div>
-      <div class="step" onclick="nextStep(5)"><b>5</b>Estimate</div>
+  <!-- MANUAL PLANNER -->
+  <div id="manualPlanner" class="hidden">
+    <!-- REAL-TIME LIVE BUDGET PILL -->
+    <div id="liveBudgetPill" class="live-budget-pill" aria-live="polite">
+      <div class="live-pill-left">
+        <span class="live-pill-dot"></span>
+        <span id="livePillSummary">Live Estimate: ₹0</span>
+      </div>
+      <span id="livePillPerPerson" class="live-pill-tag">₹0 / person</span>
+    </div>
+
+    <div class="stepbar" id="stepbar" aria-label="Manual Planner Sections">
+      <button type="button" class="step active" onclick="nextStep(1)"><b>1</b>Basics</button>
+      <button type="button" class="step" onclick="nextStep(2)"><b>2</b>Travel</button>
+      <button type="button" class="step" onclick="nextStep(3)"><b>3</b>Stay</button>
+      <button type="button" class="step" onclick="nextStep(4)"><b>4</b>Itinerary</button>
+      <button type="button" class="step" onclick="nextStep(5)"><b>5</b>Budget</button>
     </div>
 
     <div class="card step-panel active" id="step1">
@@ -402,7 +478,7 @@
           <label for="mode">OUTBOUND MODE</label>
           <select id="mode" onchange="showTransportOptions()">
             <option value="Any / suggest best">Any / suggest best</option>
-            <option value="Train">Train (Sleeper)</option>
+            <option value="Train" selected>Train (Sleeper)</option>
             <option value="Bus">Bus (RTC / Sleeper)</option>
             <option value="Own vehicle">Own vehicle</option>
             <option value="Flight">Flight</option>
@@ -458,7 +534,7 @@
           <div class="field full">
             <label for="returnMode">RETURN MODE</label>
             <select id="returnMode" onchange="updateAmountPreviews()">
-              <option value="Train">Train (Sleeper)</option>
+              <option value="Train" selected>Train (Sleeper)</option>
               <option value="Bus">Bus (RTC / Sleeper)</option>
               <option value="Flight">Flight</option>
               <option value="Own vehicle">Own vehicle</option>
@@ -533,14 +609,14 @@
       <div id="dayExplore"></div>
 
       <div class="card expense-subcard">
-        <h3>Additional expenses</h3>
+        <h3>Additional expenses &amp; entry tickets</h3>
         <div class="expense-form">
           <input id="expense-name" placeholder="Item (e.g. Auto, Entry ticket, Snacks)">
           <select id="expense-category">
+            <option>Entry tickets</option>
             <option>Breakfast</option>
             <option>Lunch</option>
             <option>Dinner</option>
-            <option>Entry tickets</option>
             <option>Shopping</option>
             <option>Other</option>
           </select>
@@ -575,7 +651,7 @@
 </section>
 
 <!-- EXPLORE SCREEN -->
-<section id="exploreScreen" class="screen">
+<section id="exploreScreen" class="screen" aria-label="Explore Places">
   <div class="section-head">
     <h2>Explore Places</h2>
     <p>Browse categories for any city and send stops directly into a trip day.</p>
@@ -599,7 +675,7 @@
 </section>
 
 <!-- SAVED TRIPS / HISTORY SCREEN -->
-<section id="historyScreen" class="screen">
+<section id="historyScreen" class="screen" aria-label="Saved Trips">
   <div class="section-head">
     <h2>Saved Trips</h2>
     <p>Reopen, update, or remove your saved itineraries.</p>
@@ -616,7 +692,7 @@
 </section>
 
 <!-- PROFILE SCREEN -->
-<section id="profileScreen" class="screen">
+<section id="profileScreen" class="screen" aria-label="Profile and Account">
   <div class="section-head">
     <h2>Account &amp; Profile</h2>
     <p>Sign in for saved trips or set your traveller display name.</p>
@@ -683,12 +759,14 @@
 
   <div class="card">
     <h3>About DAM Tour</h3>
-    <p class="muted">DAM Tour brings together outbound/return fares, road trip fuel estimates, stay costs, day-by-day attractions, meal &amp; local ride costs, and PDF export.</p>
+    <p class="muted">DAM Tour brings together AI route planning, Manual Planner customization, outbound/return fares, road trip fuel estimates, stay costs, day-by-day attractions, meal &amp; local ride costs, and PDF export.</p>
     <div class="profile-item"><span>Platform</span><span>DAM Tour</span></div>
-    <div class="profile-item"><span>Release</span><span>1.6</span></div>
+    <div class="profile-item"><span>Release</span><span>2.0</span></div>
     <div class="profile-item"><span>Storage limit</span><span>Up to 3 trips per account</span></div>
   </div>
 </section>
+
+</main>
 </div>
 
 <!-- FLOATING DOCK NAVIGATION -->
@@ -704,7 +782,7 @@
     <span class="tab-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M10 11v5M14 11v5"/></svg>
     </span>
-    <span class="tab-label">Tour</span>
+    <span class="tab-label">Planner</span>
   </button>
 
   <button type="button" class="tab" data-screen="exploreScreen" onclick="navigateTo('explore')">
@@ -763,8 +841,9 @@ function updateMenuAuthState() {
 function menuNavigate(action) {
   closeMenu();
 
+  if (action === "home") navigateTo("home");
   if (action === "ai") openAIPlanner();
-  if (action === "trip") navigateTo("trip", 1);
+  if (action === "trip") openManualPlanner(1);
   if (action === "explore") navigateTo("explore");
   if (action === "history") navigateTo("history");
   if (action === "profile") navigateTo("profile");
