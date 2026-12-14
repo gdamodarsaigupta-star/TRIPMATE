@@ -1,19 +1,10 @@
 /* =========================================================
-   DAM TOUR 1.6 + DYNAMIC SEO ROUTING (PART 1)
-   India-focused tour & budget planner
-   Nearby maps + Day-wise planner + Distance pricing + Routing
+   DAM TOUR 1.6 + AI PLANNER + WANDERLOG ROUTE MAP + SEO ROUTER (PART 1)
 ========================================================= */
 
-// Paste your Geoapify API key between the quotes.
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
-
-// Supabase Project URL and Publishable key.
 const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
 const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
-
-/* =========================================================
-   MAIN APP STATE
-========================================================= */
 
 const $ = id => document.getElementById(id);
 const $safe = id => $(id);
@@ -30,6 +21,9 @@ let lastAutoReturnFare = null;
 let userEditedOutboundFare = false;
 let userEditedReturnFare = false;
 
+let aiPlanState = null;
+let activeAIDay = 1;
+
 const geoState = {
   maps: {},
   markers: {},
@@ -43,18 +37,14 @@ const geoState = {
 };
 
 const categoryData = {
-  "Temples": { terms: "famous temples" },
-  "Parks": { terms: "public parks and gardens" },
-  "Malls": { terms: "shopping malls" },
-  "Historical Places": { terms: "famous historical places forts monuments" },
-  "Nature & Waterfalls": { terms: "nature places waterfalls viewpoints" },
-  "Beaches": { terms: "famous beaches" },
-  "Amusement & Water Parks": { terms: "amusement parks water parks theme parks" }
+  "Temples": { terms: "famous temples", slot: "Morning", cost: 100 },
+  "Parks": { terms: "public parks and gardens", slot: "Evening", cost: 60 },
+  "Malls": { terms: "shopping malls", slot: "Evening", cost: 500 },
+  "Historical Places": { terms: "famous historical places forts monuments", slot: "Morning", cost: 150 },
+  "Nature & Waterfalls": { terms: "nature places waterfalls viewpoints", slot: "Afternoon", cost: 200 },
+  "Beaches": { terms: "famous beaches", slot: "Evening", cost: 50 },
+  "Amusement & Water Parks": { terms: "amusement parks water parks theme parks", slot: "Afternoon", cost: 900 }
 };
-
-/* =========================================================
-   COMMON HELPERS
-========================================================= */
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({
@@ -92,9 +82,7 @@ function resolveSmartStationOrStand(rawPlace, city = '') {
     if (lowerC.includes('bengaluru') || lowerC.includes('bangalore')) {
       return 'Kempegowda Bus Station Majestic, Bengaluru, Karnataka, India';
     }
-    if (c) {
-      return `${c} main RTC bus stand bus station, India`;
-    }
+    if (c) return `${c} main RTC bus stand bus station, India`;
   }
 
   if (/^(railway\s*station|train\s*station|main\s*station|junction)$/i.test(lowerP)) {
@@ -113,9 +101,7 @@ function resolveSmartStationOrStand(rawPlace, city = '') {
     if (lowerC.includes('bengaluru') || lowerC.includes('bangalore')) {
       return 'KSR Bengaluru City Junction Railway Station, Bengaluru, Karnataka, India';
     }
-    if (c) {
-      return `${c} main railway station junction, India`;
-    }
+    if (c) return `${c} main railway station junction, India`;
   }
 
   let q = p;
@@ -183,6 +169,7 @@ function damtourSyncAvatar() {
 const ROUTE_MAP = {
   home: 'homeScreen',
   trip: 'tripScreen',
+  ai: 'tripScreen',
   explore: 'exploreScreen',
   history: 'historyScreen',
   saved: 'historyScreen',
@@ -201,9 +188,10 @@ function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
   const baseOrigin = 'https://www.damtour.online';
   const url = new URL(baseOrigin + '/');
 
-  const fromVal = safeValue('from').trim();
-  const toVal = safeValue('to').trim();
+  const fromVal = (safeValue('from') || safeValue('aiSource')).trim();
+  const toVal = (safeValue('to') || safeValue('aiDestination')).trim();
   const daysVal = safeValue('days').trim();
+  const startDateVal = safeValue('aiStartDate').trim();
   const exploreCityVal = safeValue('exploreCity').trim();
 
   let title = 'DAM Tour – Smart Tour & Budget Planner';
@@ -214,17 +202,18 @@ function updateDynamicSEO(canonicalRoute, stepNum = null, skipPush = false) {
     if (fromVal) url.searchParams.set('from', fromVal);
     if (toVal) url.searchParams.set('to', toVal);
     if (daysVal) url.searchParams.set('days', daysVal.replace(/\s+/g, '-').toLowerCase());
+    if (startDateVal) url.searchParams.set('start', startDateVal);
     if (stepNum) url.searchParams.set('step', String(stepNum));
 
     if (fromVal && toVal) {
-      title = `${fromVal} to ${toVal} ${daysVal || ''} Tour Plan & Budget Estimator | DAM Tour`.replace(/\s+/g, ' ').trim();
-      description = `${fromVal} to ${toVal} ${daysVal || ''} tour itinerary, travel fare & fuel math, nearby stays, and full budget estimate on DAM Tour.`.replace(/\s+/g, ' ').trim();
+      title = `${fromVal} to ${toVal} ${daysVal || ''} AI Tour Plan & Budget | DAM Tour`.replace(/\s+/g, ' ').trim();
+      description = `${fromVal} to ${toVal} ${daysVal || ''} day-by-day itinerary, route map, travel fare & fuel math, and budget estimate on DAM Tour.`.replace(/\s+/g, ' ').trim();
     } else if (toVal) {
       title = `${toVal} Tour Itinerary & Budget Planner (${daysVal || 'Day-wise'}) | DAM Tour`;
       description = `Plan a ${daysVal || 'day-by-day'} trip to ${toVal}. Explore tourist spots, nearby hotels, local travel costs, and full budget on DAM Tour.`;
     } else {
-      title = 'Tour Planner – Day-by-Day Itinerary & Budget Estimator | DAM Tour';
-      description = 'Build a step-by-step tour plan with outbound/return fares, hotel stay costs, daily stops, and budget estimate.';
+      title = 'AI & 5-Step Tour Planner – Itinerary & Budget Estimator | DAM Tour';
+      description = 'Generate an AI day-by-day tour plan with map routes or customize in our 5-step planner with outbound/return fares and hotel stay costs.';
     }
   } else if (canonicalRoute === 'explore') {
     url.searchParams.set('page', 'explore');
@@ -286,18 +275,49 @@ function applyQueryParamsToInputs(params) {
   const from = params.get('from');
   const to = params.get('to');
   const days = params.get('days');
+  const start = params.get('start');
+  const pax = params.get('pax');
+  const budget = params.get('budget');
+  const cats = params.get('cats');
   const city = params.get('city');
   const stepParam = parseInt(params.get('step') || '', 10);
 
-  if (from && $('from')) $('from').value = from;
-  if (to && $('to')) {
-    $('to').value = to;
+  if (from) {
+    if ($('from')) $('from').value = from;
+    if ($('aiSource')) $('aiSource').value = from;
+  }
+  if (to) {
+    if ($('to')) $('to').value = to;
+    if ($('aiDestination')) $('aiDestination').value = to;
     if ($('homeDestination')) $('homeDestination').value = to;
   }
-  if (days && $('days')) {
+  if (start && $('aiStartDate')) {
+    $('aiStartDate').value = start;
+  }
+  if (pax && $('aiPax')) {
+    $('aiPax').value = pax;
+  }
+  if (budget) {
+    if ($('aiBudget')) $('aiBudget').value = budget;
+    if ($('budget')) $('budget').value = budget;
+  }
+  if (days) {
     const normalizedDays = days.replace(/-/g, ' ').toLowerCase();
-    const matchOpt = Array.from($('days').options).find(o => o.textContent.toLowerCase() === normalizedDays);
-    if (matchOpt) $('days').value = matchOpt.value;
+    if ($('days')) {
+      const matchOpt = Array.from($('days').options).find(o => o.textContent.toLowerCase() === normalizedDays);
+      if (matchOpt) $('days').value = matchOpt.value;
+    }
+    const numDays = parseInt(days, 10);
+    if (numDays && $('aiDays')) {
+      $('aiDays').value = String(Math.min(7, Math.max(2, numDays)));
+    }
+  }
+  if (cats) {
+    const chosen = cats.split(',').map(s => s.trim().toLowerCase()).slice(0, 5);
+    document.querySelectorAll('#aiCategoryChips .ai-chip').forEach(chip => {
+      const isMatch = chosen.includes((chip.dataset.cat || '').toLowerCase());
+      chip.classList.toggle('active', isMatch);
+    });
   }
   if (city && $('exploreCity')) {
     $('exploreCity').value = city;
@@ -316,6 +336,10 @@ function applyQueryParamsToInputs(params) {
   showScreen(ROUTE_MAP[route] || 'homeScreen', null, route === 'trip' ? validStep : null);
   updateDynamicSEO(route, route === 'trip' ? validStep : null, true);
 
+  if (route === 'trip' && to) {
+    switchPlannerMode('ai');
+    generateAITripPlan(true);
+  }
   if (from && to) {
     autoCalculateRouteDistance();
   }
@@ -392,33 +416,69 @@ function showScreen(id, button, targetStep = null) {
   }
 }
 
+function switchPlannerMode(mode) {
+  const isAI = mode === 'ai';
+  $('aiPlannerSection')?.classList.toggle('hidden', !isAI);
+  $('manualPlanner')?.classList.toggle('hidden', isAI);
+  $('modeAiBtn')?.classList.toggle('primary', isAI);
+  $('modeAiBtn')?.classList.toggle('secondary', !isAI);
+  $('modeManualBtn')?.classList.toggle('primary', !isAI);
+  $('modeManualBtn')?.classList.toggle('secondary', isAI);
+  if (isAI && aiPlanState) {
+    setTimeout(() => renderAIRouteMap(activeAIDay), 150);
+  }
+}
+
+function openAIPlanner() {
+  const dest = safeValue('to').trim() || safeValue('homeDestination').trim();
+  const src = safeValue('from').trim();
+  if (dest && $('aiDestination')) $('aiDestination').value = dest;
+  if (src && $('aiSource')) $('aiSource').value = src;
+  navigateTo('trip', 1);
+  switchPlannerMode('ai');
+}
+
 function startFromHome() {
   let v = safeValue('homeDestination').trim();
-
   if (!v) {
     alert('Please enter a destination.');
     return;
   }
-
   $('to').value = v;
+  if ($('aiDestination')) $('aiDestination').value = v;
   activeStep = 1;
   navigateTo('trip', 1);
+  switchPlannerMode('manual');
   autoCalculateRouteDistance();
+}
+
+function startAIFromHome() {
+  let v = safeValue('homeDestination').trim();
+  if (v) {
+    if ($('to')) $('to').value = v;
+    if ($('aiDestination')) $('aiDestination').value = v;
+  }
+  navigateTo('trip', 1);
+  switchPlannerMode('ai');
+  if (v) generateAITripPlan();
 }
 
 function chooseCity(c) {
   if ($('homeDestination')) $('homeDestination').value = c;
   if ($('to')) $('to').value = c;
-
+  if ($('aiDestination')) $('aiDestination').value = c;
   activeStep = 1;
   navigateTo('trip', 1);
+  switchPlannerMode('ai');
   autoCalculateRouteDistance();
+  generateAITripPlan();
 }
 
 function selectPlanner(which) {
-  $('manualPlanner')?.classList.remove('hidden');
-
-  if (which === 'manual') {
+  if (which === 'ai') {
+    switchPlannerMode('ai');
+  } else {
+    switchPlannerMode('manual');
     nextStep(1);
   }
 }
@@ -428,8 +488,291 @@ function backToModes() {
 }
 
 /* =========================================================
-   DISTANCE & SLAB PRICING ENGINE
+   AI TRIP PLANNER + WANDERLOG ROUTE VISUALIZATION
 ========================================================= */
+
+function toggleAICategory(btn) {
+  if (!btn) return;
+  const activeChips = Array.from(document.querySelectorAll('#aiCategoryChips .ai-chip.active'));
+  if (!btn.classList.contains('active') && activeChips.length >= 5) {
+    alert('You can pick up to 5 categories at a time.');
+    return;
+  }
+  btn.classList.toggle('active');
+}
+
+function getSelectedAICategories() {
+  const chosen = Array.from(document.querySelectorAll('#aiCategoryChips .ai-chip.active'))
+    .map(b => b.dataset.cat)
+    .filter(Boolean);
+  return chosen.length ? chosen.slice(0, 5) : ['Temples', 'Nature & Waterfalls', 'Historical Places'];
+}
+
+function formatDayDate(startDateStr, dayOffset) {
+  if (!startDateStr) return '';
+  const d = new Date(startDateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return '';
+  d.setDate(d.getDate() + (dayOffset - 1));
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) {
+  const baseCoords = lookupFallbackCoords(dest) || [17.3850, 78.4867];
+  const slots = ['Morning', 'Afternoon', 'Evening'];
+  const dayPlans = [];
+
+  for (let d = 1; d <= days; d++) {
+    const stops = [];
+    for (let s = 0; s < 3; s++) {
+      const cat = cats[(d + s - 1) % cats.length] || 'Historical Places';
+      const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
+      const angle = ((d * 3 + s) * 0.75);
+      const radiusDeg = 0.015 + (s * 0.008);
+      const lat = Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5));
+      const lon = Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5));
+
+      const stopName =
+        d === 1 && s === 0 ? `${dest} Arrival & Local Breakfast Walk` :
+        cat === 'Temples' ? `Famous Temple in ${dest} (Stop ${d}.${s + 1})` :
+        `${dest} ${cat} Highlight ${d}.${s + 1}`;
+
+      stops.push({
+        name: stopName,
+        category: cat,
+        time: slots[s] || meta.slot,
+        lat,
+        lon,
+        entryPerPerson: meta.cost,
+        foodPerPerson: s === 1 ? 180 : 120,
+        localTravelTotal: s === 0 ? 0 : 120
+      });
+    }
+
+    dayPlans.push({
+      day: d,
+      dateLabel: formatDayDate(startDateStr, d),
+      stops
+    });
+  }
+
+  return dayPlans;
+}
+
+function generateAITripPlan(silent = false) {
+  const source = safeValue('aiSource').trim() || safeValue('from').trim() || 'Hyderabad';
+  const dest = safeValue('aiDestination').trim() || safeValue('to').trim();
+  const startDate = safeValue('aiStartDate').trim();
+  const pax = Math.max(1, parseInt(safeValue('aiPax'), 10) || 2);
+  const days = Math.max(1, parseInt(safeValue('aiDays'), 10) || 3);
+  const cats = getSelectedAICategories();
+  const userBudgetRaw = safeValue('aiBudget').trim();
+  const userBudget = userBudgetRaw !== '' ? Number(userBudgetRaw) : null;
+
+  if (!dest) {
+    if (!silent) alert('Please enter a destination city.');
+    return;
+  }
+
+  if ($('from') && !safeValue('from').trim()) $('from').value = source;
+  if ($('to')) $('to').value = dest;
+  if ($('aiSource') && !safeValue('aiSource').trim()) $('aiSource').value = source;
+  if ($('aiDestination')) $('aiDestination').value = dest;
+
+  const daySelect = $('days');
+  if (daySelect) {
+    const opt = Array.from(daySelect.options).find(o => parseInt(o.value, 10) === days || o.textContent.startsWith(days + ' '));
+    if (opt) daySelect.value = opt.value;
+  }
+
+  const peopleSelect = $('people');
+  if (peopleSelect) {
+    const pOpt = Array.from(peopleSelect.options).find(o => o.textContent.startsWith(pax + ' '));
+    if (pOpt) peopleSelect.value = pOpt.value;
+  }
+
+  if (userBudget !== null && userBudget >= 0 && $('budget')) {
+    $('budget').value = String(userBudget);
+  }
+
+  const c1 = lookupFallbackCoords(source);
+  const c2 = lookupFallbackCoords(dest);
+  const distKm = (c1 && c2) ? Math.max(25, haversineKm(c1[0], c1[1], c2[0], c2[1])) : (estimatedDistanceKm || 220);
+  estimatedDistanceKm = distKm;
+  if ($('routeDistance')) $('routeDistance').value = String(distKm);
+
+  const outboundPerPerson = calculateSlabFarePerPerson('Train', distKm);
+  const returnPerPerson = calculateSlabFarePerPerson('Train', distKm);
+  const travelTotal = (outboundPerPerson + returnPerPerson) * pax;
+
+  const nights = Math.max(1, days - 1);
+  const rooms = Math.max(1, Math.ceil(pax / 2));
+  const stayTotal = 1600 * nights * rooms;
+
+  const dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
+  let activitiesAndFoodTotal = 0;
+  dayPlans.forEach(dp => {
+    dp.stops.forEach(st => {
+      activitiesAndFoodTotal += ((st.entryPerPerson + st.foodPerPerson) * pax) + st.localTravelTotal;
+    });
+  });
+
+  const estimatedTotal = Math.round(travelTotal + stayTotal + activitiesAndFoodTotal);
+
+  aiPlanState = {
+    source,
+    dest,
+    startDate,
+    pax,
+    days,
+    cats,
+    distKm,
+    outboundPerPerson,
+    returnPerPerson,
+    stayTotal,
+    estimatedTotal,
+    userBudget,
+    dayPlans
+  };
+
+  activeAIDay = 1;
+  renderAIPreview();
+  updateDynamicSEO('trip', activeStep || 1, false);
+}
+
+function renderAIPreview() {
+  if (!aiPlanState) return;
+  const panel = $('aiResultPanel');
+  const banner = $('aiBudgetBanner');
+  const tabsEl = $('aiDayTabs');
+  if (!panel || !banner || !tabsEl) return;
+
+  panel.classList.remove('hidden');
+
+  const { estimatedTotal, userBudget, pax, days, dest, source, distKm, startDate } = aiPlanState;
+
+  if (userBudget !== null && userBudget > 0) {
+    const diff = userBudget - estimatedTotal;
+    if (diff >= 0) {
+      banner.className = 'ai-budget-banner ai-budget-ok';
+      banner.textContent = `Estimated Total: ${money(estimatedTotal)} vs Budget ${money(userBudget)} · Remaining savings: ${money(diff)} (${pax} pax, ${days} days${startDate ? ', starts ' + startDate : ''})`;
+    } else {
+      banner.className = 'ai-budget-banner ai-budget-over';
+      banner.textContent = `Estimated Total: ${money(estimatedTotal)} vs Budget ${money(userBudget)} · Extra budget needed: ${money(Math.abs(diff))} (${source} → ${dest}, ~${distKm} km)`;
+    }
+  } else {
+    banner.className = 'ai-budget-banner ai-budget-info';
+    banner.textContent = `No budget entered — AI Estimated Total: ${money(estimatedTotal)} for ${pax} traveller(s), ${days} day(s) (${source} → ${dest}, ~${distKm} km)`;
+  }
+
+  tabsEl.innerHTML = aiPlanState.dayPlans.map(dp =>
+    `<button type="button" class="ai-day-tab ${dp.day === activeAIDay ? 'active' : ''}" onclick="selectAIDay(${dp.day})">
+      Day ${dp.day}${dp.dateLabel ? ' · ' + esc(dp.dateLabel) : ''}
+    </button>`
+  ).join('');
+
+  renderAIDayStops(activeAIDay);
+  setTimeout(() => renderAIRouteMap(activeAIDay), 120);
+}
+
+function selectAIDay(dayNum) {
+  activeAIDay = dayNum;
+  document.querySelectorAll('#aiDayTabs .ai-day-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.trim().startsWith(`Day ${dayNum}`));
+  });
+  renderAIDayStops(dayNum);
+  setTimeout(() => renderAIRouteMap(dayNum), 120);
+}
+
+function renderAIDayStops(dayNum) {
+  const stopsEl = $('aiDayStops');
+  if (!stopsEl || !aiPlanState) return;
+  const dayPlan = aiPlanState.dayPlans.find(d => d.day === dayNum) || aiPlanState.dayPlans[0];
+  if (!dayPlan) return;
+
+  stopsEl.innerHTML = dayPlan.stops.map((st, idx) =>
+    `<div class="ai-stop-row">
+      <div>
+        <strong>${idx + 1}. ${esc(st.name)}</strong>
+        <div class="muted" style="font-size:12px">${esc(st.time)} &middot; ${esc(st.category)} &middot; Est. ${money((st.entryPerPerson + st.foodPerPerson) * aiPlanState.pax + st.localTravelTotal)}</div>
+      </div>
+      <span class="badge">${esc(st.time)}</span>
+    </div>`
+  ).join('');
+}
+
+function renderAIRouteMap(dayNum) {
+  if (!aiPlanState || !window.L || !$('aiRouteMap')) return;
+  const dayPlan = aiPlanState.dayPlans.find(d => d.day === dayNum) || aiPlanState.dayPlans[0];
+  if (!dayPlan) return;
+
+  const coords = dayPlan.stops
+    .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon))
+    .map(s => [s.lat, s.lon]);
+
+  const center = coords[0] || lookupFallbackCoords(aiPlanState.dest) || [17.3850, 78.4867];
+  const map = ensureMap('aiRoute', 'aiRouteMap', center, 13);
+  if (!map) return;
+
+  coords.forEach((pt, idx) => {
+    const stop = dayPlan.stops[idx];
+    L.marker(pt)
+      .addTo(geoState.markers.aiRoute)
+      .bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`);
+  });
+
+  if (coords.length > 1) {
+    L.polyline(coords, { color: '#1e3a34', weight: 4, dashArray: '6,6' }).addTo(geoState.markers.aiRoute);
+    map.fitBounds(coords, { padding: [24, 24] });
+  }
+  setTimeout(() => resizeMap('aiRoute'), 100);
+}
+
+function pushAIToManualPlanner(targetStep = 4) {
+  if (!aiPlanState) {
+    generateAITripPlan();
+    if (!aiPlanState) return;
+  }
+
+  if ($('from')) $('from').value = aiPlanState.source;
+  if ($('to')) $('to').value = aiPlanState.dest;
+  if ($('routeDistance')) $('routeDistance').value = String(aiPlanState.distKm);
+  if ($('actualFare')) {
+    $('actualFare').value = String(aiPlanState.outboundPerPerson);
+    userEditedOutboundFare = false;
+  }
+  if ($('returnFare')) {
+    $('returnFare').value = String(aiPlanState.returnPerPerson);
+    userEditedReturnFare = false;
+  }
+  if ($('hotelAmount') && !safeValue('hotelAmount').trim()) {
+    $('hotelAmount').value = String(aiPlanState.stayTotal);
+  }
+  if (aiPlanState.userBudget !== null && aiPlanState.userBudget >= 0 && $('budget')) {
+    $('budget').value = String(aiPlanState.userBudget);
+  }
+
+  switchPlannerMode('manual');
+  nextStep(targetStep);
+
+  delete $('dayExplore').dataset.renderedDays;
+  renderDayExplore();
+
+  aiPlanState.dayPlans.forEach(dp => {
+    const list = $('day-list-' + dp.day);
+    if (!list) return;
+    list.innerHTML = '';
+    dp.stops.forEach(st => {
+      appendSavedPlace(dp.day, {
+        name: st.name,
+        lat: st.lat,
+        lon: st.lon,
+        formatted: aiPlanState.dest
+      }, st.time);
+    });
+  });
+
+  updateAmountPreviews();
+}
 
 const CITY_COORDS_FALLBACK = {
   'hyderabad': [17.3850, 78.4867],
@@ -576,10 +919,6 @@ function calculateSlabFarePerPerson(mode, distanceKm) {
   return 0;
 }
 
-/* =========================================================
-   TOUR PLANNER STEPS
-========================================================= */
-
 function nextStep(n, skipHash = false) {
   if (n >= 2 && !safeValue('to').trim()) {
     alert('Please enter your destination.');
@@ -686,10 +1025,6 @@ function showTransportOptions() {
   updateAmountPreviews();
 }
 
-/* =========================================================
-   ARRIVAL LOCATION SEARCH
-========================================================= */
-
 async function searchArrival(kind = 'map') {
   let p = safeValue('arrivalPoint').trim();
   let dest = safeValue('to').trim();
@@ -718,49 +1053,29 @@ async function searchArrival(kind = 'map') {
       let center = [Number(loc.lat), Number(loc.lon)];
 
       let map = ensureMap('arrival', 'arrivalMap', center, 15);
-
-      if (!map) {
-        throw new Error('Map library did not load. Refresh and try again.');
-      }
+      if (!map) throw new Error('Map library did not load. Refresh and try again.');
 
       L.marker(center)
         .addTo(geoState.markers.arrival)
-        .bindPopup('<b>' + esc(loc.name || p) + '</b><br>' +
-          esc(loc.formatted || loc.address || dest))
+        .bindPopup('<b>' + esc(loc.name || p) + '</b><br>' + esc(loc.formatted || loc.address || dest))
         .openPopup();
 
       map.setView(center, 15);
-
-      status.textContent =
-        `Showing ${loc.name || p} on the map. Map tiles: OpenStreetMap.`;
-
+      status.textContent = `Showing ${loc.name || p} on the map. Map tiles: OpenStreetMap.`;
       setTimeout(() => resizeMap('arrival'), 100);
-
     } catch (e) {
       status.textContent = e.message;
       status.classList.add('map-status-error');
     }
-
     return;
   }
 
-  let category = kind === 'hotels'
-    ? 'accommodation.hotel'
-    : 'catering.restaurant';
-
-  status.textContent =
-    'Searching ' + (kind === 'hotels' ? 'hotels' : 'restaurants') +
-    ' near ' + p + '…';
-
+  let category = kind === 'hotels' ? 'accommodation.hotel' : 'catering.restaurant';
+  status.textContent = 'Searching ' + (kind === 'hotels' ? 'hotels' : 'restaurants') + ' near ' + p + '…';
   status.classList.remove('map-status-error');
 
   try {
-    let r = await searchPlacesAround(
-      resolvedQuery,
-      category,
-      20
-    );
-
+    let r = await searchPlacesAround(resolvedQuery, category, 20);
     geoState.places.arrival = r.places;
 
     ensureMap('arrival', 'arrivalMap', r.center, 14);
@@ -768,18 +1083,12 @@ async function searchArrival(kind = 'map') {
     renderPlaceCards('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
 
     status.textContent = `Found ${r.places.length} nearby results around ${r.location?.name || p}.`;
-
     setTimeout(() => resizeMap('arrival'), 100);
-
   } catch (e) {
     status.textContent = e.message;
     status.classList.add('map-status-error');
   }
 }
-
-/* =========================================================
-   EXPLORE CATEGORIES
-========================================================= */
 
 function isCoastal(c) {
   return /goa|vizag|visakhapatnam|chennai|mumbai|puri|kovalam|kochi|kerala|mangaluru|mangalore|pondicherry|puducherry/i.test(c);
@@ -855,7 +1164,7 @@ function openExploreCategory(cat, button) {
   searchGeneralPlaces(city, lookup, cat);
 }
 /* =========================================================
-   DAY-WISE PLANNER (PART 2)
+   DAY-WISE PLANNER, BUDGET, MAPS & SUPABASE (PART 2)
 ========================================================= */
 
 function renderDayExplore() {
@@ -1043,10 +1352,6 @@ function applyLocalModeEstimate(sel) {
 
   updateAmountPreviews();
 }
-
-/* =========================================================
-   EXPENSES AND COST CALCULATIONS
-========================================================= */
 
 function addExpense() {
   let name = safeValue('expense-name').trim();
@@ -1271,10 +1576,6 @@ function updateAmountPreviews() {
   calculateEstimate();
 }
 
-/* =========================================================
-   FINAL TRIP SUMMARY
-========================================================= */
-
 function finishTrip() {
   let from = safeValue('from').trim() || 'Starting city not entered';
   let to = safeValue('to').trim();
@@ -1349,14 +1650,15 @@ function finishTrip() {
     </div>`;
 
   if (budget > 0) {
+    const diff = budget - total;
     html += `
       <div class="summary-row">
         <span>Budget</span><b>${money(budget)}</b>
       </div>
       <div class="summary-row">
-        <span>Budget remaining</span>
-        <b style="color:${budget - total < 0 ? '#b42318' : '#157347'}">
-          ${money(budget - total)}
+        <span>${diff >= 0 ? 'Budget remaining' : 'Extra budget needed'}</span>
+        <b style="color:${diff < 0 ? '#b42318' : '#157347'}">
+          ${money(Math.abs(diff))}
         </b>
       </div>`;
   } else {
@@ -1371,10 +1673,6 @@ function finishTrip() {
 function downloadTripPDF() {
   window.print();
 }
-
-/* =========================================================
-   PROFILE
-========================================================= */
 
 function saveProfile() {
   let raw = safeValue('profileName').trim();
@@ -1418,10 +1716,6 @@ function loadProfile() {
 function editProfile() {
   $('profileName')?.focus();
 }
-
-/* =========================================================
-   LEAFLET + GEOAPIFY
-========================================================= */
 
 async function geoRequest(url) {
   let r = await fetch(url);
@@ -1571,10 +1865,6 @@ async function searchPlacesAround(query, categories, limit = 20, opts = {}) {
   };
 }
 
-/* =========================================================
-   PLACE RESULT CARDS
-========================================================= */
-
 function selectStayHotel(hotelName, nightlyRate, button) {
   const nights = Math.max(1, tripDaysCount() - 1);
   const rooms = Math.max(1, Math.ceil(peopleCount() / 2));
@@ -1662,10 +1952,6 @@ function showMoreResults(targetId) {
   let btn = target.querySelector('.show-more-wrap');
   if (btn) btn.remove();
 }
-
-/* =========================================================
-   STAY & ATTRACTIONS SEARCH
-========================================================= */
 
 async function searchStayPlaces(category) {
   let area = safeValue('stayArea').trim() || safeValue('to').trim();
@@ -1929,10 +2215,6 @@ function addGeneralExplorePlace(index, button) {
   }
 }
 
-/* =========================================================
-   EVENT LISTENERS
-========================================================= */
-
 function initializePlannerListeners() {
   [
     'routeDistance',
@@ -2008,10 +2290,6 @@ function initializePlannerListeners() {
     }
   });
 }
-
-/* =========================================================
-   SUPABASE AUTH + PRIVATE TRIP HISTORY
-========================================================= */
 
 let damtourSupabase = null;
 let damtourSession = null;
@@ -2516,7 +2794,3 @@ if (document.readyState === 'loading') {
 } else {
   damtourInitializeApp();
 }
-
-/* =========================================================
-   END OF DAM TOUR SCRIPT
-========================================================= */
