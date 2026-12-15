@@ -827,17 +827,51 @@ function updateMenuAuthState() {
 function menuNavigate(action) {
   closeMenu();
 
-  if (action === "home") navigateTo("home");
-  if (action === "ai") openAIPlanner();
-  if (action === "trip") openManualPlanner(1);
-  if (action === "explore") navigateTo("explore");
-  if (action === "history") navigateTo("history");
-  if (action === "profile") navigateTo("profile");
+  if (action === "home") {
+    if (typeof navigateTo === "function") navigateTo("home");
+    return;
+  }
+
+  if (action === "ai") {
+    if (typeof openAIPlanner === "function") {
+      openAIPlanner();
+    } else if (typeof navigateTo === "function") {
+      navigateTo("trip");
+      if (typeof switchPlannerMode === "function") switchPlannerMode("ai");
+    }
+    return;
+  }
+
+  if (action === "trip") {
+    if (typeof openManualPlanner === "function") {
+      openManualPlanner(1);
+    } else if (typeof navigateTo === "function") {
+      navigateTo("trip");
+      if (typeof switchPlannerMode === "function") switchPlannerMode("manual");
+    }
+    return;
+  }
+
+  if (action === "explore") {
+    if (typeof navigateTo === "function") navigateTo("explore");
+    return;
+  }
+
+  if (action === "history") {
+    if (typeof navigateTo === "function") navigateTo("history");
+    return;
+  }
+
+  if (action === "profile") {
+    if (typeof navigateTo === "function") navigateTo("profile");
+    return;
+  }
 
   if (action === "login") {
-    navigateTo("profile");
+    if (typeof navigateTo === "function") navigateTo("profile");
     if (window.damtourSession && window.damtourSession.user) return;
     setTimeout(() => document.getElementById("authEmail")?.focus(), 250);
+    return;
   }
 
   if (action === "logout") {
