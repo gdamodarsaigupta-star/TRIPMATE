@@ -442,4 +442,70 @@ svg {
 .hint {
   color: var(--muted);
   font-size: 12px;
-  line-height:
+  line-height: 1.55;
+  margin: 10px 0 0;
+}
+
+.soft-rule {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 18px 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.actions button,
+.card > button,
+button.primary {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--brand);
+  border-radius: var(--r-sm);
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 650;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.actions button:hover,
+.card > button:hover,
+button.primary:hover {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+}
+
+.actions button:active,
+.card > button:active,
+button.primary:active {
+  transform: translateY(1px);
+}
+
+.actions button.secondary,
+button.secondary {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.actions button.secondary:hover,
+button.secondary:hover {
+  background: var(--surface-alt);
+  border-color: #cbd2ce;
+}
+
+/* =========================================================
+   FORMS
+========================================================= */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin
