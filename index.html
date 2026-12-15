@@ -6,17 +6,17 @@
 <meta name="google-site-verification" content="4jANYBCIl2vX143Kt74s06eidRjYAhOzIpwIrCvCO74">
 <meta name="google-site-verification" content="NUE6mzMbRNo8ChQ5oeGEDM_eQusU5oUNQpBNlcMOheg">
 
-<title id="metaTitle">DAM Tour – India Tour Planner, Day-Wise Itinerary &amp; Budget Studio</title>
-<meta id="metaDescription" name="description" content="Plan day-by-day India tours, compare train, bus, flight &amp; fuel fares, map nearby hotels and tourist places, and estimate your full trip budget on DAM Tour.">
-<meta id="metaKeywords" name="keywords" content="DAM Tour, India trip planner, tour planner, day wise itinerary, travel budget calculator, hotel map planner, Hyderabad tour, Goa trip budget, Visakhapatnam itinerary">
+<title id="metaTitle">DAM Tour – Day-Wise Trip Budget Calculator, Fare &amp; Itinerary Planner</title>
+<meta id="metaDescription" name="description" content="Calculate 2 person or group trip budgets, 3 day itineraries, train, bus, flight &amp; fuel fares, and nearby hotels or tourist spots across India on DAM Tour.">
+<meta id="metaKeywords" name="keywords" content="day wise trip budget calculator india, 3 day trip budget breakdown, 2 person trip cost estimator, train bus fuel trip cost calculator, guwahati trip budget 2 persons, hyderabad to vizag 3 day budget plan, goa trip budget per person, printable day wise travel itinerary">
 <link id="canonicalLink" rel="canonical" href="https://www.damtour.online/">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
 <meta name="theme-color" content="#1e3a34">
 
 <meta property="og:site_name" content="DAM Tour">
 <meta id="ogUrl" property="og:url" content="https://www.damtour.online/">
-<meta id="ogTitle" property="og:title" content="DAM Tour – India Tour Planner, Day-Wise Itinerary &amp; Budget Studio">
-<meta id="ogDescription" property="og:description" content="Plan day-by-day India tours, compare travel fares, map nearby hotels &amp; attractions, and calculate exact trip budgets.">
+<meta id="ogTitle" property="og:title" content="DAM Tour – Day-Wise Trip Budget Calculator, Fare &amp; Itinerary Planner">
+<meta id="ogDescription" property="og:description" content="Estimate day-by-day India trip budgets, outbound and return travel fares, stay costs, meals, and daily sightseeing stops.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=1200&q=80">
 
@@ -45,10 +45,18 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "How does DAM Tour calculate trip budgets?",
+          "name": "How does DAM Tour calculate trip budgets for 2 persons or more?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "DAM Tour calculates outbound and return fares for train, bus, flight, or self-drive fuel plus tolls, full-stay hotel costs, per-person meal estimates, and local stop-to-stop transport in Indian Rupees."
+            "text": "DAM Tour calculates outbound and return travel fares for train, bus, flight, or self-drive fuel plus tolls, full-stay hotel costs, per-person meal estimates, and local stop-to-stop transport in Indian Rupees based on travellers and trip days."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How can I plan a Guwahati trip for 2 persons on DAM Tour?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open the AI Trip Planner with destination Guwahati, set 2 travellers and your trip days, and DAM Tour generates a day-wise route plan and budget breakdown that you can customize or export as PDF."
           }
         },
         {
@@ -879,6 +887,37 @@ function menuNavigate(action) {
   }
 }
 
+function applyUrlTripParams() {
+  const params = new URLSearchParams(window.location.search);
+  const to = params.get("to") || params.get("dest");
+  const from = params.get("from") || params.get("source");
+  const pax = params.get("pax") || params.get("people");
+  const days = params.get("days");
+  const budget = params.get("budget");
+  const mode = params.get("mode");
+
+  if (!to && !from && !pax && !days && !budget && !mode) return;
+
+  const toEl = document.getElementById("aiDestination");
+  const fromEl = document.getElementById("aiSource");
+  const paxEl = document.getElementById("aiPax");
+  const daysEl = document.getElementById("aiDays");
+  const budgetEl = document.getElementById("aiBudget");
+
+  if (from && fromEl) fromEl.value = from;
+  if (to && toEl) toEl.value = to;
+  if (pax && paxEl) paxEl.value = String(pax);
+  if (days && daysEl) daysEl.value = String(days);
+  if (budget && budgetEl) budgetEl.value = String(budget);
+
+  if (typeof navigateTo === "function") navigateTo("trip");
+  if (typeof switchPlannerMode === "function") switchPlannerMode("ai");
+
+  if (to && typeof generateAITripPlan === "function") {
+    setTimeout(() => generateAITripPlan(), 220);
+  }
+}
+
 document.addEventListener("keydown", function(event) {
   if (event.key === "Escape") closeMenu();
 });
@@ -889,7 +928,10 @@ document.addEventListener("keydown", function(event) {
 <script src="script.js"></script>
 
 <script>
-document.addEventListener("DOMContentLoaded", updateMenuAuthState);
+document.addEventListener("DOMContentLoaded", function() {
+  updateMenuAuthState();
+  setTimeout(applyUrlTripParams, 160);
+});
 setTimeout(updateMenuAuthState, 500);
 </script>
 
