@@ -306,12 +306,12 @@
   </div>
 
   <div class="planner-mode-bar" role="tablist" aria-label="Planner mode">
-    <button type="button" id="modeAiBtn" class="primary" onclick="switchPlannerMode('ai')">&#10024; AI Trip Planner</button>
-    <button type="button" id="modeManualBtn" class="secondary" onclick="switchPlannerMode('manual')">Manual Planner</button>
+    <button type="button" id="modeAiBtn" class="planner-mode-tab active" onclick="switchPlannerMode('ai')">&#10024; AI Trip Planner</button>
+    <button type="button" id="modeManualBtn" class="planner-mode-tab" onclick="switchPlannerMode('manual')">Manual Planner</button>
   </div>
 
   <!-- AI TRIP PLANNER -->
-  <div id="aiPlannerSection" class="ai-planner-box">
+  <div id="aiPlannerSection" class="card ai-planner-box">
     <div class="ai-header-strip">
       <div>
         <span class="eyebrow">SMART ROUTE ENGINE</span>
@@ -375,8 +375,8 @@
       </div>
     </div>
 
-    <div class="actions" style="margin-top:14px">
-      <button type="button" onclick="generateAITripPlan()">&#10024; Generate AI Tour Plan</button>
+    <div class="actions ai-primary-actions" style="margin-top:16px">
+      <button type="button" class="ai-generate-btn" onclick="generateAITripPlan()">&#10024; Generate AI Tour Plan &rarr;</button>
       <button type="button" class="secondary" onclick="pushAIToManualPlanner(1)">Edit in Manual Planner &rarr;</button>
     </div>
 
@@ -755,7 +755,7 @@
 </main>
 </div>
 
-<!-- FLOATING DOCK NAVIGATION -->
+<!-- DOCKED BOTTOM NAVIGATION -->
 <nav class="bottom-nav no-print" aria-label="Primary sections">
   <button type="button" class="tab active" data-screen="homeScreen" onclick="navigateTo('home')">
     <span class="tab-icon" aria-hidden="true">
