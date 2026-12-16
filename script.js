@@ -97,9 +97,193 @@ const CITY_ATTRACTIONS_DB = {
   }
 };
 
-function triggerGenerationBlur(active = true) {
-  document.querySelectorAll('.preview-blur-target').forEach(img => {
-    img.classList.toggle('is-blurred', Boolean(active));
+const SPOT_COORDS_DB = {
+  // Chennai
+  "marina beach": [13.0500, 80.2824],
+  "elliot's beach besant nagar": [12.9990, 80.2720],
+  "thiruvanmiyur beach": [12.9841, 80.2673],
+  "covelong beach": [12.7897, 80.2546],
+  "fort st. george": [13.0797, 80.2874],
+  "kapaleeshwarar heritage precinct": [13.0339, 80.2699],
+  "government museum egmore": [13.0694, 80.2564],
+  "valluvar kottam": [13.0545, 80.2417],
+  "express avenue mall": [13.0586, 80.2643],
+  "phoenix marketcity chennai": [12.9916, 80.2166],
+  "vr chennai": [13.0801, 80.1973],
+  "forum vijaya mall": [13.0499, 80.2096],
+  "guindy national park": [13.0049, 80.2383],
+  "semmozhi poonga": [13.0518, 80.2521],
+  "theosophical society gardens": [13.0142, 80.2674],
+  "tower park anna nagar": [13.0853, 80.2101],
+  "kapaleeshwarar temple": [13.0339, 80.2699],
+  "parthasarathy temple": [13.0539, 80.2768],
+  "marundeeswarar temple": [12.9852, 80.2602],
+  "ashtalakshmi temple": [12.9963, 80.2707],
+  "pulicat lake bird sanctuary": [13.4214, 80.3186],
+  "vandalur reserve": [12.8794, 80.0817],
+  "muttukadu backwaters": [12.8266, 80.2439],
+
+  // Hyderabad
+  "charminar": [17.3616, 78.4747],
+  "golconda fort": [17.3833, 78.4011],
+  "chowmahalla palace": [17.3578, 78.4717],
+  "qutb shahi tombs": [17.3950, 78.3968],
+  "salar jung museum": [17.3714, 78.4804],
+  "amb cinemas mall": [17.4576, 78.3635],
+  "sarath city capital mall": [17.4576, 78.3635],
+  "inorbit mall cyberabad": [17.4348, 78.3866],
+  "gvk one mall": [17.4192, 78.4485],
+  "nexus hyderabad mall": [17.4842, 78.3894],
+  "kbr national park": [17.4173, 78.4213],
+  "indira park": [17.4137, 78.4827],
+  "lumbini park": [17.4098, 78.4730],
+  "sanjeevaiah park": [17.4346, 78.4847],
+  "ntr gardens": [17.4126, 78.4675],
+  "birla mandir": [17.4062, 78.4691],
+  "sanghi temple": [17.2669, 78.6758],
+  "chilkur balaji temple": [17.3585, 78.2989],
+  "peddamma temple": [17.4301, 78.4071],
+  "jagannath temple hyderabad": [17.4153, 78.4263],
+  "durgam cheruvu cable bridge & lake": [17.4305, 78.3886],
+  "ananthagiri hills": [17.3118, 77.8682],
+  "hussain sagar lakefront": [17.4239, 78.4738],
+  "mrugavani national park": [17.3489, 78.3447],
+  "ramoji film city": [17.2543, 78.6808],
+  "wonderla hyderabad": [17.2173, 78.5284],
+  "snow world": [17.4143, 78.4808],
+  "jalavihar water park": [17.4293, 78.4692],
+  "wild waters": [17.3822, 78.1742],
+
+  // Visakhapatnam
+  "rk beach": [17.7143, 83.3236],
+  "rushikonda beach": [17.7825, 83.3851],
+  "yarada beach": [17.6552, 83.2720],
+  "bheemili beach": [17.8902, 83.4554],
+  "tenneti park beach": [17.7484, 83.3502],
+  "ins kurusura submarine museum": [17.7173, 83.3301],
+  "kailasagiri heritage zone": [17.7492, 83.3422],
+  "victory at sea memorial": [17.7158, 83.3268],
+  "thotlakonda buddhist complex": [17.8266, 83.4095],
+  "ross hill church": [17.6945, 83.2932],
+  "cm central mall": [17.7219, 83.3075],
+  "cmr shopping mall dwaraka": [17.7279, 83.3072],
+  "varun beach mall": [17.7135, 83.3189],
+  "vizag central": [17.7175, 83.3037],
+  "kailasagiri park": [17.7492, 83.3422],
+  "tenneti park": [17.7484, 83.3502],
+  "indira gandhi zoological park": [17.7681, 83.3446],
+  "vmrda central park": [17.7231, 83.3056],
+  "mudasarlova park": [17.7647, 83.2944],
+  "simhachalam temple": [17.7663, 83.2505],
+  "kanaka mahalakshmi temple": [17.7011, 83.2974],
+  "sampath vinayagar temple": [17.7243, 83.3118],
+  "iskcon temple vizag": [17.7819, 83.3768],
+  "dolphin's nose viewpoint": [17.6775, 83.2945],
+  "kambalakonda wildlife sanctuary": [17.7758, 83.3312],
+  "borra caves": [18.2804, 83.0385],
+  "katiki waterfalls": [18.2736, 83.0189],
+  "araku valley viewpoint": [18.3273, 82.8775],
+
+  // Vijayawada
+  "kanaka durga temple": [16.5152, 80.6059],
+  "subramanya swamy temple indrakeeladri": [16.5159, 80.6064],
+  "iskcon temple vijayawada": [16.4694, 80.6186],
+  "mangalagiri panakala swamy temple": [16.4307, 80.5683],
+  "undavalli caves": [16.4969, 80.5818],
+  "kondapalli fort": [16.6263, 80.5318],
+  "victoria museum": [16.5094, 80.6258],
+  "gandhi hill": [16.5218, 80.6163],
+  "pvp square mall": [16.5037, 80.6421],
+  "trendset mall": [16.5008, 80.6542],
+  "lepl centro mall": [16.4987, 80.6562],
+  "rajiv gandhi park": [16.5082, 80.6137],
+  "bhavani island park": [16.5155, 80.5892],
+  "raghavaiah park": [16.5088, 80.6231],
+  "prakasam barrage riverfront": [16.5067, 80.6053],
+
+  // Bengaluru
+  "bangalore palace": [12.9988, 77.5921],
+  "tipu sultan's summer palace": [12.9593, 77.5736],
+  "vidhana soudha": [12.9797, 77.5908],
+  "national gallery of modern art": [12.9896, 77.5880],
+  "orion mall": [13.0110, 77.5549],
+  "phoenix marketcity": [12.9958, 77.6964],
+  "ub city": [12.9716, 77.5961],
+  "lulu mall bengaluru": [12.9813, 77.5621],
+  "nexus shantiniketan": [12.9895, 77.7281],
+  "cubbon park": [12.9779, 77.5952],
+  "lalbagh botanical garden": [12.9507, 77.5848],
+  "bannerghatta biological park": [12.8009, 77.5777],
+  "iskcon temple bangalore": [13.0098, 77.5511],
+  "bull temple": [12.9419, 77.5680],
+  "banashankari temple": [12.9152, 77.5736],
+  "nandi hills": [13.3702, 77.6835],
+  "sankey tank": [13.0108, 77.5731],
+  "ulsoor lake": [12.9822, 77.6194],
+  "chunchi falls": [12.3563, 77.4439],
+  "wonderla bengaluru": [12.8346, 77.4010],
+  "snow city": [13.0063, 77.5920],
+  "fun world": [13.0068, 77.5917],
+
+  // Goa
+  "baga beach": [15.5553, 73.7517],
+  "calangute beach": [15.5439, 73.7553],
+  "anjuna beach": [15.5736, 73.7407],
+  "palolem beach": [15.0100, 74.0232],
+  "miramar beach": [15.4824, 73.8072],
+  "basilica of bom jesus": [15.5009, 73.9116],
+  "aguada fort": [15.4920, 73.7737],
+  "chapora fort": [15.6063, 73.7366],
+  "se cathedral": [15.5038, 73.9122],
+  "mall de goa": [15.5245, 73.8294],
+  "caculo mall": [15.4938, 73.8168],
+  "dr. salim ali bird sanctuary": [15.5125, 73.8687],
+  "bondla wildlife sanctuary": [15.4375, 74.1045],
+  "campal gardens": [15.4929, 73.8143],
+  "mangeshi temple": [15.4446, 73.9663],
+  "shantadurga temple": [15.4114, 73.9721],
+  "mahalakshmi temple panaji": [15.4963, 73.8286],
+  "dudhsagar waterfalls": [15.3144, 74.3143],
+  "harvalem waterfalls": [15.5529, 74.0243],
+  "chorao island": [15.5241, 73.8825]
+};
+
+const spotGeocodeCache = {};
+
+function lookupSpotExactCoords(spotName, cityName) {
+  const clean = String(spotName || '').trim().toLowerCase();
+  if (!clean) return null;
+  if (SPOT_COORDS_DB[clean]) return SPOT_COORDS_DB[clean];
+  const matchedKey = Object.keys(SPOT_COORDS_DB).find(k => clean.includes(k) || k.includes(clean));
+  if (matchedKey) return SPOT_COORDS_DB[matchedKey];
+  const cacheKey = `${clean}|${String(cityName || '').trim().toLowerCase()}`;
+  return spotGeocodeCache[cacheKey] || null;
+}
+
+async function resolveExactSpotCoordsAsync(spotName, cityName) {
+  const immediate = lookupSpotExactCoords(spotName, cityName);
+  if (immediate) return immediate;
+
+  const cacheKey = `${String(spotName || '').trim().toLowerCase()}|${String(cityName || '').trim().toLowerCase()}`;
+  if (hasGeoKey()) {
+    try {
+      const loc = await geocode(indiaSearchText(spotName, cityName));
+      const lat = Number(loc.lat);
+      const lon = Number(loc.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        spotGeocodeCache[cacheKey] = [lat, lon];
+        return [lat, lon];
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+function triggerGenerationBlur(active = false) {
+  // Always keep home and preview images crystal clear (no blur)
+  document.querySelectorAll('.preview-blur-target, #heroPreviewImg').forEach(img => {
+    img.classList.remove('is-blurred');
+    img.style.filter = 'none';
   });
 }
 
@@ -243,6 +427,7 @@ function safeText(id, value) {
 }
 
 function scrollToSection(id) {
+  if (!itineraryGenerated) return;
   const el = $(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -449,11 +634,11 @@ function showScreen(id) {
       if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
       renderDayExplore();
       renderAIDayTabsAndMap();
+      updateLiveSummary();
     } else {
       if ($('dayExplore')) $('dayExplore').classList.add('hidden');
       if ($('aiRouteMap')) $('aiRouteMap').classList.add('hidden');
     }
-    updateLiveSummary();
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -528,12 +713,13 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
     for (let s = 0; s < 3; s++) {
       const cat = cats[(d + s - 1) % cats.length] || 'Historical Places';
       const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
+      const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
+
+      const exactCoords = lookupSpotExactCoords(stopName, dest);
       const angle = ((d * 3 + s) * 0.75);
       const radiusDeg = 0.015 + (s * 0.008);
-      const lat = Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5));
-      const lon = Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5));
-
-      const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
+      const lat = exactCoords ? exactCoords[0] : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5));
+      const lon = exactCoords ? exactCoords[1] : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5));
 
       stops.push({
         name: stopName,
@@ -541,6 +727,7 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
         time: slots[s] || meta.slot,
         lat,
         lon,
+        hasExactCoords: Boolean(exactCoords),
         entryPerPerson: meta.cost,
         foodPerPerson: s === 1 ? 180 : 120,
         localTravelTotal: s === 0 ? 0 : 120
@@ -582,7 +769,7 @@ function generateAITripPlan(silent = false) {
   if ($('from') && !$('from').value.trim()) $('from').value = source;
 
   itineraryGenerated = true;
-  triggerGenerationBlur(true);
+  triggerGenerationBlur(false);
   syncGeneratedSectionsVisibility();
   if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
 
@@ -688,21 +875,59 @@ function selectAIDay(dayNum) {
   setTimeout(() => renderAIRouteMap(dayNum), 120);
 }
 
-function renderAIRouteMap(dayNum) {
-  if (!aiPlanState || !itineraryGenerated || !window.L || !$('aiRouteMap')) return;
-  const dayPlan = aiPlanState.dayPlans.find(d => d.day === dayNum) || aiPlanState.dayPlans[0];
-  if (!dayPlan) return;
+function getLiveDayStopsForMap(dayNum) {
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  const list = $('day-list-' + dayNum);
+  if (list) {
+    const cards = Array.from(list.querySelectorAll('.saved-place'));
+    if (cards.length > 0) {
+      return cards.map((card, idx) => {
+        const name = card.dataset.name || `Stop ${idx + 1}`;
+        const time = card.dataset.time || 'Morning';
+        const exact = lookupSpotExactCoords(name, dest);
+        let lat = exact ? exact[0] : Number(card.dataset.lat);
+        let lon = exact ? exact[1] : Number(card.dataset.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          const fallback = lookupFallbackCoords(dest) || [17.3850, 78.4867];
+          lat = fallback[0];
+          lon = fallback[1];
+        } else {
+          card.dataset.lat = String(lat);
+          card.dataset.lon = String(lon);
+        }
+        return { name, time, lat, lon };
+      });
+    }
+  }
+  const dayPlan = aiPlanState?.dayPlans?.find(d => d.day === dayNum) || aiPlanState?.dayPlans?.[0];
+  return dayPlan ? dayPlan.stops : [];
+}
 
-  const coords = dayPlan.stops
+async function renderAIRouteMap(dayNum) {
+  if (!itineraryGenerated || !window.L || !$('aiRouteMap')) return;
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  const stops = getLiveDayStopsForMap(dayNum);
+  if (!stops.length) return;
+
+  for (let i = 0; i < stops.length; i++) {
+    const st = stops[i];
+    const resolved = await resolveExactSpotCoordsAsync(st.name, dest);
+    if (resolved) {
+      st.lat = resolved[0];
+      st.lon = resolved[1];
+    }
+  }
+
+  const coords = stops
     .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon))
     .map(s => [s.lat, s.lon]);
 
-  const center = coords[0] || lookupFallbackCoords(aiPlanState.dest) || [17.3850, 78.4867];
+  const center = coords[0] || lookupFallbackCoords(dest) || [17.3850, 78.4867];
   const map = ensureMap('aiRoute', 'aiRouteMap', center, 13);
   if (!map) return;
 
   coords.forEach((pt, idx) => {
-    const stop = dayPlan.stops[idx];
+    const stop = stops[idx];
     L.marker(pt)
       .addTo(geoState.markers.aiRoute)
       .bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`);
@@ -710,7 +935,9 @@ function renderAIRouteMap(dayNum) {
 
   if (coords.length > 1) {
     L.polyline(coords, { color: '#1e3a34', weight: 4, dashArray: '6,6' }).addTo(geoState.markers.aiRoute);
-    map.fitBounds(coords, { padding: [24, 24] });
+    map.fitBounds(coords, { padding: [28, 28] });
+  } else if (coords.length === 1) {
+    map.setView(coords[0], 14);
   }
   setTimeout(() => resizeMap('aiRoute'), 100);
 }
@@ -1031,6 +1258,9 @@ function openExploreCategory(cat, button) {
 function syncGeneratedSectionsVisibility() {
   const show = Boolean(itineraryGenerated);
   const toggleIds = [
+    'generatedOutputsContainer',
+    'liveBudgetPill',
+    'jumpToCardsBtn',
     'dayExplore',
     'aiDayTabs',
     'aiRouteMap',
@@ -1044,11 +1274,19 @@ function syncGeneratedSectionsVisibility() {
   toggleIds.forEach(id => {
     const el = $(id);
     if (!el) return;
-    if (id === 'aiDayTabs') {
+    if (id === 'generatedOutputsContainer' || id === 'liveBudgetPill' || id === 'jumpToCardsBtn') {
+      el.classList.toggle('hidden', !show);
+      el.style.display = show ? '' : 'none';
+    } else if (id === 'aiDayTabs') {
       el.classList.toggle('hidden', !show);
       if (!show) el.innerHTML = '';
     } else if (id === 'aiBudgetBanner') {
-      if (!show) el.classList.add('hidden');
+      if (!show) {
+        el.classList.add('hidden');
+        el.style.display = 'none';
+      } else {
+        el.style.display = '';
+      }
     } else {
       el.classList.toggle('hidden', !show);
     }
@@ -1115,7 +1353,7 @@ function addDayPlace(day) {
   }
 
   itineraryGenerated = true;
-  triggerGenerationBlur(true);
+  triggerGenerationBlur(false);
   syncGeneratedSectionsVisibility();
   if (!$('day-list-' + day)) {
     delete $('dayExplore')?.dataset.renderedDays;
@@ -1132,8 +1370,17 @@ function addDayPlace(day) {
     return;
   }
 
-  appendSavedPlace(day, { name, lat: null, lon: null, formatted: city }, time);
+  const exactCoords = lookupSpotExactCoords(name, city);
+  appendSavedPlace(day, {
+    name,
+    lat: exactCoords ? exactCoords[0] : null,
+    lon: exactCoords ? exactCoords[1] : null,
+    formatted: city
+  }, time);
   $('place-' + day).value = '';
+  if (activeAIDay === day) {
+    setTimeout(() => renderAIRouteMap(day), 100);
+  }
 }
 
 function toggleCardTransitPanel(btn) {
@@ -1156,11 +1403,16 @@ function appendSavedPlace(day, place, time) {
   let prev = list.querySelectorAll('.saved-place');
   let card = document.createElement('div');
 
+  const city = safeValue('to').trim();
+  const exactCoords = lookupSpotExactCoords(name, city);
+  const resolvedLat = exactCoords ? exactCoords[0] : (place.lat ?? '');
+  const resolvedLon = exactCoords ? exactCoords[1] : (place.lon ?? '');
+
   card.className = 'saved-place';
   card.dataset.name = name;
   card.dataset.time = time || 'Morning';
-  card.dataset.lat = place.lat ?? '';
-  card.dataset.lon = place.lon ?? '';
+  card.dataset.lat = resolvedLat;
+  card.dataset.lon = resolvedLon;
 
   const defaultFood = place.foodPerPerson ?? '';
   const defaultLocalAmt = place.localTravelTotal ?? 80;
@@ -1174,7 +1426,7 @@ function appendSavedPlace(day, place, time) {
     <div class="place-links no-print">
       <button type="button" class="secondary" onclick="showFoodNearPlace(this)">Nearby Food</button>
       ${prev.length ? `<button type="button" class="secondary" onclick="toggleCardTransitPanel(this)">${startExpanded ? 'Hide Travel' : 'Distance & Travel'}</button>` : ''}
-      <button type="button" class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews()">Remove</button>
+      <button type="button" class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews();renderAIRouteMap(${day})">Remove</button>
     </div>
     <div class="meal-panel">
       <b>Food &amp; entry estimate per person (₹)</b>
@@ -1359,6 +1611,8 @@ function updateAmountPreviews() {
   let km = getActiveDistanceKm();
   safeText('distanceBadge', `~${km} km`);
 
+  if (!itineraryGenerated) return;
+
   let out = $('outboundPreview');
   let outCalc = getEffectiveOutboundCost();
   if (out) {
@@ -1408,6 +1662,8 @@ function updateAmountPreviews() {
 }
 
 function updateLiveSummary() {
+  if (!itineraryGenerated) return;
+
   let from = safeValue('from').trim() || 'Origin';
   let to = safeValue('to').trim() || 'Destination';
   let people = peopleCount();
@@ -1417,7 +1673,7 @@ function updateLiveSummary() {
   let going = getEffectiveOutboundCost().total;
   let returnCost = getEffectiveReturnCost().total;
   let hotel = Number(safeValue('hotelAmount')) || 0;
-  let extra = itineraryGenerated ? calculateEstimate() : { food: 0, local: 0 };
+  let extra = calculateEstimate();
   let total = Math.round(going + returnCost + hotel + otherExpenses + extra.food + extra.local);
   let budget = Number(safeValue('budget')) || 0;
   let perHead = Math.round(total / Math.max(1, people));
@@ -1451,7 +1707,7 @@ function updateLiveSummary() {
   html += `<div class="summary-row total"><span>Estimated total cost</span><b>${money(total)}</b></div>`;
 
   const banner = $('aiBudgetBanner');
-  if (!itineraryGenerated || !aiPlanState) {
+  if (!aiPlanState) {
     banner?.classList.add('hidden');
   } else if (budget > 0) {
     const diff = budget - total;
@@ -1464,6 +1720,7 @@ function updateLiveSummary() {
 
     if (banner) {
       banner.classList.remove('hidden');
+      banner.style.display = '';
       banner.className = `ai-budget-banner ${diff >= 0 ? 'ai-budget-ok' : 'ai-budget-over'}`;
       banner.textContent = diff >= 0
         ? `Within Budget! Estimated ${money(total)} vs ${money(budget)} target · Remaining: ${money(diff)}`
@@ -1471,6 +1728,7 @@ function updateLiveSummary() {
     }
   } else if (banner) {
     banner.classList.remove('hidden');
+    banner.style.display = '';
     banner.className = 'ai-budget-banner';
     banner.textContent = `Itinerary Ready: ${money(total)} total (${money(perHead)} / person) for ${safeValue('days')} in ${to}.`;
   }
@@ -1702,7 +1960,7 @@ function addGeoPlace(index, button) {
   let p = geoState.places.trip[index];
   if (!p) return;
   itineraryGenerated = true;
-  triggerGenerationBlur(true);
+  triggerGenerationBlur(false);
   syncGeneratedSectionsVisibility();
   let day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || 1;
   if (!$('day-list-' + day)) {
@@ -1710,6 +1968,9 @@ function addGeoPlace(index, button) {
     renderDayExplore();
   }
   appendSavedPlace(day, p, 'Morning');
+  if (activeAIDay === day) {
+    setTimeout(() => renderAIRouteMap(day), 100);
+  }
   if (button) {
     button.textContent = 'Added ✓';
     button.disabled = true;
@@ -1780,7 +2041,7 @@ function addGeneralExplorePlace(index, button) {
   if ($('to') && !$('to').value.trim()) $('to').value = city;
 
   itineraryGenerated = true;
-  triggerGenerationBlur(true);
+  triggerGenerationBlur(false);
   syncGeneratedSectionsVisibility();
   const selectedDay = Number(button?.closest('.explore-place-card')?.querySelector('select')?.value) || 1;
   if (!$('day-list-' + selectedDay)) {
@@ -1882,7 +2143,7 @@ function damtourRestoreTrip(data) {
   });
 
   itineraryGenerated = true;
-  triggerGenerationBlur(true);
+  triggerGenerationBlur(false);
   syncGeneratedSectionsVisibility();
   delete $('dayExplore').dataset.renderedDays;
   renderDayExplore();
@@ -1922,6 +2183,8 @@ function damtourRestoreTrip(data) {
   damtourRestoringTrip = true;
   navigateTo('trip');
   damtourRestoringTrip = false;
+  activeAIDay = 1;
+  setTimeout(() => renderAIRouteMap(1), 150);
 
   if ($('saveTripBtn')) $('saveTripBtn').textContent = 'Update Saved Trip';
 }
@@ -2138,7 +2401,6 @@ function damtourInitializeApp() {
   renderExploreCategories();
   renderDayExplore();
   showTransportOptions();
-  updateAmountPreviews();
   loadProfile();
   handleRouteFromURL();
   damtourInitAuth();
