@@ -85,7 +85,7 @@
 <header class="topbar">
   <button type="button" class="brand-lockup" onclick="navigateTo('home')" aria-label="DAM Tour Home">
     <span class="brand-mark" aria-hidden="true">
-      <img src="/dam-tour-favicon.png" alt="DAM Tour logo">
+      <img src="/dam-tour-favicon.png" alt="DAM Tour logo" onerror="this.style.display='none'">
     </span>
     <span class="brand-wordmark">
       <strong>DAM Tour</strong>
@@ -199,16 +199,16 @@
 
     <div class="hero-visual-mosaic" aria-hidden="true">
       <div class="mosaic-card mosaic-main">
-        <img id="heroPreviewImg" class="preview-blur-target" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" alt="Coastal beach destination">
+        <img id="heroPreviewImg" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=900&q=85" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85'" alt="Coastal beach destination">
         <span class="mosaic-tag">Coast &amp; Leisure</span>
       </div>
       <div class="mosaic-stack">
         <div class="mosaic-card">
-          <img src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=500&q=75" alt="Heritage temple architecture">
+          <img src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80'" alt="Heritage temple architecture">
           <span class="mosaic-tag">Temples</span>
         </div>
         <div class="mosaic-card">
-          <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=75" alt="Misty hills and nature">
+          <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=700&q=80'" alt="Misty hills and nature">
           <span class="mosaic-tag">Hill Stations</span>
         </div>
       </div>
@@ -222,7 +222,7 @@
 
   <div class="destinations">
     <article class="dest" onclick="chooseCity('Visakhapatnam')">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1621996659490-3275b4d0d951?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=75'" alt="Visakhapatnam RK Beach and hills">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=700&q=80'" alt="Visakhapatnam RK Beach and hills">
       <div class="dest-info">
         <strong>Visakhapatnam</strong>
         <small>Beaches, Araku hills &amp; temples</small>
@@ -230,7 +230,7 @@
     </article>
 
     <article class="dest" onclick="chooseCity('Chennai')">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Chennai Kapaleeshwarar Temple">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80'" alt="Chennai Kapaleeshwarar Temple">
       <div class="dest-info">
         <strong>Chennai</strong>
         <small>Heritage temples &amp; Marina coast</small>
@@ -238,7 +238,7 @@
     </article>
 
     <article class="dest" onclick="chooseCity('Hyderabad')">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1566552881560-0be862a7c445?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=600&q=75'" alt="Hyderabad Charminar">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80'" alt="Hyderabad Charminar">
       <div class="dest-info">
         <strong>Hyderabad</strong>
         <small>Old city, forts &amp; culinary trails</small>
@@ -246,7 +246,7 @@
     </article>
 
     <article class="dest" onclick="chooseCity('Goa')">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=600&q=75" onerror="this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=75'" alt="Goa palm coastline">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80'" alt="Goa palm coastline">
       <div class="dest-info">
         <strong>Goa</strong>
         <small>Beaches, forts &amp; coastal stays</small>
@@ -292,8 +292,8 @@
     <p>Generate with AI or customize every card below</p>
   </div>
 
-  <!-- FLOATING LIVE BUDGET PILL -->
-  <div id="liveBudgetPill" class="live-budget-pill" aria-live="polite">
+  <!-- FLOATING LIVE BUDGET PILL (HIDDEN UNTIL GENERATE) -->
+  <div id="liveBudgetPill" class="live-budget-pill hidden" style="display:none" aria-live="polite">
     <div class="live-pill-left">
       <span class="live-pill-dot"></span>
       <span id="livePillSummary">Total Estimate: ₹0</span>
@@ -366,181 +366,186 @@
 
     <div class="actions">
       <button type="button" id="generateTripBtn" class="ai-generate-btn" onclick="generateAITripPlan()">&#10024; Generate Smart Itinerary Cards &rarr;</button>
-      <button type="button" class="secondary" onclick="scrollToSection('itinerarySection')">Jump to Day Cards &darr;</button>
+      <button type="button" id="jumpToCardsBtn" class="secondary hidden" style="display:none" onclick="scrollToSection('itinerarySection')">Jump to Day Cards &darr;</button>
     </div>
-    <div id="aiBudgetBanner" class="ai-budget-banner hidden" style="margin-top:14px"></div>
+    <div id="aiBudgetBanner" class="ai-budget-banner hidden" style="display:none;margin-top:14px"></div>
   </div>
 
-  <!-- CARD 2: INTERACTIVE DAY-WISE ITINERARY CARDS -->
-  <div id="itinerarySection" class="card airvago-card">
-    <div class="airvago-card-top">
-      <span class="eyebrow">&#128205; STEP 2 &middot; DAY-WISE CARDS</span>
-      <button type="button" class="secondary" style="min-height:34px;padding:4px 12px;font-size:12px" onclick="toggleSpotFinder()">+ Discover Spots</button>
-    </div>
-    <h3>Interactive Day Itinerary</h3>
-    <p class="muted">Edit food costs, local rides, or add new spots directly inside each day's card.</p>
+  <!-- GENERATED OUTPUT WRAPPER (COMPLETELY HIDDEN UNTIL GENERATE IS CLICKED) -->
+  <div id="generatedOutputsContainer" class="hidden" style="display:none">
 
-    <div id="spotFinderBox" class="return-box hidden">
+    <!-- CARD 2: INTERACTIVE DAY-WISE ITINERARY CARDS -->
+    <div id="itinerarySection" class="card airvago-card">
+      <div class="airvago-card-top">
+        <span class="eyebrow">&#128205; STEP 2 &middot; DAY-WISE CARDS</span>
+        <button type="button" class="secondary" style="min-height:34px;padding:4px 12px;font-size:12px" onclick="toggleSpotFinder()">+ Discover Spots</button>
+      </div>
+      <h3>Interactive Day Itinerary</h3>
+      <p class="muted">Edit food costs, local rides, or add new spots directly inside each day's card.</p>
+
+      <div id="spotFinderBox" class="return-box hidden">
+        <div class="grid">
+          <div class="field">
+            <label for="tripExploreCategory">CATEGORY</label>
+            <select id="tripExploreCategory">
+              <option value="tourism.sights">Historical sights &amp; landmarks</option>
+              <option value="religion">Temples &amp; spiritual places</option>
+              <option value="leisure.park">Parks &amp; gardens</option>
+              <option value="beach">Beaches</option>
+              <option value="entertainment">Amusement &amp; entertainment</option>
+              <option value="natural">Nature &amp; viewpoints</option>
+              <option value="commercial.shopping_mall">Shopping malls</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end">
+            <button type="button" onclick="searchTripAttractions()">Search Spots</button>
+          </div>
+        </div>
+        <div id="tripExploreStatus" class="hint" aria-live="polite">Search nearby attractions to add to your cards.</div>
+        <div id="tripExploreMap" class="map-view hidden" role="region" aria-label="Tourist attractions map"></div>
+        <div id="tripExploreResults" class="map-results"></div>
+      </div>
+
+      <div id="aiDayTabs" class="ai-day-tabs hidden"></div>
+      <div id="aiRouteMap" class="map-view hidden" role="region" aria-label="Day-wise route map"></div>
+      <div id="dayExplore" class="itinerary-card-grid hidden"></div>
+    </div>
+
+    <!-- CARD 3: TRAVEL & FARE CARD -->
+    <div id="travelFareCard" class="card airvago-card">
+      <div class="airvago-card-top">
+        <span class="eyebrow">&#128646; STEP 3 &middot; TRAVEL &amp; FARES</span>
+      </div>
+      <h3>Outbound &amp; Return Travel</h3>
       <div class="grid">
         <div class="field">
-          <label for="tripExploreCategory">CATEGORY</label>
-          <select id="tripExploreCategory">
-            <option value="tourism.sights">Historical sights &amp; landmarks</option>
-            <option value="religion">Temples &amp; spiritual places</option>
-            <option value="leisure.park">Parks &amp; gardens</option>
-            <option value="beach">Beaches</option>
-            <option value="entertainment">Amusement &amp; entertainment</option>
-            <option value="natural">Nature &amp; viewpoints</option>
-            <option value="commercial.shopping_mall">Shopping malls</option>
+          <label for="mode">OUTBOUND MODE</label>
+          <select id="mode" onchange="showTransportOptions()">
+            <option value="Any / suggest best">Any / suggest best</option>
+            <option value="Train" selected>Train (Sleeper)</option>
+            <option value="Bus">Bus (RTC / Sleeper)</option>
+            <option value="Own vehicle">Own vehicle</option>
+            <option value="Flight">Flight</option>
           </select>
         </div>
-        <div class="field" style="justify-content:flex-end">
-          <button type="button" onclick="searchTripAttractions()">Search Spots</button>
+        <div class="field">
+          <label for="routeDistance">ROUTE DISTANCE (KM)</label>
+          <input id="routeDistance" type="number" min="1" placeholder="Auto-estimated">
+        </div>
+        <div class="field">
+          <label for="actualFare">ONE-WAY FARE / PERSON (₹)</label>
+          <input id="actualFare" type="number" min="0" placeholder="Auto-estimated">
+          <small class="amount-preview" id="outboundPreview"></small>
+        </div>
+        <div class="field">
+          <label for="returnMode">RETURN MODE</label>
+          <select id="returnMode" onchange="updateAmountPreviews()">
+            <option value="Train" selected>Train (Sleeper)</option>
+            <option value="Bus">Bus (RTC / Sleeper)</option>
+            <option value="Flight">Flight</option>
+            <option value="Own vehicle">Own vehicle</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="returnFare">RETURN FARE / PERSON (₹)</label>
+          <input id="returnFare" type="number" min="0" placeholder="Auto-estimated">
+          <small class="amount-preview" id="returnPreview"></small>
+        </div>
+        <div class="field">
+          <label for="returnPeople">RETURN TRAVELLERS</label>
+          <select id="returnPeople">
+            <option value="same" selected>Same as going</option>
+            <option value="1">1 traveller</option>
+            <option value="2">2 travellers</option>
+            <option value="3">3 travellers</option>
+            <option value="4">4 travellers</option>
+            <option value="5">5 travellers</option>
+            <option value="6">6 travellers</option>
+          </select>
         </div>
       </div>
-      <div id="tripExploreStatus" class="hint" aria-live="polite">Search nearby attractions to add to your cards.</div>
-      <div id="tripExploreMap" class="map-view hidden" role="region" aria-label="Tourist attractions map"></div>
-      <div id="tripExploreResults" class="map-results"></div>
-    </div>
+      <small class="amount-preview" id="distanceStatus"></small>
+      <div id="transportOptions" class="category-box hidden"></div>
 
-    <div id="aiDayTabs" class="ai-day-tabs hidden"></div>
-    <div id="aiRouteMap" class="map-view hidden" role="region" aria-label="Day-wise route map"></div>
-    <div id="dayExplore" class="itinerary-card-grid hidden"></div>
-  </div>
-
-  <!-- CARD 3: TRAVEL & FARE CARD -->
-  <div class="card airvago-card">
-    <div class="airvago-card-top">
-      <span class="eyebrow">&#128646; STEP 3 &middot; TRAVEL &amp; FARES</span>
-    </div>
-    <h3>Outbound &amp; Return Travel</h3>
-    <div class="grid">
+      <hr class="soft-rule">
       <div class="field">
-        <label for="mode">OUTBOUND MODE</label>
-        <select id="mode" onchange="showTransportOptions()">
-          <option value="Any / suggest best">Any / suggest best</option>
-          <option value="Train" selected>Train (Sleeper)</option>
-          <option value="Bus">Bus (RTC / Sleeper)</option>
-          <option value="Own vehicle">Own vehicle</option>
-          <option value="Flight">Flight</option>
+        <label for="arrivalPoint">ARRIVAL STATION / STAND / AIRPORT</label>
+        <input id="arrivalPoint" placeholder="e.g. Visakhapatnam Junction, MGBS, Airport" autocomplete="off">
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" onclick="searchArrival('map')">Show on Map</button>
+        <button type="button" class="secondary" onclick="searchArrival('hotels')">Nearby Hotels</button>
+        <button type="button" class="secondary" onclick="searchArrival('restaurants')">Nearby Food</button>
+      </div>
+      <div id="arrivalMapStatus" class="hint" aria-live="polite"></div>
+      <div id="arrivalMap" class="map-view hidden" role="region" aria-label="Arrival location map"></div>
+      <div id="arrivalResults" class="map-results"></div>
+    </div>
+
+    <!-- CARD 4: HOTEL & STAY CARD -->
+    <div id="hotelStayCard" class="card airvago-card">
+      <div class="airvago-card-top">
+        <span class="eyebrow">&#127976; STEP 4 &middot; STAY &amp; ACCOMMODATION</span>
+      </div>
+      <h3>Hotel &amp; Stay</h3>
+      <div class="grid">
+        <div class="field">
+          <label for="stayArea">STAY AREA OR LANDMARK</label>
+          <input id="stayArea" placeholder="e.g. RK Beach, Banjara Hills, Calangute">
+        </div>
+        <div class="field" style="justify-content:flex-end">
+          <button type="button" class="secondary" onclick="searchStayPlaces('accommodation.hotel')">Find Hotels on Map</button>
+        </div>
+      </div>
+      <div id="stayMapStatus" class="hint" aria-live="polite"></div>
+      <div id="stayMap" class="map-view hidden" role="region" aria-label="Nearby hotels map"></div>
+      <div id="stayResults" class="map-results"></div>
+
+      <div class="grid" style="margin-top:10px">
+        <div class="field">
+          <label for="selectedHotelName">SELECTED HOTEL / STAY</label>
+          <input id="selectedHotelName" placeholder="Select above or enter stay name">
+        </div>
+        <div class="field">
+          <label for="hotelAmount">TOTAL STAY COST (₹)</label>
+          <input id="hotelAmount" type="number" min="0" placeholder="Full-stay bill">
+          <small class="amount-preview" id="hotelPreview"></small>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 5: EXTRA EXPENSES & FINAL SUMMARY CARD -->
+    <div id="summaryBudgetCard" class="card airvago-card estimate-sheet">
+      <div class="airvago-card-top">
+        <span class="eyebrow">&#128176; STEP 5 &middot; LIVE BUDGET SUMMARY</span>
+      </div>
+      <div id="tripTitle" class="estimate-heading">Your Tour Budget</div>
+      <p class="muted" id="tripSubtitle">Auto-updated as you customize cards</p>
+
+      <div class="expense-form no-print" style="margin:12px 0">
+        <input id="expense-name" placeholder="Extra item (e.g. Entry ticket, Boating)">
+        <select id="expense-category">
+          <option>Entry tickets</option>
+          <option>Breakfast</option>
+          <option>Lunch</option>
+          <option>Dinner</option>
+          <option>Shopping</option>
+          <option>Other</option>
         </select>
+        <input id="expense-amount" type="number" min="1" placeholder="Amount ₹">
+        <button type="button" onclick="addExpense()">+ Add</button>
       </div>
-      <div class="field">
-        <label for="routeDistance">ROUTE DISTANCE (KM)</label>
-        <input id="routeDistance" type="number" min="1" placeholder="Auto-estimated">
-      </div>
-      <div class="field">
-        <label for="actualFare">ONE-WAY FARE / PERSON (₹)</label>
-        <input id="actualFare" type="number" min="0" placeholder="Auto-estimated">
-        <small class="amount-preview" id="outboundPreview"></small>
-      </div>
-      <div class="field">
-        <label for="returnMode">RETURN MODE</label>
-        <select id="returnMode" onchange="updateAmountPreviews()">
-          <option value="Train" selected>Train (Sleeper)</option>
-          <option value="Bus">Bus (RTC / Sleeper)</option>
-          <option value="Flight">Flight</option>
-          <option value="Own vehicle">Own vehicle</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="returnFare">RETURN FARE / PERSON (₹)</label>
-        <input id="returnFare" type="number" min="0" placeholder="Auto-estimated">
-        <small class="amount-preview" id="returnPreview"></small>
-      </div>
-      <div class="field">
-        <label for="returnPeople">RETURN TRAVELLERS</label>
-        <select id="returnPeople">
-          <option value="same" selected>Same as going</option>
-          <option value="1">1 traveller</option>
-          <option value="2">2 travellers</option>
-          <option value="3">3 travellers</option>
-          <option value="4">4 travellers</option>
-          <option value="5">5 travellers</option>
-          <option value="6">6 travellers</option>
-        </select>
-      </div>
-    </div>
-    <small class="amount-preview" id="distanceStatus"></small>
-    <div id="transportOptions" class="category-box hidden"></div>
+      <div id="expense-list"></div>
 
-    <hr class="soft-rule">
-    <div class="field">
-      <label for="arrivalPoint">ARRIVAL STATION / STAND / AIRPORT</label>
-      <input id="arrivalPoint" placeholder="e.g. Visakhapatnam Junction, MGBS, Airport" autocomplete="off">
-    </div>
-    <div class="actions">
-      <button type="button" class="secondary" onclick="searchArrival('map')">Show on Map</button>
-      <button type="button" class="secondary" onclick="searchArrival('hotels')">Nearby Hotels</button>
-      <button type="button" class="secondary" onclick="searchArrival('restaurants')">Nearby Food</button>
-    </div>
-    <div id="arrivalMapStatus" class="hint" aria-live="polite"></div>
-    <div id="arrivalMap" class="map-view hidden" role="region" aria-label="Arrival location map"></div>
-    <div id="arrivalResults" class="map-results"></div>
-  </div>
+      <div id="summaryRows" style="margin-top:12px"></div>
 
-  <!-- CARD 4: HOTEL & STAY CARD -->
-  <div class="card airvago-card">
-    <div class="airvago-card-top">
-      <span class="eyebrow">&#127976; STEP 4 &middot; STAY &amp; ACCOMMODATION</span>
-    </div>
-    <h3>Hotel &amp; Stay</h3>
-    <div class="grid">
-      <div class="field">
-        <label for="stayArea">STAY AREA OR LANDMARK</label>
-        <input id="stayArea" placeholder="e.g. RK Beach, Banjara Hills, Calangute">
+      <div class="actions no-print">
+        <button type="button" id="saveTripBtn" onclick="saveCurrentTrip()">Save Trip</button>
+        <button type="button" class="secondary" onclick="downloadTripPDF()">Print / Save PDF</button>
       </div>
-      <div class="field" style="justify-content:flex-end">
-        <button type="button" class="secondary" onclick="searchStayPlaces('accommodation.hotel')">Find Hotels on Map</button>
-      </div>
+      <p class="hint no-print" id="saveTripHint">Sign in to save up to 3 trips to your account, or export PDF anytime.</p>
     </div>
-    <div id="stayMapStatus" class="hint" aria-live="polite"></div>
-    <div id="stayMap" class="map-view hidden" role="region" aria-label="Nearby hotels map"></div>
-    <div id="stayResults" class="map-results"></div>
 
-    <div class="grid" style="margin-top:10px">
-      <div class="field">
-        <label for="selectedHotelName">SELECTED HOTEL / STAY</label>
-        <input id="selectedHotelName" placeholder="Select above or enter stay name">
-      </div>
-      <div class="field">
-        <label for="hotelAmount">TOTAL STAY COST (₹)</label>
-        <input id="hotelAmount" type="number" min="0" placeholder="Full-stay bill">
-        <small class="amount-preview" id="hotelPreview"></small>
-      </div>
-    </div>
-  </div>
-
-  <!-- CARD 5: EXTRA EXPENSES & FINAL SUMMARY CARD -->
-  <div class="card airvago-card estimate-sheet">
-    <div class="airvago-card-top">
-      <span class="eyebrow">&#128176; STEP 5 &middot; LIVE BUDGET SUMMARY</span>
-    </div>
-    <div id="tripTitle" class="estimate-heading">Your Tour Budget</div>
-    <p class="muted" id="tripSubtitle">Auto-updated as you customize cards</p>
-
-    <div class="expense-form no-print" style="margin:12px 0">
-      <input id="expense-name" placeholder="Extra item (e.g. Entry ticket, Boating)">
-      <select id="expense-category">
-        <option>Entry tickets</option>
-        <option>Breakfast</option>
-        <option>Lunch</option>
-        <option>Dinner</option>
-        <option>Shopping</option>
-        <option>Other</option>
-      </select>
-      <input id="expense-amount" type="number" min="1" placeholder="Amount ₹">
-      <button type="button" onclick="addExpense()">+ Add</button>
-    </div>
-    <div id="expense-list"></div>
-
-    <div id="summaryRows" style="margin-top:12px"></div>
-
-    <div class="actions no-print">
-      <button type="button" id="saveTripBtn" onclick="saveCurrentTrip()">Save Trip</button>
-      <button type="button" class="secondary" onclick="downloadTripPDF()">Print / Save PDF</button>
-    </div>
-    <p class="hint no-print" id="saveTripHint">Sign in to save up to 3 trips to your account, or export PDF anytime.</p>
   </div>
 </section>
 
@@ -765,7 +770,7 @@ document.addEventListener("keydown", function(event) {
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=2"></script>
+<script src="script.js?v=3"></script>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
