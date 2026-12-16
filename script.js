@@ -8,6 +8,8 @@ const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_
 
 const $ = id => document.getElementById(id);
 
+const MIN_SELECTED_CATEGORIES = 3;
+
 let otherExpenses = 0;
 let otherExpenseRows = [];
 let currentSummary = null;
@@ -441,6 +443,9 @@ function showScreen(id) {
   );
 
   if (id === 'tripScreen' && !damtourRestoringTrip) {
+    if (typeof syncGeneratedSectionsVisibility === 'function') {
+      syncGeneratedSectionsVisibility();
+    }
     if (itineraryGenerated) {
       if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
       renderDayExplore();
@@ -492,10 +497,21 @@ function toggleAICategory(btn) {
 }
 
 function getSelectedAICategories() {
-  const chosen = Array.from(document.querySelectorAll('#aiCategoryChips .ai-chip.active'))
+  return Array.from(document.querySelectorAll('#aiCategoryChips .ai-chip.active'))
     .map(b => b.dataset.cat)
-    .filter(Boolean);
-  return chosen.length ? chosen.slice(0, 5) : ['Historical Places', 'Malls', 'Parks'];
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
+function hasMinimumCategoriesSelected(silent = false) {
+  const chosen = getSelectedAICategories();
+  if (chosen.length < MIN_SELECTED_CATEGORIES) {
+    if (!silent) {
+      alert(`Please select at least ${MIN_SELECTED_CATEGORIES} categories to generate your trip plan.`);
+    }
+    return false;
+  }
+  return true;
 }
 
 function formatDayDate(startDateStr, dayOffset) {
@@ -556,16 +572,24 @@ function generateAITripPlan(silent = false) {
   const startDate = safeValue('aiStartDate').trim();
   const pax = peopleCount();
   const days = tripDaysCount();
-  const cats = getSelectedAICategories();
 
   if (!dest) {
     if (!silent) alert('Please enter a destination city.');
     return;
   }
 
+  if (!hasMinimumCategoriesSelected(silent)) {
+    return;
+  }
+
+  const cats = getSelectedAICategories();
+
   if ($('from') && !$('from').value.trim()) $('from').value = source;
 
   itineraryGenerated = true;
+  if (typeof syncGeneratedSectionsVisibility === 'function') {
+    syncGeneratedSectionsVisibility();
+  }
   if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
 
   const dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
@@ -902,7 +926,7 @@ async function searchArrival(kind = 'map') {
     }
   }
 
-  if (mapEl) mapEl.classList.remove('hidden');
+  if (itineraryGenerated && mapEl) mapEl.classList.remove('hidden');
   let resolvedQuery = indiaSearchText(p, dest);
 
   if (kind === 'map') {
