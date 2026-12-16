@@ -97,6 +97,12 @@ const CITY_ATTRACTIONS_DB = {
   }
 };
 
+function triggerGenerationBlur(active = true) {
+  document.querySelectorAll('.preview-blur-target').forEach(img => {
+    img.classList.toggle('is-blurred', Boolean(active));
+  });
+}
+
 function normalizeCityKey(city) {
   const c = String(city || '').trim().toLowerCase();
   if (c.includes('vizag') || c.includes('visakhapatnam')) return 'visakhapatnam';
@@ -576,6 +582,7 @@ function generateAITripPlan(silent = false) {
   if ($('from') && !$('from').value.trim()) $('from').value = source;
 
   itineraryGenerated = true;
+  triggerGenerationBlur(true);
   syncGeneratedSectionsVisibility();
   if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
 
@@ -1108,6 +1115,7 @@ function addDayPlace(day) {
   }
 
   itineraryGenerated = true;
+  triggerGenerationBlur(true);
   syncGeneratedSectionsVisibility();
   if (!$('day-list-' + day)) {
     delete $('dayExplore')?.dataset.renderedDays;
@@ -1694,6 +1702,7 @@ function addGeoPlace(index, button) {
   let p = geoState.places.trip[index];
   if (!p) return;
   itineraryGenerated = true;
+  triggerGenerationBlur(true);
   syncGeneratedSectionsVisibility();
   let day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || 1;
   if (!$('day-list-' + day)) {
@@ -1771,6 +1780,7 @@ function addGeneralExplorePlace(index, button) {
   if ($('to') && !$('to').value.trim()) $('to').value = city;
 
   itineraryGenerated = true;
+  triggerGenerationBlur(true);
   syncGeneratedSectionsVisibility();
   const selectedDay = Number(button?.closest('.explore-place-card')?.querySelector('select')?.value) || 1;
   if (!$('day-list-' + selectedDay)) {
@@ -1872,6 +1882,7 @@ function damtourRestoreTrip(data) {
   });
 
   itineraryGenerated = true;
+  triggerGenerationBlur(true);
   syncGeneratedSectionsVisibility();
   delete $('dayExplore').dataset.renderedDays;
   renderDayExplore();
@@ -2120,6 +2131,9 @@ async function damtourInitAuth() {
 }
 
 function damtourInitializeApp() {
+  itineraryGenerated = false;
+  triggerGenerationBlur(false);
+  syncGeneratedSectionsVisibility();
   initializePlannerListeners();
   renderExploreCategories();
   renderDayExplore();
