@@ -45,7 +45,7 @@ const categoryData = {
   "Amusement & Water Parks": { terms: "amusement parks water parks theme parks", slot: "Afternoon", cost: 900 }
 };
 
-/* Real-world city attractions by category (rotates across days) */
+/* Real-world city attractions by category (no duplicates across trip) */
 const CITY_ATTRACTIONS_DB = {
   hyderabad: {
     "Historical Places": ["Charminar", "Golconda Fort", "Chowmahalla Palace", "Qutb Shahi Tombs", "Salar Jung Museum"],
@@ -107,28 +107,47 @@ function normalizeCityKey(city) {
   return c;
 }
 
-function getCategorySpotName(city, cat, dayNum, slotIdx) {
+function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
   const key = normalizeCityKey(city);
   const cityBucket = CITY_ATTRACTIONS_DB[key];
   const list = cityBucket?.[cat];
+
   if (Array.isArray(list) && list.length > 0) {
-    const idx = ((dayNum - 1) * 2 + slotIdx + (dayNum - 1)) % list.length;
-    return list[idx];
+    for (let offset = 0; offset < list.length; offset++) {
+      const idx = ((dayNum - 1) * 2 + slotIdx + offset) % list.length;
+      const candidate = list[idx];
+      const norm = candidate.toLowerCase();
+      if (!usedSpotsSet.has(norm)) {
+        usedSpotsSet.add(norm);
+        return candidate;
+      }
+    }
   }
 
-  /* For any other city/town/village selected by user */
   const suffixList = {
-    "Temples": ["Sri Venkateswara Temple", "Shiva Temple", "Devi Temple", "Hanuman Temple"],
-    "Malls": ["City Central Mall", "Town Plaza Mall", "High Street Shopping Arcade", "Metro Galleria Mall"],
-    "Parks": ["Central Park", "Botanical Garden", "Lakeview Park", "Eco Park"],
-    "Historical Places": ["Heritage Fort", "Old Town Monument", "Royal Palace", "Archaeological Museum"],
-    "Nature & Waterfalls": ["Scenic Viewpoint", "Waterfall Point", "Green Valley", "Riverfront Point"],
-    "Beaches": ["Main Beach", "Sunset Point Beach", "Golden Sands Beach", "Bay View Beach"],
-    "Amusement & Water Parks": ["Fun & Adventure Park", "Water World Park", "Family Amusement Park"]
+    "Temples": ["Sri Venkateswara Temple", "Shiva Temple", "Devi Temple", "Hanuman Temple", "Ganesh Temple"],
+    "Malls": ["City Central Mall", "Town Plaza Mall", "High Street Shopping Arcade", "Metro Galleria Mall", "Grand Arcade"],
+    "Parks": ["Central Park", "Botanical Garden", "Lakeview Park", "Eco Park", "Children's Park"],
+    "Historical Places": ["Heritage Fort", "Old Town Monument", "Royal Palace", "Archaeological Museum", "Memorial Arch"],
+    "Nature & Waterfalls": ["Scenic Viewpoint", "Waterfall Point", "Green Valley", "Riverfront Point", "Hilltop View"],
+    "Beaches": ["Main Beach", "Sunset Point Beach", "Golden Sands Beach", "Bay View Beach", "Lighthouse Beach"],
+    "Amusement & Water Parks": ["Fun & Adventure Park", "Water World Park", "Family Amusement Park", "Splash Zone"]
   };
   const pool = suffixList[cat] || ["Popular Spot"];
-  const pick = pool[((dayNum - 1) + slotIdx) % pool.length];
-  return `${pick} – ${city}`;
+
+  for (let offset = 0; offset < pool.length; offset++) {
+    const pick = pool[((dayNum - 1) + slotIdx + offset) % pool.length];
+    const candidate = `${pick} – ${city}`;
+    const norm = candidate.toLowerCase();
+    if (!usedSpotsSet.has(norm)) {
+      usedSpotsSet.add(norm);
+      return candidate;
+    }
+  }
+
+  const fallback = `${pool[0]} (${city} – Day ${dayNum}.${slotIdx + 1})`;
+  usedSpotsSet.add(fallback.toLowerCase());
+  return fallback;
 }
 
 function esc(s) {
@@ -222,6 +241,7 @@ function scrollToSection(id) {
 }
 
 function toggleSpotFinder() {
+  if (!itineraryGenerated) return;
   const box = $('spotFinderBox');
   if (!box) return;
   box.classList.toggle('hidden');
@@ -421,7 +441,14 @@ function showScreen(id) {
   );
 
   if (id === 'tripScreen' && !damtourRestoringTrip) {
-    if (itineraryGenerated) renderDayExplore();
+    if (itineraryGenerated) {
+      if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
+      renderDayExplore();
+      renderAIDayTabsAndMap();
+    } else {
+      if ($('dayExplore')) $('dayExplore').classList.add('hidden');
+      if ($('aiRouteMap')) $('aiRouteMap').classList.add('hidden');
+    }
     updateLiveSummary();
   }
 
@@ -483,6 +510,7 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
   const baseCoords = lookupFallbackCoords(dest) || [17.3850, 78.4867];
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const dayPlans = [];
+  const usedSpots = new Set();
 
   for (let d = 1; d <= days; d++) {
     const stops = [];
@@ -494,7 +522,7 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
       const lat = Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5));
       const lon = Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5));
 
-      const stopName = getCategorySpotName(dest, cat, d, s);
+      const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
 
       stops.push({
         name: stopName,
@@ -590,7 +618,7 @@ function generateAITripPlan(silent = false) {
       const list = $('day-list-' + dp.day);
       if (!list) return;
       list.innerHTML = '';
-      dp.stops.forEach((st, idx) => {
+      dp.stops.forEach(st => {
         appendSavedPlace(dp.day, {
           name: st.name,
           lat: st.lat,
@@ -628,6 +656,7 @@ function renderAIDayTabsAndMap() {
 }
 
 function selectAIDay(dayNum) {
+  if (!itineraryGenerated) return;
   activeAIDay = dayNum;
   document.querySelectorAll('#aiDayTabs .ai-day-tab').forEach(btn => {
     btn.classList.toggle('active', btn.textContent.trim().startsWith(`Day ${dayNum}`));
@@ -936,18 +965,18 @@ function renderExploreCategories() {
 
   let city = el.value.trim();
   const icons = {
-    'Temples': '&#128725;',
-    'Parks': '&#127795;',
-    'Malls': '&#128717;',
-    'Historical Places': '&#127963;',
-    'Nature & Waterfalls': '&#127966;',
-    'Beaches': '&#127958;',
-    'Amusement & Water Parks': '&#127905;'
+    'Temples': '🛕',
+    'Parks': '🌳',
+    'Malls': '🛍️',
+    'Historical Places': '🏛️',
+    'Nature & Waterfalls': '🏞️',
+    'Beaches': '🏖️',
+    'Amusement & Water Parks': '🎢'
   };
 
   target.innerHTML = categoriesFor(city || '').map(c =>
     `<button type="button" class="explore-category-card" onclick="openExploreCategory('${esc(c)}',this)">
-      <span class="explore-category-icon">${icons[c] || '&#128205;'}</span>
+      <span class="explore-category-icon" aria-hidden="true">${icons[c] || '📍'}</span>
       <span class="explore-category-name">${esc(c)}</span>
     </button>`
   ).join('');
@@ -981,6 +1010,33 @@ function openExploreCategory(cat, button) {
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
 ========================================================= */
 
+function syncGeneratedSectionsVisibility() {
+  const show = Boolean(itineraryGenerated);
+  const toggleIds = [
+    'dayExplore',
+    'aiDayTabs',
+    'aiRouteMap',
+    'spotFinderBox',
+    'arrivalMap',
+    'stayMap',
+    'tripExploreMap',
+    'aiBudgetBanner'
+  ];
+
+  toggleIds.forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    if (id === 'aiDayTabs') {
+      el.classList.toggle('hidden', !show);
+      if (!show) el.innerHTML = '';
+    } else if (id === 'aiBudgetBanner') {
+      if (!show) el.classList.add('hidden');
+    } else {
+      el.classList.toggle('hidden', !show);
+    }
+  });
+}
+
 function renderDayExplore() {
   let days = tripDaysCount();
   let city = safeValue('to').trim();
@@ -992,6 +1048,7 @@ function renderDayExplore() {
     container.classList.add('hidden');
     container.innerHTML = '';
     delete container.dataset.renderedDays;
+    syncGeneratedSectionsVisibility();
     return;
   }
 
@@ -1040,6 +1097,7 @@ function addDayPlace(day) {
   }
 
   itineraryGenerated = true;
+  syncGeneratedSectionsVisibility();
   if (!$('day-list-' + day)) {
     delete $('dayExplore')?.dataset.renderedDays;
     renderDayExplore();
@@ -1060,6 +1118,7 @@ function addDayPlace(day) {
 }
 
 function toggleCardTransitPanel(btn) {
+  if (!itineraryGenerated) return;
   const card = btn?.closest('.saved-place');
   const panel = card?.querySelector('.journey-panel');
   if (!panel) return;
@@ -1339,7 +1398,7 @@ function updateLiveSummary() {
   let going = getEffectiveOutboundCost().total;
   let returnCost = getEffectiveReturnCost().total;
   let hotel = Number(safeValue('hotelAmount')) || 0;
-  let extra = calculateEstimate();
+  let extra = itineraryGenerated ? calculateEstimate() : { food: 0, local: 0 };
   let total = Math.round(going + returnCost + hotel + otherExpenses + extra.food + extra.local);
   let budget = Number(safeValue('budget')) || 0;
   let perHead = Math.round(total / Math.max(1, people));
@@ -1373,7 +1432,9 @@ function updateLiveSummary() {
   html += `<div class="summary-row total"><span>Estimated total cost</span><b>${money(total)}</b></div>`;
 
   const banner = $('aiBudgetBanner');
-  if (budget > 0) {
+  if (!itineraryGenerated || !aiPlanState) {
+    banner?.classList.add('hidden');
+  } else if (budget > 0) {
     const diff = budget - total;
     html += `
       <div class="summary-row"><span>Target Budget</span><b>${money(budget)}</b></div>
@@ -1382,14 +1443,14 @@ function updateLiveSummary() {
         <b style="color:${diff < 0 ? '#b42318' : '#157347'}">${money(Math.abs(diff))}</b>
       </div>`;
 
-    if (banner && aiPlanState) {
+    if (banner) {
       banner.classList.remove('hidden');
       banner.className = `ai-budget-banner ${diff >= 0 ? 'ai-budget-ok' : 'ai-budget-over'}`;
       banner.textContent = diff >= 0
         ? `Within Budget! Estimated ${money(total)} vs ${money(budget)} target · Remaining: ${money(diff)}`
         : `Over Budget! Estimated ${money(total)} vs ${money(budget)} target · Extra needed: ${money(Math.abs(diff))}`;
     }
-  } else if (banner && aiPlanState) {
+  } else if (banner) {
     banner.classList.remove('hidden');
     banner.className = 'ai-budget-banner';
     banner.textContent = `Itinerary Ready: ${money(total)} total (${money(perHead)} / person) for ${safeValue('days')} in ${to}.`;
@@ -1570,6 +1631,7 @@ function showMoreResults(targetId) {
 }
 
 async function searchStayPlaces(category) {
+  if (!itineraryGenerated) return;
   let area = safeValue('stayArea').trim() || safeValue('to').trim();
   let city = safeValue('to').trim();
   let status = $('stayMapStatus');
@@ -1594,6 +1656,7 @@ async function searchStayPlaces(category) {
 }
 
 async function searchTripAttractions() {
+  if (!itineraryGenerated) return;
   let city = safeValue('to').trim();
   let status = $('tripExploreStatus');
   if (!city) {
@@ -1620,6 +1683,7 @@ function addGeoPlace(index, button) {
   let p = geoState.places.trip[index];
   if (!p) return;
   itineraryGenerated = true;
+  syncGeneratedSectionsVisibility();
   let day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || 1;
   if (!$('day-list-' + day)) {
     delete $('dayExplore')?.dataset.renderedDays;
@@ -1696,6 +1760,7 @@ function addGeneralExplorePlace(index, button) {
   if ($('to') && !$('to').value.trim()) $('to').value = city;
 
   itineraryGenerated = true;
+  syncGeneratedSectionsVisibility();
   const selectedDay = Number(button?.closest('.explore-place-card')?.querySelector('select')?.value) || 1;
   if (!$('day-list-' + selectedDay)) {
     delete $('dayExplore')?.dataset.renderedDays;
@@ -1800,6 +1865,7 @@ function damtourRestoreTrip(data) {
   });
 
   itineraryGenerated = true;
+  syncGeneratedSectionsVisibility();
   delete $('dayExplore').dataset.renderedDays;
   renderDayExplore();
 
