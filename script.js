@@ -47,7 +47,6 @@ const categoryData = {
   "Amusement & Water Parks": { terms: "amusement parks water parks theme parks", slot: "Afternoon", cost: 900 }
 };
 
-/* Real-world city attractions by category (no duplicates across trip) */
 const CITY_ATTRACTIONS_DB = {
   hyderabad: {
     "Historical Places": ["Charminar", "Golconda Fort", "Chowmahalla Palace", "Qutb Shahi Tombs", "Salar Jung Museum"],
@@ -278,10 +277,6 @@ function damtourSyncAvatar() {
   safeText('profileAvatar', damtourInitials(savedName || email || 'DT'));
 }
 
-/* =========================================================
-   SEO & URL ROUTING (PRESERVED)
-========================================================= */
-
 const ROUTE_MAP = {
   home: 'homeScreen',
   trip: 'tripScreen',
@@ -443,9 +438,7 @@ function showScreen(id) {
   );
 
   if (id === 'tripScreen' && !damtourRestoringTrip) {
-    if (typeof syncGeneratedSectionsVisibility === 'function') {
-      syncGeneratedSectionsVisibility();
-    }
+    syncGeneratedSectionsVisibility();
     if (itineraryGenerated) {
       if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
       renderDayExplore();
@@ -470,7 +463,7 @@ function startFromHome() {
     alert('Please enter a destination.');
     return;
   }
-  $('to').value = v;
+  if ($('to')) $('to').value = v;
   navigateTo('trip');
   autoCalculateRouteDistance();
 }
@@ -481,10 +474,6 @@ function chooseCity(c) {
   navigateTo('trip');
   autoCalculateRouteDistance();
 }
-
-/* =========================================================
-   UNIFIED AI PLANNER -> EDITABLE DAY CARDS
-========================================================= */
 
 function toggleAICategory(btn) {
   if (!btn) return;
@@ -587,9 +576,7 @@ function generateAITripPlan(silent = false) {
   if ($('from') && !$('from').value.trim()) $('from').value = source;
 
   itineraryGenerated = true;
-  if (typeof syncGeneratedSectionsVisibility === 'function') {
-    syncGeneratedSectionsVisibility();
-  }
+  syncGeneratedSectionsVisibility();
   if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
 
   const dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
@@ -660,6 +647,10 @@ function generateAITripPlan(silent = false) {
   renderAIDayTabsAndMap();
   updateAmountPreviews();
   updateDynamicSEO('trip', false);
+
+  if (!silent) {
+    setTimeout(() => scrollToSection('itinerarySection'), 120);
+  }
 }
 
 function renderAIDayTabsAndMap() {
@@ -716,10 +707,6 @@ function renderAIRouteMap(dayNum) {
   }
   setTimeout(() => resizeMap('aiRoute'), 100);
 }
-
-/* =========================================================
-   DISTANCE, FARE SLABS & MAP HELPERS
-========================================================= */
 
 const CITY_COORDS_FALLBACK = {
   'hyderabad': [17.3850, 78.4867],
@@ -1834,10 +1821,6 @@ function initializePlannerListeners() {
     updateAmountPreviews();
   });
 }
-
-/* =========================================================
-   SUPABASE AUTH & SAVED TRIP CARDS
-========================================================= */
 
 let damtourSupabase = null;
 let damtourSession = null;
