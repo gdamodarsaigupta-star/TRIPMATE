@@ -199,7 +199,7 @@
 
     <div class="hero-visual-mosaic" aria-hidden="true">
       <div class="mosaic-card mosaic-main">
-        <img src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" alt="Coastal beach destination">
+        <img id="heroPreviewImg" class="preview-blur-target" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" alt="Coastal beach destination">
         <span class="mosaic-tag">Coast &amp; Leisure</span>
       </div>
       <div class="mosaic-stack">
@@ -365,7 +365,7 @@
     </div>
 
     <div class="actions">
-      <button type="button" class="ai-generate-btn" onclick="generateAITripPlan()">&#10024; Generate Smart Itinerary Cards &rarr;</button>
+      <button type="button" id="generateTripBtn" class="ai-generate-btn" onclick="generateAITripPlan()">&#10024; Generate Smart Itinerary Cards &rarr;</button>
       <button type="button" class="secondary" onclick="scrollToSection('itinerarySection')">Jump to Day Cards &darr;</button>
     </div>
     <div id="aiBudgetBanner" class="ai-budget-banner hidden" style="margin-top:14px"></div>
@@ -380,7 +380,6 @@
     <h3>Interactive Day Itinerary</h3>
     <p class="muted">Edit food costs, local rides, or add new spots directly inside each day's card.</p>
 
-    <!-- Collapsible Spot Finder -->
     <div id="spotFinderBox" class="return-box hidden">
       <div class="grid">
         <div class="field">
@@ -404,11 +403,8 @@
       <div id="tripExploreResults" class="map-results"></div>
     </div>
 
-    <!-- Day Selector Pills & Map -->
     <div id="aiDayTabs" class="ai-day-tabs"></div>
     <div id="aiRouteMap" class="map-view hidden" role="region" aria-label="Day-wise route map"></div>
-
-    <!-- Editable Day Cards Container -->
     <div id="dayExplore" class="itinerary-card-grid"></div>
   </div>
 
