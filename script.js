@@ -1,12 +1,106 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
    Updated: Telescopic Slabs, User-Controlled Fares,
-            Hidden Discover Spots, Opt-in "+ Add Travel"
+            Hidden Discover Spots, Opt-in "+ Add Travel",
+            Mapbox Directions + Gemini 1.5 Flash Integration
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
 const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
 const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
+
+// Bitwarden lo unna keys ikkada paste cheyyandi
+
+
+
+function hasMapboxToken() {
+  return Boolean(MAPBOX_ACCESS_TOKEN && !MAPBOX_ACCESS_TOKEN.includes("YOUR_MAPBOX"));
+}
+
+function hasGeminiKey() {
+  return Boolean(GEMINI_API_KEY && !GEMINI_API_KEY.includes("YOUR_GEMINI"));
+}
+
+async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
+  if (!hasGeminiKey()) return null;
+
+  const prompt = `Create a practical ${days}-day trip itinerary in India for ${pax} travellers going from ${source} to ${dest}.
+Preferred categories: ${cats.join(', ')}.
+Return ONLY valid JSON (no markdown, no backticks) in this exact format:
+[
+  {
+    "day": 1,
+    "stops": [
+      {
+        "name": "Exact Place Name",
+        "category": "Category",
+        "time": "Morning",
+        "entryPerPerson": 100,
+        "foodPerPerson": 150,
+        "localTravelTotal": 120
+      }
+    ]
+  }
+]
+Provide 3 stops per day (Morning, Afternoon, Evening).`;
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.4 }
+    })
+  });
+
+  if (!res.ok) throw new Error(`Gemini API HTTP ${res.status}`);
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const cleaned = rawText.replace(/```json|```/gi, '').trim();
+  const parsed = JSON.parse(cleaned);
+
+  if (!Array.isArray(parsed) || !parsed.length) return null;
+
+  const baseCoords = lookupFallbackCoords(dest) || [17.3850, 78.4867];
+  return parsed.map((dp, dIdx) => {
+    const dayNum = dp.day || (dIdx + 1);
+    const stops = (dp.stops || []).map((st, sIdx) => {
+      const exactCoords = lookupSpotExactCoords(st.name, dest);
+      const angle = (dayNum * 3 + sIdx) * 0.75;
+      const radiusDeg = 0.015 + sIdx * 0.008;
+      return {
+        name: st.name,
+        category: st.category || cats[sIdx % cats.length] || 'Historical Places',
+        time: st.time || ['Morning', 'Afternoon', 'Evening'][sIdx] || 'Morning',
+        lat: exactCoords ? exactCoords[0] : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5)),
+        lon: exactCoords ? exactCoords[1] : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5)),
+        hasExactCoords: Boolean(exactCoords),
+        entryPerPerson: Number(st.entryPerPerson) || 100,
+        foodPerPerson: Number(st.foodPerPerson) || 150,
+        localTravelTotal: Number(st.localTravelTotal) || 100
+      };
+    });
+    return {
+      day: dayNum,
+      dateLabel: formatDayDate(startDateStr, dayNum),
+      stops
+    };
+  });
+}
+
+async function fetchMapboxRouteCoords(pointsLatLon) {
+  if (!hasMapboxToken() || pointsLatLon.length < 2) return null;
+  const coordsStr = pointsLatLon.map(([lat, lon]) => `${lon},${lat}`).join(';');
+  const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordsStr}?geometries=geojson&overview=full&access_token=${encodeURIComponent(MAPBOX_ACCESS_TOKEN)}`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const data = await res.json();
+  const routeCoords = data?.routes?.[0]?.geometry?.coordinates;
+  if (!Array.isArray(routeCoords)) return null;
+  return routeCoords.map(([lon, lat]) => [lat, lon]);
+}
 
 const $ = id => document.getElementById(id);
 
@@ -681,7 +775,7 @@ function getStayDaysCount() {
   return Math.max(1, tripDaysCount());
 }
 
-function generateAITripPlan(silent = false) {
+async function generateAITripPlan(silent = false) {
   const source = safeValue('from').trim() || 'Hyderabad';
   const dest = safeValue('to').trim();
   const startDate = safeValue('aiStartDate').trim();
@@ -697,6 +791,13 @@ function generateAITripPlan(silent = false) {
   const cats = getSelectedAICategories();
   if ($('from') && !$('from').value.trim()) $('from').value = source;
 
+  const genBtn = $('generateTripBtn');
+  const prevBtnText = genBtn ? genBtn.innerHTML : '';
+  if (genBtn && !silent) {
+    genBtn.disabled = true;
+    genBtn.innerHTML = '&#10024; Generating Smart Plan...';
+  }
+
   clearedOutboundFare = false;
   clearedReturnFare = false;
   userEditedOutboundFare = false;
@@ -707,7 +808,18 @@ function generateAITripPlan(silent = false) {
   syncGeneratedSectionsVisibility();
   if ($('dayExplore')) $('dayExplore').classList.remove('hidden');
 
-  const dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
+  let dayPlans = null;
+  if (hasGeminiKey()) {
+    try {
+      dayPlans = await fetchGeminiItinerary(source, dest, days, pax, cats, startDate);
+    } catch (err) {
+      console.warn('Gemini fallback to local DB:', err);
+    }
+  }
+  if (!dayPlans) {
+    dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
+  }
+
   const c1 = lookupFallbackCoords(source);
   const c2 = lookupFallbackCoords(dest);
   const distKm = (c1 && c2) ? Math.max(25, haversineKm(c1[0], c1[1], c2[0], c2[1])) : (estimatedDistanceKm || 220);
@@ -761,6 +873,10 @@ function generateAITripPlan(silent = false) {
   updateAmountPreviews();
   updateDynamicSEO('trip', false);
 
+  if (genBtn && !silent) {
+    genBtn.disabled = false;
+    genBtn.innerHTML = prevBtnText;
+  }
   if (!silent) setTimeout(() => scrollToSection('itinerarySection'), 120);
 }
 
@@ -842,8 +958,14 @@ async function renderAIRouteMap(dayNum) {
   });
 
   if (coords.length > 1) {
-    L.polyline(coords, { color: '#1e3a34', weight: 4, dashArray: '6,6' }).addTo(geoState.markers.aiRoute);
-    map.fitBounds(coords, { padding: [28, 28] });
+    const roadCoords = await fetchMapboxRouteCoords(coords);
+    if (roadCoords && roadCoords.length > 1) {
+      L.polyline(roadCoords, { color: '#1e3a34', weight: 4 }).addTo(geoState.markers.aiRoute);
+      map.fitBounds(roadCoords, { padding: [28, 28] });
+    } else {
+      L.polyline(coords, { color: '#1e3a34', weight: 4, dashArray: '6,6' }).addTo(geoState.markers.aiRoute);
+      map.fitBounds(coords, { padding: [28, 28] });
+    }
   } else if (coords.length === 1) {
     map.setView(coords[0], 14);
   }
@@ -916,7 +1038,6 @@ function getActiveDistanceKm() {
   return manualRouteKm || ownVehicleKm || estimatedDistanceKm || 0;
 }
 
-/* Telescopic government-style slab fares (realistic tapering per-km rates) */
 function calculateSlabFarePerPerson(mode, distanceKm) {
   const km = Number(distanceKm) || 0;
   if (km <= 0) return 0;
@@ -1582,9 +1703,19 @@ function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
   if (!window.L || !$(id)) return null;
   if (!geoState.maps[key]) {
     let map = L.map(id).setView(center, zoom);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+    if (typeof hasMapboxToken === 'function' && hasMapboxToken()) {
+      L.tileLayer(`https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token=${encodeURIComponent(MAPBOX_ACCESS_TOKEN)}`, {
+        maxZoom: 19,
+        tileSize: 512,
+        zoomOffset: -1,
+        attribution: '&copy; Mapbox &copy; OpenStreetMap'
+      }).addTo(map);
+    } else {
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+    }
     geoState.maps[key] = map;
     geoState.markers[key] = L.layerGroup().addTo(map);
   } else {
