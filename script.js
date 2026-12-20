@@ -2,28 +2,22 @@
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
    Updated: Telescopic Slabs, User-Controlled Fares,
             Hidden Discover Spots, Opt-in "+ Add Travel",
-            Mapbox Directions + Gemini 1.5 Flash Integration
+            Backend /api/generate Integration
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
 const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
 const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
 
-// Bitwarden lo unna keys ikkada paste cheyyandi
-
-
-
 function hasMapboxToken() {
-  return Boolean(MAPBOX_ACCESS_TOKEN && !MAPBOX_ACCESS_TOKEN.includes("YOUR_MAPBOX"));
+  return false;
 }
 
 function hasGeminiKey() {
-  return Boolean(GEMINI_API_KEY && !GEMINI_API_KEY.includes("YOUR_GEMINI"));
+  return true;
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
-  if (!hasGeminiKey()) return null;
-
   const prompt = `Create a practical ${days}-day trip itinerary in India for ${pax} travellers going from ${source} to ${dest}.
 Preferred categories: ${cats.join(', ')}.
 Return ONLY valid JSON (no markdown, no backticks) in this exact format:
@@ -44,20 +38,15 @@ Return ONLY valid JSON (no markdown, no backticks) in this exact format:
 ]
 Provide 3 stops per day (Morning, Afternoon, Evening).`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-
-  const res = await fetch(url, {
+  const res = await fetch('/api/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4 }
-    })
+    body: JSON.stringify({ prompt })
   });
 
-  if (!res.ok) throw new Error(`Gemini API HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Backend API HTTP ${res.status}`);
   const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const cleaned = rawText.replace(/```json|```/gi, '').trim();
   const parsed = JSON.parse(cleaned);
 
@@ -92,14 +81,7 @@ Provide 3 stops per day (Morning, Afternoon, Evening).`;
 
 async function fetchMapboxRouteCoords(pointsLatLon) {
   if (!hasMapboxToken() || pointsLatLon.length < 2) return null;
-  const coordsStr = pointsLatLon.map(([lat, lon]) => `${lon},${lat}`).join(';');
-  const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordsStr}?geometries=geojson&overview=full&access_token=${encodeURIComponent(MAPBOX_ACCESS_TOKEN)}`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const data = await res.json();
-  const routeCoords = data?.routes?.[0]?.geometry?.coordinates;
-  if (!Array.isArray(routeCoords)) return null;
-  return routeCoords.map(([lon, lat]) => [lat, lon]);
+  return null;
 }
 
 const $ = id => document.getElementById(id);
@@ -1703,19 +1685,10 @@ function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
   if (!window.L || !$(id)) return null;
   if (!geoState.maps[key]) {
     let map = L.map(id).setView(center, zoom);
-    if (typeof hasMapboxToken === 'function' && hasMapboxToken()) {
-      L.tileLayer(`https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token=${encodeURIComponent(MAPBOX_ACCESS_TOKEN)}`, {
-        maxZoom: 19,
-        tileSize: 512,
-        zoomOffset: -1,
-        attribution: '&copy; Mapbox &copy; OpenStreetMap'
-      }).addTo(map);
-    } else {
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-    }
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
     geoState.maps[key] = map;
     geoState.markers[key] = L.layerGroup().addTo(map);
   } else {
