@@ -9,6 +9,8 @@ const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
 const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
 const MAPBOX_PROXY_ENDPOINT = "/api/mapbox-suggest";
 
+let lastMapboxError = "";
+
 function hasGeminiKey() {
   return true;
 }
@@ -115,34 +117,79 @@ Provide 3 stops per day (Morning, Afternoon, Evening).`;
   });
 }
 
+function getLocalAttractionsFallback(query, cityContext = '') {
+  const q = String(query || '').trim().toLowerCase();
+  const cityKey = normalizeCityKey(cityContext || q);
+  const results = [];
+  const pushCity = (key) => {
+    const db = CITY_ATTRACTIONS_DB[key];
+    if (!db) return;
+    const coords = CITY_COORDS_FALLBACK[key] || [17.3850, 78.4867];
+    Object.entries(db).forEach(([cat, names]) => {
+      names.forEach(name => {
+        if (!q || name.toLowerCase().includes(q) || key.includes(q) || cat.toLowerCase().includes(q)) {
+          const exact = lookupSpotExactCoords(name, key);
+          results.push({
+            name,
+            formatted: `${name}, ${key.charAt(0).toUpperCase() + key.slice(1)} (${cat})`,
+            lat: exact ? exact[0] : coords[0],
+            lon: exact ? exact[1] : coords[1]
+          });
+        }
+      });
+    });
+  };
+  if (cityKey) pushCity(cityKey);
+  Object.keys(CITY_ATTRACTIONS_DB).forEach(k => {
+    if (k !== cityKey) pushCity(k);
+  });
+  return results.slice(0, 6);
+}
+
 async function fetchMapboxSuggestions(query, cityContext = '') {
   const q = String(query || '').trim();
   if (q.length < 2) return [];
+  lastMapboxError = "";
   const params = new URLSearchParams({
     q,
     city: String(cityContext || '').trim(),
     country: 'IN'
   });
-  const res = await fetch(`${MAPBOX_PROXY_ENDPOINT}?${params.toString()}`);
-  if (!res.ok) return [];
-  const data = await res.json();
-  const items = Array.isArray(data?.suggestions) ? data.suggestions : (Array.isArray(data?.features) ? data.features : []);
-  return items.map(item => {
-    if (item.place_name || item.center) {
-      return {
-        name: item.text || item.place_name?.split(',')[0] || q,
-        formatted: item.place_name || q,
-        lat: Number(item.center?.[1]),
-        lon: Number(item.center?.[0])
-      };
+  try {
+    const res = await fetch(`${MAPBOX_PROXY_ENDPOINT}?${params.toString()}`);
+    if (!res.ok) {
+      lastMapboxError = `Search API error (${res.status}). Showing local matches.`;
+      return getLocalAttractionsFallback(q, cityContext);
     }
-    return {
-      name: item.name || item.formatted?.split(',')[0] || q,
-      formatted: item.formatted || item.name || q,
-      lat: Number(item.lat),
-      lon: Number(item.lon)
-    };
-  }).filter(x => x.name);
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      lastMapboxError = "Search route returned HTML instead of JSON. Check Vercel rewrites.";
+      return getLocalAttractionsFallback(q, cityContext);
+    }
+    const data = await res.json();
+    const items = Array.isArray(data?.suggestions) ? data.suggestions : (Array.isArray(data?.features) ? data.features : []);
+    const mapped = items.map(item => {
+      if (item.place_name || item.center) {
+        return {
+          name: item.text || item.place_name?.split(',')[0] || q,
+          formatted: item.place_name || q,
+          lat: Number(item.center?.[1]),
+          lon: Number(item.center?.[0])
+        };
+      }
+      return {
+        name: item.name || item.formatted?.split(',')[0] || q,
+        formatted: item.formatted || item.name || q,
+        lat: Number(item.lat),
+        lon: Number(item.lon)
+      };
+    }).filter(x => x.name);
+    if (!mapped.length) return getLocalAttractionsFallback(q, cityContext);
+    return mapped;
+  } catch (e) {
+    lastMapboxError = "Search network failed. Showing local matches.";
+    return getLocalAttractionsFallback(q, cityContext);
+  }
 }
 
 async function fetchMapboxRouteCoords(pointsLatLon) {
@@ -801,6 +848,42 @@ async function searchArrival(kind = 'map') {
   } catch (e) { status.textContent = e.message; }
 }
 
+function renderPopularFallbackInExplore(city, cat = '') {
+  const resultsEl = $('generalExploreResults');
+  const statusEl = $('exploreCategoryPanel');
+  const key = normalizeCityKey(city);
+  const db = CITY_ATTRACTIONS_DB[key];
+  if (!resultsEl) return;
+
+  if (!db) {
+    resultsEl.innerHTML = '';
+    return;
+  }
+
+  const coords = CITY_COORDS_FALLBACK[key] || [17.3850, 78.4867];
+  const entries = cat && db[cat] ? [[cat, db[cat]]] : Object.entries(db);
+  const places = [];
+  entries.forEach(([cName, names]) => {
+    names.forEach(name => {
+      const exact = lookupSpotExactCoords(name, key);
+      places.push({
+        name,
+        address: `${key.charAt(0).toUpperCase() + key.slice(1)} · ${cName}`,
+        lat: exact ? exact[0] : coords[0],
+        lon: exact ? exact[1] : coords[1]
+      });
+    });
+  });
+
+  geoState.places.general = places;
+  resultsEl.innerHTML = places.slice(0, 12).map((p, i) =>
+    `<article class="explore-place-card"><h4>${esc(p.name)}</h4><p class="muted">${esc(p.address)}</p><button type="button" onclick="addGeneralExplorePlace(${i},this)">+ Add to Trip</button></article>`
+  ).join('');
+  if (statusEl && !statusEl.innerHTML.trim()) {
+    statusEl.innerHTML = `<p class="hint">Showing popular spots in ${esc(city)}.</p>`;
+  }
+}
+
 function renderExploreCategories() {
   const el = $('exploreCity'), target = $('exploreCategories');
   if (!el || !target) return;
@@ -815,6 +898,7 @@ function renderExploreCategories() {
       <span class="explore-category-name">${esc(c)}</span>
     </button>`
   ).join('');
+  if (city && !hasGeoKey()) renderPopularFallbackInExplore(city);
 }
 
 function openExploreCategory(cat, button) {
@@ -832,8 +916,22 @@ function openExploreCategory(cat, button) {
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    Updated: Mapbox Autocomplete on All Search Inputs,
             Search-Based Location Addition (No Manual + Add Spot),
-            Metro Filter on Local Rides, Full Supabase Auth
+            Metro Filter on Local Rides, Full Supabase Auth,
+            Popular Locations Fallback & Dropdown Overflow Fix
 ========================================================= */
+
+function ensureParentDropdownVisible(el) {
+  let node = el?.parentElement;
+  let depth = 0;
+  while (node && node !== document.body && depth < 5) {
+    const cs = getComputedStyle(node);
+    if (cs.overflow === 'hidden' || cs.overflowY === 'hidden') {
+      node.style.overflow = 'visible';
+    }
+    node = node.parentElement;
+    depth++;
+  }
+}
 
 function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
   if (!input || input.dataset.mapboxBound === 'true') return;
@@ -846,12 +944,19 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
     if (menu) { menu.remove(); menu = null; }
   };
 
-  const renderSuggestions = (items) => {
+  const renderSuggestions = (items, note = '') => {
     closeMenu();
-    if (!items.length) return;
+    if (!items.length && !note) return;
     menu = document.createElement('div');
     menu.className = 'mapbox-suggest-menu';
-    menu.style.cssText = 'position:absolute;z-index:9999;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.12);max-height:240px;overflow-y:auto;width:' + Math.max(input.offsetWidth, 240) + 'px;';
+    menu.style.cssText = 'position:absolute;top:100%;left:0;margin-top:4px;z-index:99999;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14);max-height:260px;overflow-y:auto;width:' + Math.max(input.offsetWidth, 240) + 'px;';
+
+    if (note) {
+      const info = document.createElement('div');
+      info.style.cssText = 'padding:6px 12px;font-size:11px;color:#667085;background:#f9fafb;border-bottom:1px solid #eaecf0;';
+      info.textContent = note;
+      menu.appendChild(info);
+    }
 
     items.slice(0, 6).forEach(item => {
       const btn = document.createElement('button');
@@ -870,6 +975,7 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
 
     const parent = input.parentElement || document.body;
     if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    ensureParentDropdownVisible(input);
     parent.appendChild(menu);
   };
 
@@ -880,7 +986,7 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
     timer = setTimeout(async () => {
       const cityCtx = typeof cityGetter === 'function' ? cityGetter() : safeValue('to').trim();
       const items = await fetchMapboxSuggestions(q, cityCtx);
-      renderSuggestions(items);
+      renderSuggestions(items, lastMapboxError);
     }, 220);
   });
 
@@ -1270,7 +1376,7 @@ async function geoRequest(url) {
 }
 
 async function geocode(text) {
-  if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of script.js.');
+  if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of Part 1.');
   const u = 'https://api.geoapify.com/v1/geocode/search?text=' + encodeURIComponent(indiaSearchText(text)) +
     '&format=json&limit=1&filter=countrycode:in&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
   const d = await geoRequest(u);
@@ -1305,7 +1411,7 @@ function addMapMarkers(key, places) {
 }
 
 async function searchPlacesAround(query, categories, limit = 20) {
-  if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of script.js.');
+  if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of Part 1.');
   const loc = await geocode(indiaSearchText(query));
   const lat = Number(loc.lat), lon = Number(loc.lon);
   const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) +
@@ -1338,20 +1444,29 @@ async function searchStayPlaces(category) {
   if (!itineraryGenerated) return;
   const area = safeValue('stayArea').trim() || safeValue('to').trim();
   if (!area) return;
-  const r = await searchPlacesAround(area, category, 20);
-  ensureMap('stay', 'stayMap', r.center, 14);
-  addMapMarkers('stay', r.places);
-  renderPlaceCards('stayResults', r.places, 'stay');
+  try {
+    const r = await searchPlacesAround(area, category, 20);
+    ensureMap('stay', 'stayMap', r.center, 14);
+    addMapMarkers('stay', r.places);
+    renderPlaceCards('stayResults', r.places, 'stay');
+  } catch (e) {
+    if ($('stayResults')) $('stayResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`;
+  }
 }
 
 async function searchTripAttractions() {
   if (!itineraryGenerated) return;
   const city = safeValue('to').trim();
   if (!city) return;
-  const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
-  ensureMap('trip', 'tripExploreMap', r.center, 13);
-  addMapMarkers('trip', r.places);
-  renderPlaceCards('tripExploreResults', r.places, 'trip');
+  try {
+    const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
+    ensureMap('trip', 'tripExploreMap', r.center, 13);
+    addMapMarkers('trip', r.places);
+    renderPlaceCards('tripExploreResults', r.places, 'trip');
+  } catch (e) {
+    renderPopularFallbackInExplore(city);
+    if ($('tripExploreResults')) $('tripExploreResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`;
+  }
 }
 
 function addGeoPlace(index, button) {
@@ -1372,7 +1487,7 @@ function showFoodNearPlace(button) {
   place.appendChild(panel);
   searchPlacesAround(indiaSearchText(place.dataset.name, safeValue('to').trim()), 'catering.restaurant', 6)
     .then(r => { panel.innerHTML = r.places.map(p => `<div class="map-place"><strong>${esc(p.name)}</strong></div>`).join(''); })
-    .catch(() => { panel.remove(); });
+    .catch(err => { panel.innerHTML = `<div class="hint">${esc(err.message)}</div>`; });
 }
 
 async function searchGeneralPlaces(city, category, label) {
@@ -1389,7 +1504,10 @@ async function searchGeneralPlaces(city, category, label) {
       ).join('');
     }
     if (status) status.innerHTML = `<p class="hint">Found ${r.places.length} ${esc(label)} places.</p>`;
-  } catch (e) { if (status) status.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  } catch (e) {
+    renderPopularFallbackInExplore(city, label);
+    if (status) status.innerHTML = `<p class="hint">${esc(e.message)} Showing popular local spots.</p>`;
+  }
 }
 
 function addGeneralExplorePlace(index, button) {
