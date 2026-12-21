@@ -36,23 +36,113 @@ function categoriesFor(c) {
 
 function filterAllowedCategories(dest, cats = []) {
   const allowed = new Set(categoriesFor(dest || ''));
-  const filtered = (cats || []).filter(c => allowed.has(c));
-  if (filtered.length >= MIN_SELECTED_CATEGORIES) return filtered.slice(0, 5);
-  for (const c of categoriesFor(dest || '')) {
-    if (!filtered.includes(c)) filtered.push(c);
-    if (filtered.length >= MIN_SELECTED_CATEGORIES) break;
+  const cleaned = (cats || []).filter(c => allowed.has(c)).slice(0, 5);
+  if (!cleaned.length) return categoriesFor(dest || '').slice(0, 5);
+  return cleaned;
+}
+
+function haversineRawKm(lat1, lon1, lat2, lon2) {
+  const toRad = deg => deg * Math.PI / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function orderStopsGeographically(stops = []) {
+  if (stops.length <= 2) return stops.slice();
+  const remaining = stops.slice();
+  const ordered = [remaining.shift()];
+  while (remaining.length) {
+    const prev = ordered[ordered.length - 1];
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const cur = remaining[i];
+      const d = (Number.isFinite(prev.lat) && Number.isFinite(prev.lon) && Number.isFinite(cur.lat) && Number.isFinite(cur.lon))
+        ? haversineRawKm(prev.lat, prev.lon, cur.lat, cur.lon)
+        : i;
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    ordered.push(remaining.splice(bestIdx, 1)[0]);
   }
-  return filtered.slice(0, 5);
+  const slots = ['Morning', 'Afternoon', 'Evening'];
+  return ordered.map((st, idx) => ({ ...st, time: slots[idx] || st.time || 'Evening' }));
+}
+
+function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
+  const baseCoords = lookupFallbackCoords(dest) || [17.3850, 78.4867];
+  const allowedCats = categoriesFor(dest || '');
+  const allowedSet = new Set(allowedCats);
+  const usedNames = new Set();
+  const slots = ['Morning', 'Afternoon', 'Evening'];
+
+  return rawPlans.map((dp, dIdx) => {
+    const dayNum = dp.day || (dIdx + 1);
+    const usedCatsToday = new Set();
+    const stops = [];
+
+    (dp.stops || []).forEach((st, sIdx) => {
+      const nameKey = String(st?.name || '').trim().toLowerCase();
+      if (!nameKey || usedNames.has(nameKey)) return;
+
+      let cat = allowedSet.has(st.category)
+        ? st.category
+        : (preferredCats[sIdx % Math.max(1, preferredCats.length)] || allowedCats[sIdx % allowedCats.length] || 'Historical Places');
+
+      if (usedCatsToday.has(cat)) {
+        const alt = (preferredCats.concat(allowedCats)).find(c => allowedSet.has(c) && !usedCatsToday.has(c));
+        if (alt) cat = alt;
+      }
+
+      usedNames.add(nameKey);
+      usedCatsToday.add(cat);
+
+      const exactCoords = lookupSpotExactCoords(st.name, dest);
+      const angle = (dayNum * 3 + sIdx) * 0.75;
+      const radiusDeg = 0.015 + sIdx * 0.008;
+      const meta = categoryData[cat] || { cost: 150 };
+
+      stops.push({
+        name: st.name,
+        category: cat,
+        time: st.time || slots[sIdx] || 'Morning',
+        lat: exactCoords ? exactCoords[0] : (Number.isFinite(Number(st.lat)) ? Number(st.lat) : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5))),
+        lon: exactCoords ? exactCoords[1] : (Number.isFinite(Number(st.lon)) ? Number(st.lon) : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5))),
+        hasExactCoords: Boolean(exactCoords),
+        entryPerPerson: Number(st.entryPerPerson) || meta.cost,
+        foodPerPerson: Number(st.foodPerPerson) || (sIdx === 1 ? 180 : 120),
+        localTravelTotal: Number(st.localTravelTotal) || (sIdx === 0 ? 0 : 100)
+      });
+    });
+
+    return {
+      day: dayNum,
+      dateLabel: formatDayDate(startDateStr, dayNum),
+      stops: orderStopsGeographically(stops)
+    };
+  });
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
-  const safeCats = filterAllowedCategories(dest, cats);
+  const hasUserCats = Array.isArray(cats) && cats.length > 0;
+  const safeCats = hasUserCats ? filterAllowedCategories(dest, cats) : [];
   const metroAllowed = hasMetroCity(dest);
   const beachAllowed = isCoastal(dest);
 
+  const prefLine = hasUserCats
+    ? `Preferred categories (blend with top-rated landmarks): ${safeCats.join(', ')}.`
+    : `Categories: User did NOT restrict categories. Pick the best, highest-rated famous landmarks in ${dest} with variety.`;
+
   const prompt = `Create a practical ${days}-day trip itinerary in India for ${pax} travellers going from ${source} to ${dest}.
-Preferred categories: ${safeCats.join(', ')}.
+${prefLine}
 Rules:
+- NO duplicate places across the entire trip.
+- NO two stops of the same category on the same day (e.g., never two malls or two temples on one day).
+- Order each day's stops along a logical geographic route.
 - Beach stops allowed: ${beachAllowed ? 'yes' : 'NO (never include beaches)'}.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO (never suggest Metro)'}.
 Return ONLY valid JSON (no markdown, no backticks) in this exact format:
@@ -86,35 +176,7 @@ Provide 3 stops per day (Morning, Afternoon, Evening).`;
   const parsed = JSON.parse(cleaned);
 
   if (!Array.isArray(parsed) || !parsed.length) return null;
-
-  const baseCoords = lookupFallbackCoords(dest) || [17.3850, 78.4867];
-  const allowedSet = new Set(categoriesFor(dest));
-
-  return parsed.map((dp, dIdx) => {
-    const dayNum = dp.day || (dIdx + 1);
-    const stops = (dp.stops || []).map((st, sIdx) => {
-      const exactCoords = lookupSpotExactCoords(st.name, dest);
-      const angle = (dayNum * 3 + sIdx) * 0.75;
-      const radiusDeg = 0.015 + sIdx * 0.008;
-      const safeCat = allowedSet.has(st.category) ? st.category : (safeCats[sIdx % safeCats.length] || 'Historical Places');
-      return {
-        name: st.name,
-        category: safeCat,
-        time: st.time || ['Morning', 'Afternoon', 'Evening'][sIdx] || 'Morning',
-        lat: exactCoords ? exactCoords[0] : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5)),
-        lon: exactCoords ? exactCoords[1] : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5)),
-        hasExactCoords: Boolean(exactCoords),
-        entryPerPerson: Number(st.entryPerPerson) || 100,
-        foodPerPerson: Number(st.foodPerPerson) || 150,
-        localTravelTotal: Number(st.localTravelTotal) || 100
-      };
-    });
-    return {
-      day: dayNum,
-      dateLabel: formatDayDate(startDateStr, dayNum),
-      stops
-    };
-  });
+  return sanitizeDayPlans(parsed, dest, startDateStr, safeCats);
 }
 
 function getLocalAttractionsFallback(query, cityContext = '') {
@@ -131,6 +193,7 @@ function getLocalAttractionsFallback(query, cityContext = '') {
           const exact = lookupSpotExactCoords(name, key);
           results.push({
             name,
+            category: cat,
             formatted: `${name}, ${key.charAt(0).toUpperCase() + key.slice(1)} (${cat})`,
             lat: exact ? exact[0] : coords[0],
             lon: exact ? exact[1] : coords[1]
@@ -528,8 +591,10 @@ function getSelectedAICategories() {
 }
 
 function hasMinimumCategoriesSelected(silent = false) {
-  if (getSelectedAICategories().length < MIN_SELECTED_CATEGORIES) {
-    if (!silent) alert(`Please select at least ${MIN_SELECTED_CATEGORIES} categories.`);
+  const selected = getSelectedAICategories();
+  if (selected.length === 0) return true; // Optional: empty lets AI pick top locations freely
+  if (selected.length < MIN_SELECTED_CATEGORIES) {
+    if (!silent) alert(`Select 0 categories for top spots, or at least ${MIN_SELECTED_CATEGORIES} categories.`);
     return false;
   }
   return true;
@@ -544,22 +609,29 @@ function formatDayDate(startDateStr, dayOffset) {
 }
 
 function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) {
-  const safeCats = filterAllowedCategories(dest, cats);
+  const hasUserCats = Array.isArray(cats) && cats.length > 0;
+  const safeCats = hasUserCats ? filterAllowedCategories(dest, cats) : categoriesFor(dest || '');
   const baseCoords = lookupFallbackCoords(dest) || [17.3850, 78.4867];
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const dayPlans = [];
   const usedSpots = new Set();
 
   for (let d = 1; d <= days; d++) {
-    const stops = [];
+    const usedCatsToday = new Set();
+    const rawStops = [];
     for (let s = 0; s < 3; s++) {
-      const cat = safeCats[(d + s - 1) % safeCats.length] || 'Historical Places';
+      let cat = safeCats[(d + s - 1) % safeCats.length] || 'Historical Places';
+      if (usedCatsToday.has(cat)) {
+        const alt = safeCats.find(c => !usedCatsToday.has(c));
+        if (alt) cat = alt;
+      }
+      usedCatsToday.add(cat);
       const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
       const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
       const exactCoords = lookupSpotExactCoords(stopName, dest);
       const angle = (d * 3 + s) * 0.75;
       const radiusDeg = 0.015 + s * 0.008;
-      stops.push({
+      rawStops.push({
         name: stopName,
         category: cat,
         time: slots[s] || meta.slot,
@@ -571,7 +643,7 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
         localTravelTotal: s === 0 ? 0 : 100
       });
     }
-    dayPlans.push({ day: d, dateLabel: formatDayDate(startDateStr, d), stops });
+    dayPlans.push({ day: d, dateLabel: formatDayDate(startDateStr, d), stops: orderStopsGeographically(rawStops) });
   }
   return dayPlans;
 }
@@ -590,7 +662,8 @@ async function generateAITripPlan(silent = false) {
   if (!dest) { if (!silent) alert('Please enter a destination city.'); return; }
   if (!hasMinimumCategoriesSelected(silent)) return;
 
-  const cats = filterAllowedCategories(dest, getSelectedAICategories());
+  const selectedCats = getSelectedAICategories();
+  const cats = selectedCats.length ? filterAllowedCategories(dest, selectedCats) : [];
   const genBtn = $('generateTripBtn');
   const prevBtnText = genBtn ? genBtn.innerHTML : '';
   if (genBtn && !silent) { genBtn.disabled = true; genBtn.innerHTML = '&#10024; Generating Smart Plan...'; }
@@ -738,11 +811,7 @@ const CITY_COORDS_FALLBACK = {
 };
 
 function haversineKm(lat1, lon1, lat2, lon2) {
-  const toRad = deg => deg * Math.PI / 180;
-  const R = 6371;
-  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.22);
+  return Math.round(haversineRawKm(lat1, lon1, lat2, lon2) * 1.22);
 }
 
 function lookupFallbackCoords(cityName) {
@@ -914,11 +983,12 @@ function openExploreCategory(cat, button) {
 }
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
-   Updated: Mapbox Autocomplete on All Search Inputs,
-            Search-Based Location Addition (No Manual + Add Spot),
-            Metro Filter on Local Rides, Full Supabase Auth,
-            Popular Locations Fallback & Dropdown Overflow Fix
+   Updated: Per-Day Category + Show + Map Picker (No Text Input),
+            No-Duplicate Day Additions, Metro Filter on Local Rides,
+            Full Supabase Auth & Preserved Budget/Route Logic
 ========================================================= */
+
+const dayPickerState = {};
 
 function ensureParentDropdownVisible(el) {
   let node = el?.parentElement;
@@ -1039,6 +1109,110 @@ function syncGeneratedSectionsVisibility() {
   if (!show && $('spotFinderBox')) $('spotFinderBox').classList.add('hidden');
 }
 
+function getCategoryGeoLookup(cat) {
+  return cat === 'Temples' ? 'religion'
+    : cat === 'Parks' ? 'leisure.park'
+    : cat === 'Malls' ? 'commercial.shopping_mall'
+    : cat === 'Historical Places' ? 'tourism.sights'
+    : cat === 'Nature & Waterfalls' ? 'natural'
+    : cat === 'Beaches' ? 'beach'
+    : 'entertainment';
+}
+
+function toggleDayAddPicker(day) {
+  if (!itineraryGenerated) return;
+  const panel = $('day-picker-' + day);
+  if (!panel) return;
+  const willOpen = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !willOpen);
+  if (willOpen) {
+    setTimeout(() => resizeMap('dayPick_' + day), 120);
+  }
+}
+
+function selectDayCategoryChip(day, cat, btn) {
+  dayPickerState[day] = dayPickerState[day] || { category: '', places: [] };
+  dayPickerState[day].category = cat;
+  const wrap = $('day-picker-' + day);
+  wrap?.querySelectorAll('.day-cat-chip').forEach(b => b.classList.toggle('active', b === btn));
+}
+
+function getUsedItineraryNames() {
+  const set = new Set();
+  document.querySelectorAll('#dayExplore .saved-place').forEach(card => {
+    const n = String(card.dataset.name || '').trim().toLowerCase();
+    if (n) set.add(n);
+  });
+  return set;
+}
+
+async function showDayCategoryPlacesOnMap(day) {
+  const city = safeValue('to').trim() || aiPlanState?.dest || '';
+  if (!city) { alert('Please set a destination city first.'); return; }
+  const state = dayPickerState[day] || {};
+  const cat = state.category || categoriesFor(city)[0];
+  const statusEl = $('day-picker-status-' + day);
+  const resultsEl = $('day-picker-results-' + day);
+  const mapWrap = $('day-picker-map-wrap-' + day);
+  if (!resultsEl || !mapWrap) return;
+
+  const usedNames = getUsedItineraryNames();
+  let places = [];
+  let center = lookupFallbackCoords(city) || [17.3850, 78.4867];
+
+  if (hasGeoKey()) {
+    try {
+      const r = await searchPlacesAround(city, getCategoryGeoLookup(cat), 20);
+      center = r.center || center;
+      places = (r.places || []).filter(p => p.name && !usedNames.has(p.name.toLowerCase()));
+    } catch (e) {}
+  }
+
+  if (!places.length) {
+    const key = normalizeCityKey(city);
+    const dbList = CITY_ATTRACTIONS_DB[key]?.[cat] || [];
+    places = dbList
+      .filter(name => !usedNames.has(name.toLowerCase()))
+      .map(name => {
+        const exact = lookupSpotExactCoords(name, key);
+        return {
+          name,
+          address: `${city} · ${cat}`,
+          lat: exact ? exact[0] : center[0],
+          lon: exact ? exact[1] : center[1]
+        };
+      });
+  }
+
+  dayPickerState[day] = { category: cat, places };
+  mapWrap.classList.remove('hidden');
+
+  const map = ensureMap('dayPick_' + day, 'day-picker-map-' + day, center, 13);
+  if (map) {
+    addMapMarkers('dayPick_' + day, places.slice(0, 10));
+    setTimeout(() => resizeMap('dayPick_' + day), 120);
+  }
+
+  if (!places.length) {
+    resultsEl.innerHTML = '<p class="hint">No new spots available for this category.</p>';
+    if (statusEl) statusEl.textContent = '';
+    return;
+  }
+
+  if (statusEl) statusEl.textContent = `Tap a place below to add to Day ${day}:`;
+  resultsEl.innerHTML = places.slice(0, 8).map((p, idx) =>
+    `<button type="button" class="secondary day-pick-item" onclick="pickDayPlaceFromList(${day}, ${idx})">${esc(p.name)}</button>`
+  ).join('');
+}
+
+function pickDayPlaceFromList(day, index) {
+  const item = dayPickerState[day]?.places?.[index];
+  if (!item) return;
+  addSelectedLocationToDay(day, item);
+  const panel = $('day-picker-' + day);
+  if (panel) panel.classList.add('hidden');
+}
+
 function renderDayExplore() {
   const days = tripDaysCount();
   const city = safeValue('to').trim();
@@ -1059,8 +1233,13 @@ function renderDayExplore() {
     return;
   }
 
+  const cats = categoriesFor(city || '');
   let out = '';
   for (let d = 1; d <= days; d++) {
+    const chipsHtml = cats.map((cat, idx) =>
+      `<button type="button" class="ai-chip day-cat-chip${idx === 0 ? ' active' : ''}" onclick="selectDayCategoryChip(${d}, '${esc(cat)}', this)">${esc(cat)}</button>`
+    ).join('');
+
     out += `
       <div class="day-card-shell" id="day-card-${d}">
         <div class="day-heading">
@@ -1069,11 +1248,21 @@ function renderDayExplore() {
         </div>
         <div id="day-list-${d}"></div>
         <div class="place-form no-print">
-          <label for="place-${d}">+ Add Location</label>
-          <input id="place-${d}" placeholder="Search location for Day ${d}..." autocomplete="off">
+          <button type="button" class="secondary" onclick="toggleDayAddPicker(${d})">+ Add Location</button>
           <select id="time-${d}">
             <option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option>
           </select>
+          <div id="day-picker-${d}" class="day-picker-panel hidden">
+            <div class="day-cat-chips">${chipsHtml}</div>
+            <div class="actions" style="margin-top:8px">
+              <button type="button" onclick="showDayCategoryPlacesOnMap(${d})">Show</button>
+            </div>
+            <p class="hint" id="day-picker-status-${d}"></p>
+            <div id="day-picker-map-wrap-${d}" class="hidden" style="margin-top:8px">
+              <div id="day-picker-map-${d}" style="height:220px;border-radius:10px"></div>
+            </div>
+            <div id="day-picker-results-${d}" class="day-picker-results" style="margin-top:8px"></div>
+          </div>
         </div>
       </div>`;
   }
@@ -1082,13 +1271,7 @@ function renderDayExplore() {
   container.dataset.renderedDays = String(days);
 
   for (let d = 1; d <= days; d++) {
-    const input = $('place-' + d);
-    if (input) {
-      attachMapboxAutocomplete(input, {
-        cityGetter: () => safeValue('to').trim(),
-        onSelect: (item) => addSelectedLocationToDay(d, item)
-      });
-    }
+    dayPickerState[d] = { category: cats[0] || 'Temples', places: [] };
   }
 
   updateAmountPreviews();
@@ -1102,8 +1285,8 @@ function addSelectedLocationToDay(day, item) {
 
   const list = $('day-list-' + day);
   if (!list) return;
-  if (Array.from(list.querySelectorAll('.saved-place')).some(x => x.dataset.name.toLowerCase() === name.toLowerCase())) {
-    alert('This place is already added to this day.');
+  if (getUsedItineraryNames().has(name.toLowerCase())) {
+    alert('This place is already added to your itinerary.');
     return;
   }
 
@@ -1118,7 +1301,6 @@ function addSelectedLocationToDay(day, item) {
     travelAdded: false
   }, time);
 
-  if ($('place-' + day)) $('place-' + day).value = '';
   if (activeAIDay === day) setTimeout(() => renderAIRouteMap(day), 100);
 }
 
