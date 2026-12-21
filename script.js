@@ -1,7 +1,7 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Updated: Geoapify Maps + Gemini Sync, Backend Mapbox Autocomplete,
-            Context-Aware Categories & Metro Filtering
+   Updated: Geoapify Maps + Gemini Sync, Source/Dest-Only Search,
+            Per-Day Add Location Panel & 404-Safe Fallback
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -169,7 +169,7 @@ Provide 3 stops per day (Morning, Afternoon, Evening).`;
     body: JSON.stringify({ prompt })
   });
 
-  if (!res.ok) throw new Error(`Backend API HTTP ${res.status}`);
+  if (!res.ok) return null;
   const data = await res.json();
   const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const cleaned = rawText.replace(/```json|```/gi, '').trim();
@@ -179,59 +179,32 @@ Provide 3 stops per day (Morning, Afternoon, Evening).`;
   return sanitizeDayPlans(parsed, dest, startDateStr, safeCats);
 }
 
-function getLocalAttractionsFallback(query, cityContext = '') {
-  const q = String(query || '').trim().toLowerCase();
-  const cityKey = normalizeCityKey(cityContext || q);
-  const results = [];
-  const pushCity = (key) => {
-    const db = CITY_ATTRACTIONS_DB[key];
-    if (!db) return;
-    const coords = CITY_COORDS_FALLBACK[key] || [17.3850, 78.4867];
-    Object.entries(db).forEach(([cat, names]) => {
-      names.forEach(name => {
-        if (!q || name.toLowerCase().includes(q) || key.includes(q) || cat.toLowerCase().includes(q)) {
-          const exact = lookupSpotExactCoords(name, key);
-          results.push({
-            name,
-            category: cat,
-            formatted: `${name}, ${key.charAt(0).toUpperCase() + key.slice(1)} (${cat})`,
-            lat: exact ? exact[0] : coords[0],
-            lon: exact ? exact[1] : coords[1]
-          });
-        }
-      });
-    });
-  };
-  if (cityKey) pushCity(cityKey);
-  Object.keys(CITY_ATTRACTIONS_DB).forEach(k => {
-    if (k !== cityKey) pushCity(k);
-  });
-  return results.slice(0, 6);
+// Local spot dropdowns are disabled under day/spot search inputs.
+function getLocalAttractionsFallback() {
+  return [];
 }
 
-async function fetchMapboxSuggestions(query, cityContext = '') {
+async function fetchCitySuggestions(query) {
   const q = String(query || '').trim();
   if (q.length < 2) return [];
   lastMapboxError = "";
   const params = new URLSearchParams({
     q,
-    city: String(cityContext || '').trim(),
+    types: 'place,locality',
     country: 'IN'
   });
   try {
     const res = await fetch(`${MAPBOX_PROXY_ENDPOINT}?${params.toString()}`);
-    if (!res.ok) {
-      lastMapboxError = `Search API error (${res.status}). Showing local matches.`;
-      return getLocalAttractionsFallback(q, cityContext);
-    }
+    if (!res.ok) return [];
     const contentType = res.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      lastMapboxError = "Search route returned HTML instead of JSON. Check Vercel rewrites.";
-      return getLocalAttractionsFallback(q, cityContext);
-    }
+    if (!contentType.includes('application/json')) return [];
     const data = await res.json();
     const items = Array.isArray(data?.suggestions) ? data.suggestions : (Array.isArray(data?.features) ? data.features : []);
-    const mapped = items.map(item => {
+    return items.map(item => {
+      const placeTypes = item.place_type || item.properties?.place_type || [];
+      if (Array.isArray(placeTypes) && placeTypes.length && !placeTypes.some(t => t === 'place' || t === 'locality')) {
+        return null;
+      }
       if (item.place_name || item.center) {
         return {
           name: item.text || item.place_name?.split(',')[0] || q,
@@ -246,13 +219,15 @@ async function fetchMapboxSuggestions(query, cityContext = '') {
         lat: Number(item.lat),
         lon: Number(item.lon)
       };
-    }).filter(x => x.name);
-    if (!mapped.length) return getLocalAttractionsFallback(q, cityContext);
-    return mapped;
+    }).filter(x => x && x.name);
   } catch (e) {
-    lastMapboxError = "Search network failed. Showing local matches.";
-    return getLocalAttractionsFallback(q, cityContext);
+    return [];
   }
+}
+
+async function fetchMapboxSuggestions(query, cityContext = '', options = {}) {
+  if (!options?.allowCityOnly) return [];
+  return fetchCitySuggestions(query);
 }
 
 async function fetchMapboxRouteCoords(pointsLatLon) {
@@ -419,6 +394,91 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
   const fallback = `${cat} Spot – ${city} (Day ${dayNum}.${slotIdx + 1})`;
   usedSpotsSet.add(fallback.toLowerCase());
   return fallback;
+}
+
+function getDayPopularSpots(city, category) {
+  const key = normalizeCityKey(city);
+  const db = CITY_ATTRACTIONS_DB[key];
+  const baseCoords = lookupFallbackCoords(city) || [17.3850, 78.4867];
+  if (!db) return [];
+  const names = category && db[category] ? db[category] : Object.values(db).flat();
+  return names.slice(0, 6).map(name => {
+    const exact = lookupSpotExactCoords(name, city);
+    return {
+      name,
+      category: category || 'Popular',
+      lat: exact ? exact[0] : baseCoords[0],
+      lon: exact ? exact[1] : baseCoords[1]
+    };
+  });
+}
+
+function getDayAddLocationControlsHTML(dayNum) {
+  const dest = safeValue('to').trim() || aiPlanState?.dest || 'India';
+  const cats = categoriesFor(dest);
+  return `
+    <div class="day-add-footer" data-day="${dayNum}">
+      <button type="button" class="btn-secondary" onclick="toggleDayAddLocation(${dayNum})">+ Add Location (Day ${dayNum})</button>
+      <div id="dayAddPanel-${dayNum}" class="day-add-panel hidden">
+        <div class="day-add-cats" id="dayAddCats-${dayNum}">
+          ${cats.map(cat => `<button type="button" class="chip" onclick="selectDayAddCategory(${dayNum}, '${esc(cat)}')">${esc(cat)}</button>`).join('')}
+        </div>
+        <div id="dayAddMap-${dayNum}" class="day-add-map" style="height:180px;margin:8px 0;"></div>
+        <div id="dayAddSpots-${dayNum}" class="day-add-spots"></div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleDayAddLocation(dayNum) {
+  const panel = $('dayAddPanel-' + dayNum);
+  if (!panel) return;
+  panel.classList.toggle('hidden');
+  if (!panel.classList.contains('hidden')) {
+    const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+    const defaultCat = categoriesFor(dest)[0] || 'Temples';
+    selectDayAddCategory(dayNum, defaultCat);
+  }
+}
+
+function selectDayAddCategory(dayNum, category) {
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  const spots = getDayPopularSpots(dest, category);
+  const spotsEl = $('dayAddSpots-' + dayNum);
+  if (spotsEl) {
+    spotsEl.innerHTML = spots.length
+      ? spots.map(sp => `<button type="button" class="chip" onclick="addDayPopularSpot(${dayNum}, '${esc(sp.name)}', '${esc(category)}', ${sp.lat}, ${sp.lon})">+ ${esc(sp.name)}</button>`).join('')
+      : `<span class="muted">No preset spots for ${esc(dest)}.</span>`;
+  }
+  const mapEl = $('dayAddMap-' + dayNum);
+  const center = spots[0] ? [spots[0].lat, spots[0].lon] : (lookupFallbackCoords(dest) || [17.3850, 78.4867]);
+  if (window.L && mapEl) {
+    const key = `dayAdd-${dayNum}`;
+    const map = ensureMap(key, `dayAddMap-${dayNum}`, center, 12);
+    if (map && geoState.markers[key]) {
+      spots.forEach(sp => {
+        L.marker([sp.lat, sp.lon]).addTo(geoState.markers[key]).bindPopup(esc(sp.name));
+      });
+      setTimeout(() => resizeMap(key), 100);
+    }
+  }
+}
+
+function addDayPopularSpot(dayNum, name, category, lat, lon) {
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  const meta = categoryData[category] || { slot: 'Evening', cost: 150 };
+  appendSavedPlace(dayNum, {
+    name,
+    lat: Number(lat),
+    lon: Number(lon),
+    formatted: dest,
+    foodPerPerson: 150,
+    localTravelTotal: 100,
+    showTransitByDefault: false,
+    travelAdded: false
+  }, meta.slot);
+  renderAIDayTabsAndMap();
+  updateAmountPreviews();
 }
 
 function esc(s) {
@@ -592,7 +652,7 @@ function getSelectedAICategories() {
 
 function hasMinimumCategoriesSelected(silent = false) {
   const selected = getSelectedAICategories();
-  if (selected.length === 0) return true; // Optional: empty lets AI pick top locations freely
+  if (selected.length === 0) return true;
   if (selected.length < MIN_SELECTED_CATEGORIES) {
     if (!silent) alert(`Select 0 categories for top spots, or at least ${MIN_SELECTED_CATEGORIES} categories.`);
     return false;
@@ -714,6 +774,10 @@ async function generateAITripPlan(silent = false) {
           showTransitByDefault: false, travelAdded: false
         }, st.time);
       });
+      const card = $('day-card-' + dp.day);
+      if (card && !card.querySelector('.day-add-footer')) {
+        card.insertAdjacentHTML('beforeend', getDayAddLocationControlsHTML(dp.day));
+      }
     });
   }
 
@@ -903,7 +967,7 @@ async function searchArrival(kind = 'map') {
       if (!map) return;
       L.marker(center).addTo(geoState.markers.arrival).bindPopup(`<b>${esc(loc.name || p)}</b>`).openPopup();
       status.textContent = `Showing ${loc.name || p} on the map.`;
-    } catch (e) { status.textContent = e.message; }
+    } catch (e) { status.textContent = 'Unable to locate this point right now.'; }
     return;
   }
   const category = kind === 'hotels' ? 'accommodation.hotel' : 'catering.restaurant';
@@ -914,7 +978,7 @@ async function searchArrival(kind = 'map') {
     addMapMarkers('arrival', r.places);
     renderPlaceCards('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
     status.textContent = `Found ${r.places.length} nearby results.`;
-  } catch (e) { status.textContent = e.message; }
+  } catch (e) { status.textContent = 'No nearby results available.'; }
 }
 
 function renderPopularFallbackInExplore(city, cat = '') {
@@ -983,9 +1047,9 @@ function openExploreCategory(cat, button) {
 }
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
-   Updated: Per-Day Category + Show + Map Picker (No Text Input),
-            No-Duplicate Day Additions, Metro Filter on Local Rides,
-            Full Supabase Auth & Preserved Budget/Route Logic
+   Updated: Source/Dest-Only Autocomplete, Per-Day Category +
+            Show + Map Picker (No Dropdown Results), No-Duplicate
+            Day Additions, Metro Filter & Full Supabase Auth
 ========================================================= */
 
 const dayPickerState = {};
@@ -1003,9 +1067,10 @@ function ensureParentDropdownVisible(el) {
   }
 }
 
-function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
+function attachMapboxAutocomplete(input, { onSelect, cityGetter, allowCityOnly = false } = {}) {
   if (!input || input.dataset.mapboxBound === 'true') return;
   input.dataset.mapboxBound = 'true';
+  if (!allowCityOnly) return;
 
   let timer = null;
   let menu = null;
@@ -1014,19 +1079,12 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
     if (menu) { menu.remove(); menu = null; }
   };
 
-  const renderSuggestions = (items, note = '') => {
+  const renderSuggestions = (items) => {
     closeMenu();
-    if (!items.length && !note) return;
+    if (!items.length) return;
     menu = document.createElement('div');
     menu.className = 'mapbox-suggest-menu';
     menu.style.cssText = 'position:absolute;top:100%;left:0;margin-top:4px;z-index:99999;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14);max-height:260px;overflow-y:auto;width:' + Math.max(input.offsetWidth, 240) + 'px;';
-
-    if (note) {
-      const info = document.createElement('div');
-      info.style.cssText = 'padding:6px 12px;font-size:11px;color:#667085;background:#f9fafb;border-bottom:1px solid #eaecf0;';
-      info.textContent = note;
-      menu.appendChild(info);
-    }
 
     items.slice(0, 6).forEach(item => {
       const btn = document.createElement('button');
@@ -1054,9 +1112,9 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
     const q = input.value.trim();
     if (q.length < 2) { closeMenu(); return; }
     timer = setTimeout(async () => {
-      const cityCtx = typeof cityGetter === 'function' ? cityGetter() : safeValue('to').trim();
-      const items = await fetchMapboxSuggestions(q, cityCtx);
-      renderSuggestions(items, lastMapboxError);
+      const cityCtx = typeof cityGetter === 'function' ? cityGetter() : '';
+      const items = await fetchMapboxSuggestions(q, cityCtx, { allowCityOnly: true });
+      renderSuggestions(items);
     }, 220);
   });
 
@@ -1066,18 +1124,14 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter } = {}) {
 }
 
 function initializeMapboxInputs() {
-  const globalInputs = [
-    { id: 'homeDestination', city: () => '' },
+  const routeInputs = [
     { id: 'from', city: () => '', onSelect: () => autoCalculateRouteDistance() },
-    { id: 'to', city: () => '', onSelect: () => autoCalculateRouteDistance() },
-    { id: 'exploreCity', city: () => '', onSelect: () => renderExploreCategories() },
-    { id: 'stayArea', city: () => safeValue('to').trim() },
-    { id: 'arrivalPoint', city: () => safeValue('to').trim() }
+    { id: 'to', city: () => '', onSelect: () => autoCalculateRouteDistance() }
   ];
 
-  globalInputs.forEach(({ id, city, onSelect }) => {
+  routeInputs.forEach(({ id, city, onSelect }) => {
     const el = $(id);
-    if (el) attachMapboxAutocomplete(el, { cityGetter: city, onSelect });
+    if (el) attachMapboxAutocomplete(el, { cityGetter: city, onSelect, allowCityOnly: true });
   });
 }
 
@@ -1553,7 +1607,7 @@ function editProfile() { $('profileName')?.focus(); }
 
 async function geoRequest(url) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error('Map search failed (HTTP ' + r.status + ').');
+  if (!r.ok) throw new Error('Map search failed.');
   return r.json();
 }
 
