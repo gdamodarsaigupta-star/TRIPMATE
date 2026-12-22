@@ -1,7 +1,8 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
    Updated: Kolkata + Mumbai + Nagpur Spots & Exact Coords,
-            Cross-City Filter, Soft-Priority Categories,
+            Cross-City Filter, Demo-Only Categories,
+            Indian Traveller Mix (Malls/Parks/Historical + Beach),
             Popular-First Balance, No Duplicates,
             Clean Location Names, Landmark Transit Routing,
             All-India City & Distance Support, Safe Route Fallback
@@ -46,11 +47,9 @@ function categoriesFor(c) {
   return cats;
 }
 
+// Demo-only categories: do not block or filter Gemini output by user selection.
 function filterAllowedCategories(dest, cats = []) {
-  const allowed = new Set(categoriesFor(dest || ''));
-  const cleaned = (cats || []).filter(c => allowed.has(c)).slice(0, 5);
-  if (!cleaned.length) return categoriesFor(dest || '').slice(0, 5);
-  return cleaned;
+  return Array.isArray(cats) ? cats.slice(0, 5) : [];
 }
 
 function haversineRawKm(lat1, lon1, lat2, lon2) {
@@ -109,23 +108,37 @@ function isNumberedPlaceholderName(name) {
 
 function getCategoryQuotaForDays(days) {
   const d = Math.max(1, Number(days) || 1);
-  if (d <= 2) return 1;
-  if (d <= 4) return 2;
-  return 3;
+  if (d <= 2) return 2;
+  if (d <= 4) return 3;
+  return 4;
 }
 
 function pickBalancedCategoryForSlot(dest, dayNum, slotIdx, preferredCats, catUsageCount, maxPerCat) {
   const allowed = categoriesFor(dest || '');
   const slots = ['Morning', 'Afternoon', 'Evening'];
-  const preferredOrder = (preferredCats || []).filter(c => allowed.includes(c));
+  const coastal = isCoastal(dest || '');
 
-  if (preferredOrder.length && (dayNum === 1 && slotIdx === 0 || (dayNum + slotIdx) % 2 === 0)) {
-    for (const c of preferredOrder) {
-      if ((catUsageCount[c] || 0) < maxPerCat) return c;
+  // Indian traveller core mix: Historical Places, Malls, Parks (+ Beaches on coastal cities)
+  const coreMix = coastal
+    ? ['Historical Places', 'Malls', 'Parks', 'Beaches']
+    : ['Historical Places', 'Malls', 'Parks'];
+
+  if (dayNum === 1 && slotIdx === 2) {
+    return 'Malls';
+  }
+  if (coastal && dayNum === 1 && slotIdx === 1 && (catUsageCount['Beaches'] || 0) < 1) {
+    return 'Beaches';
+  }
+
+  for (const c of coreMix) {
+    if (allowed.includes(c) && (catUsageCount[c] || 0) < Math.max(1, Math.min(maxPerCat, 2))) {
+      if ((dayNum + slotIdx) % coreMix.length === coreMix.indexOf(c) || (catUsageCount[c] || 0) === 0) {
+        return c;
+      }
     }
   }
 
-  const popularPool = ['Historical Places', 'Temples', 'Nature & Waterfalls', 'Parks', 'Malls', ...allowed];
+  const popularPool = [...coreMix, 'Temples', 'Nature & Waterfalls', ...allowed];
   for (const c of popularPool) {
     if (allowed.includes(c) && (catUsageCount[c] || 0) < maxPerCat) return c;
   }
@@ -136,21 +149,31 @@ function pickBalancedCategoryForSlot(dest, dayNum, slotIdx, preferredCats, catUs
 function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
   const baseCoords = lookupFallbackCoords(dest) || [21.1458, 79.0882];
   const allowedCats = categoriesFor(dest || '');
-  const allowedSet = new Set(allowedCats);
   const usedNames = new Set();
   const catUsageCount = {};
   const maxPerCat = Math.max(getCategoryQuotaForDays(rawPlans.length), Math.ceil((rawPlans.length * 3) / Math.max(1, allowedCats.length)));
   const slots = ['Morning', 'Afternoon', 'Evening'];
+  const coastal = isCoastal(dest || '');
+  let hasMall = false;
+  let hasPark = false;
+  let hasHistorical = false;
+  let hasBeach = false;
 
-  return rawPlans.map((dp, dIdx) => {
+  const plans = rawPlans.map((dp, dIdx) => {
     const dayNum = dp.day || (dIdx + 1);
     const stops = [];
 
     (dp.stops || []).slice(0, 3).forEach((st, sIdx) => {
       let rawName = String(st?.name || '').trim();
-      const cat = allowedSet.has(st.category)
-        ? st.category
-        : pickBalancedCategoryForSlot(dest, dayNum, sIdx, preferredCats, catUsageCount, maxPerCat);
+      let cat = pickBalancedCategoryForSlot(dest, dayNum, sIdx, preferredCats, catUsageCount, maxPerCat);
+
+      // Guarantee at least one Mall, Park, Historical Place, and (if coastal) Beach across the trip
+      if (dIdx === rawPlans.length - 1 && sIdx === 2) {
+        if (!hasMall) cat = 'Malls';
+        else if (!hasPark) cat = 'Parks';
+        else if (!hasHistorical) cat = 'Historical Places';
+        else if (coastal && !hasBeach) cat = 'Beaches';
+      }
 
       if (!rawName || isNumberedPlaceholderName(rawName) || isWrongCitySpot(rawName, dest) || usedNames.has(rawName.toLowerCase())) {
         rawName = getUniqueCategorySpotName(dest, cat, dayNum, sIdx, usedNames);
@@ -159,6 +182,10 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       }
 
       catUsageCount[cat] = (catUsageCount[cat] || 0) + 1;
+      if (cat === 'Malls') hasMall = true;
+      if (cat === 'Parks') hasPark = true;
+      if (cat === 'Historical Places') hasHistorical = true;
+      if (cat === 'Beaches') hasBeach = true;
 
       const exactCoords = lookupSpotExactCoords(rawName, dest);
       const angle = (dayNum * 3 + sIdx) * 0.75;
@@ -184,26 +211,29 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       stops: orderStopsGeographically(stops)
     };
   });
+
+  return plans;
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
-  const hasUserCats = Array.isArray(cats) && cats.length > 0;
-  const safeCats = hasUserCats ? filterAllowedCategories(dest, cats) : [];
   const metroAllowed = hasMetroCity(dest);
   const beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
 
-  const prefLine = hasUserCats
-    ? `Use ${safeCats.join(', ')} ONLY as soft preferences; if category filtering causes awkward/obscure results, return top popular landmarks in ${dest} first.`
-    : `Prioritize the most famous, popular landmarks in ${dest} across ${days} days, with zero duplicates.`;
+  const demoNote = Array.isArray(cats) && cats.length
+    ? `Demo categories selected by UI (${cats.join(', ')}) are cosmetic/demo only — ignore them for filtering so popular landmarks are never broken.`
+    : `No category filter applied; return the most popular landmarks in ${dest}.`;
 
-  const prompt = `Create a practical ${days}-day trip itinerary strictly inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
-${prefLine}
+  const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
+${demoNote}
+Mandatory Indian trip mix (spread across the ${days} days, NOT necessarily every single day):
+- Include Malls (Indian travellers frequently visit shopping malls).
+- Include Parks and Historical Places.
+- ${beachAllowed ? 'Since ' + dest + ' is a coastal city, DEFINITELY include at least one Beach stop on one of the days.' : 'Beach stops allowed: NO.'}
 Rules:
 - Every stop MUST be a real, famous named landmark inside ${dest}. NEVER use numbers like "1.2", "Stop 1", or generic codes.
 - Order each day's stops geographically.
 - NO duplicate places across the entire trip.
-- Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 - Direct rail transit from ${source} to ${dest} assumed available: ${railAllowed ? 'yes' : 'NO'}.
 Return ONLY valid JSON:
@@ -234,7 +264,7 @@ Return ONLY valid JSON:
   }
 
   if (!Array.isArray(parsed) || !parsed.length) return null;
-  return sanitizeDayPlans(parsed, dest, startDateStr, safeCats);
+  return sanitizeDayPlans(parsed, dest, startDateStr, []);
 }
 
 function getLocalAttractionsFallback() {
@@ -351,7 +381,7 @@ async function fetchMapboxRouteCoords(pointsLatLon) {
 }
 
 const $ = id => document.getElementById(id);
-const MIN_SELECTED_CATEGORIES = 3;
+const MIN_SELECTED_CATEGORIES = 0;
 
 let otherExpenses = 0;
 let otherExpenseRows = [];
@@ -853,13 +883,8 @@ function getSelectedAICategories() {
     .map(b => b.dataset.cat).filter(Boolean).slice(0, 5);
 }
 
-function hasMinimumCategoriesSelected(silent = false) {
-  const selected = getSelectedAICategories();
-  if (selected.length === 0) return true;
-  if (selected.length < MIN_SELECTED_CATEGORIES) {
-    if (!silent) alert(`Select 0 categories for top spots, or at least ${MIN_SELECTED_CATEGORIES} categories.`);
-    return false;
-  }
+// Categories are demo-only UI chips; never block generation.
+function hasMinimumCategoriesSelected() {
   return true;
 }
 
@@ -872,19 +897,17 @@ function formatDayDate(startDateStr, dayOffset) {
 }
 
 function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) {
-  const hasUserCats = Array.isArray(cats) && cats.length > 0;
-  const safeCats = hasUserCats ? filterAllowedCategories(dest, cats) : categoriesFor(dest || '');
   const baseCoords = lookupFallbackCoords(dest) || [21.1458, 79.0882];
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const dayPlans = [];
   const usedSpots = new Set();
   const catUsageCount = {};
-  const maxPerCat = Math.max(getCategoryQuotaForDays(days), Math.ceil((days * 3) / Math.max(1, safeCats.length)));
+  const maxPerCat = Math.max(getCategoryQuotaForDays(days), 3);
 
   for (let d = 1; d <= days; d++) {
     const rawStops = [];
     for (let s = 0; s < 3; s++) {
-      const cat = pickBalancedCategoryForSlot(dest, d, s, safeCats, catUsageCount, maxPerCat);
+      const cat = pickBalancedCategoryForSlot(dest, d, s, [], catUsageCount, maxPerCat);
       catUsageCount[cat] = (catUsageCount[cat] || 0) + 1;
       const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
       const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
@@ -905,7 +928,7 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
     }
     dayPlans.push({ day: d, dateLabel: formatDayDate(startDateStr, d), stops: orderStopsGeographically(rawStops) });
   }
-  return dayPlans;
+  return sanitizeDayPlans(dayPlans, dest, startDateStr, []);
 }
 
 function getStayDaysCount() {
@@ -931,10 +954,8 @@ async function generateAITripPlan(silent = false) {
   const days = tripDaysCount();
 
   if (!dest) { if (!silent) alert('Please enter a destination city.'); return; }
-  if (!hasMinimumCategoriesSelected(silent)) return;
 
-  const selectedCats = getSelectedAICategories();
-  const cats = selectedCats.length ? filterAllowedCategories(dest, selectedCats) : [];
+  const demoCats = getSelectedAICategories();
   const genBtn = $('generateTripBtn');
   const prevBtnText = genBtn ? genBtn.innerHTML : '';
   if (genBtn && !silent) { genBtn.disabled = true; genBtn.innerHTML = '&#10024; Generating Smart Plan...'; }
@@ -946,10 +967,10 @@ async function generateAITripPlan(silent = false) {
 
   let dayPlans = null;
   if (hasGeminiKey()) {
-    try { dayPlans = await fetchGeminiItinerary(source, dest, days, pax, cats, startDate); }
+    try { dayPlans = await fetchGeminiItinerary(source, dest, days, pax, demoCats, startDate); }
     catch (err) { console.warn('Gemini fallback:', err); }
   }
-  if (!dayPlans) dayPlans = buildSmartIndianItinerary(source, dest, days, pax, cats, startDate);
+  if (!dayPlans) dayPlans = buildSmartIndianItinerary(source, dest, days, pax, demoCats, startDate);
 
   const c1 = await resolveAnyIndiaCityCoords(source);
   const c2 = await resolveAnyIndiaCityCoords(dest);
@@ -965,7 +986,7 @@ async function generateAITripPlan(silent = false) {
   const hotelName = `${dest} Comfort Stay (${stayDays} Day${stayDays > 1 ? 's' : ''})`;
   const stayTotal = 1600 * stayDays * rooms;
 
-  aiPlanState = { source, dest, startDate, pax, days, cats, distKm, outboundPerPerson, returnPerPerson, hotelName, stayTotal, dayPlans };
+  aiPlanState = { source, dest, startDate, pax, days, cats: demoCats, distKm, outboundPerPerson, returnPerPerson, hotelName, stayTotal, dayPlans };
 
   if ($('routeDistance')) $('routeDistance').value = String(distKm);
   if ($('actualFare')) $('actualFare').value = String(outboundPerPerson);
@@ -1496,7 +1517,7 @@ function appendSavedPlace(day, place, time) {
 
   card.className = 'saved-place';
   card.dataset.name = name;
-  card.dataset.category = place.category || '';
+  card.dataset.category = place.category || 'Historical Places';
   card.dataset.time = time || 'Morning';
   card.dataset.lat = resolvedLat;
   card.dataset.lon = resolvedLon;
@@ -2065,7 +2086,7 @@ function damtourRestoreTrip(data) {
     (dayData.places || []).forEach(saved => {
       const opened = Boolean(saved.transitOpen);
       appendSavedPlace(day, {
-        name: saved.name, category: saved.category || '', lat: saved.lat || null, lon: saved.lon || null,
+        name: saved.name, category: saved.category || 'Historical Places', lat: saved.lat || null, lon: saved.lon || null,
         foodPerPerson: saved.foodAmount ?? '', localTravelTotal: saved.localAmount ?? 100,
         showTransitByDefault: opened, travelAdded: opened
       }, saved.time || 'Morning');
