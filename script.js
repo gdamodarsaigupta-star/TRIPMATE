@@ -101,29 +101,22 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
 
   return rawPlans.map((dp, dIdx) => {
     const dayNum = dp.day || (dIdx + 1);
-    const usedCatsToday = new Set();
     const stops = [];
 
     (dp.stops || []).forEach((st, sIdx) => {
       let rawName = String(st?.name || '').trim();
       if (!rawName) return;
 
+      // Priority-only: prefer Gemini's category if valid, otherwise mix from allowed/preferred
       let cat = allowedSet.has(st.category)
         ? st.category
-        : (preferredCats[sIdx % Math.max(1, preferredCats.length)] || allowedCats[sIdx % allowedCats.length] || 'Historical Places');
-
-      if (usedCatsToday.has(cat)) {
-        const alt = (preferredCats.concat(allowedCats)).find(c => allowedSet.has(c) && !usedCatsToday.has(c));
-        if (alt) cat = alt;
-      }
+        : (preferredCats[(dIdx + sIdx) % Math.max(1, preferredCats.length)] || allowedCats[sIdx % allowedCats.length] || 'Historical Places');
 
       if (isWrongCitySpot(rawName, dest) || usedNames.has(rawName.toLowerCase())) {
         rawName = getUniqueCategorySpotName(dest, cat, dayNum, sIdx, usedNames);
       } else {
         usedNames.add(rawName.toLowerCase());
       }
-
-      usedCatsToday.add(cat);
 
       const exactCoords = lookupSpotExactCoords(rawName, dest);
       const angle = (dayNum * 3 + sIdx) * 0.75;
@@ -158,17 +151,16 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   const beachAllowed = isCoastal(dest);
 
   const prefLine = hasUserCats
-    ? `User priorities (treat these as preferences across the whole trip, NOT mandatory every single day; mix naturally with top landmarks in ${dest}): ${safeCats.join(', ')}.`
+    ? `User taste priorities (soft preferences ONLY — do NOT repeat the same category every day and do NOT force all categories daily; give Gemini full freedom to blend top-rated famous landmarks in ${dest}): ${safeCats.join(', ')}.`
     : `Categories: User did NOT restrict categories. Pick the best, highest-rated famous landmarks in ${dest} with variety.`;
 
   const prompt = `Create a practical ${days}-day trip itinerary strictly inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 ${prefLine}
 Rules:
-- Every stop MUST belong strictly to ${dest} (never include landmarks from other cities).
-- Do NOT force the same categories onto every day.
+- Every stop MUST be a top, famous landmark strictly inside ${dest} (never include landmarks from other cities).
+- Order each day's stops in a smooth, logical geographic sequence (avoid jumping far south then far west).
+- Allow natural variety (even 2 historical or popular stops in a day is fine if geographically sensible).
 - NO duplicate places across the entire trip.
-- NO two stops of the same category on the same day.
-- Order each day's stops along a logical geographic route.
 - Beach stops allowed: ${beachAllowed ? 'yes' : 'NO (never include beaches)'}.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO (never suggest Metro)'}.
 Return ONLY valid JSON (no markdown, no backticks) in this exact format:
@@ -683,15 +675,9 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
   const usedSpots = new Set();
 
   for (let d = 1; d <= days; d++) {
-    const usedCatsToday = new Set();
     const rawStops = [];
     for (let s = 0; s < 3; s++) {
-      let cat = safeCats[(d + s - 1) % safeCats.length] || 'Historical Places';
-      if (usedCatsToday.has(cat)) {
-        const alt = safeCats.find(c => !usedCatsToday.has(c));
-        if (alt) cat = alt;
-      }
-      usedCatsToday.add(cat);
+      const cat = safeCats[(d + s - 1) % safeCats.length] || 'Historical Places';
       const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
       const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
       const exactCoords = lookupSpotExactCoords(stopName, dest);
@@ -1050,8 +1036,8 @@ function openExploreCategory(cat, button) {
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    Updated: Source/Dest-Only Autocomplete, Single SpotFinder
-            Day Trigger, No-Duplicate Day Additions, Metro Filter
-            & Full Supabase Auth
+            Day Trigger, No-Duplicate Day Additions, Metro Filter,
+            Live Previews, Spot/Hotel Replace & Supabase Save
 ========================================================= */
 
 const dayPickerState = {};
@@ -1388,14 +1374,20 @@ function calculateEstimate() {
   const people = peopleCount();
   let food = 0, local = 0;
   document.querySelectorAll('.saved-place').forEach(c => {
-    c.querySelectorAll('.food-input').forEach(i => { food += (Number(i.value) || 0) * people; });
-    if (c.dataset.travelAdded === 'true') {
-      const panel = c.querySelector('.journey-panel:not(.hidden)');
-      if (panel) {
-        const amount = Number(panel.querySelector('.local-amount')?.value) || 0;
-        const type = panel.querySelector('.local-type')?.value;
-        local += amount * (type === 'person' ? people : 1);
-      }
+    const foodVal = Number(c.querySelector('.food-input')?.value) || 0;
+    const cardFoodTotal = foodVal * people;
+    food += cardFoodTotal;
+    const foodPrev = c.querySelector('.food-preview');
+    if (foodPrev) foodPrev.textContent = `${money(foodVal)} × ${people} = ${money(cardFoodTotal)}`;
+
+    const panel = c.querySelector('.journey-panel:not(.hidden)');
+    if (c.dataset.travelAdded === 'true' && panel) {
+      const amount = Number(panel.querySelector('.local-amount')?.value) || 0;
+      const type = panel.querySelector('.local-type')?.value;
+      const rideTotal = amount * (type === 'person' ? people : 1);
+      local += rideTotal;
+      const localPrev = panel.querySelector('.local-preview');
+      if (localPrev) localPrev.textContent = type === 'person' ? `${money(amount)} × ${people} = ${money(rideTotal)}` : `Total: ${money(rideTotal)}`;
     }
   });
   return { food, local };
@@ -1565,6 +1557,16 @@ async function searchPlacesAround(query, categories, limit = 20) {
   return { center: [lat, lon], places, location: loc };
 }
 
+function replaceSelectedHotel(hotelName) {
+  const cleanName = String(hotelName || '').trim();
+  if (!cleanName) return;
+  if ($('selectedHotelName')) $('selectedHotelName').value = cleanName;
+  if (aiPlanState) aiPlanState.hotelName = cleanName;
+  const labelEl = $('selectedHotelLabel') || $('hotelNameDisplay');
+  if (labelEl) labelEl.textContent = cleanName;
+  updateAmountPreviews();
+}
+
 function renderPlaceCards(targetId, places, kind) {
   const target = $(targetId);
   if (!target) return;
@@ -1573,7 +1575,11 @@ function renderPlaceCards(targetId, places, kind) {
     <article class="map-place">
       <strong>${i + 1}. ${esc(p.name)}</strong>
       <p class="muted">${esc(p.address || '')}</p>
-      ${kind === 'trip' ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this)">+ Add to Card</button></div>` : ''}
+      ${kind === 'trip'
+        ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this,'trip')">+ Add to Card</button></div>`
+        : (kind === 'stay'
+          ? `<div class="day-choice"><button type="button" onclick="replaceSelectedHotel(${JSON.stringify(p.name)});this.textContent='Selected ✓';this.disabled=true;">+ Add Hotel (Replace)</button></div>`
+          : '')}
     </article>`
   ).join('');
 }
@@ -1584,6 +1590,7 @@ async function searchStayPlaces(category) {
   if (!area) return;
   try {
     const r = await searchPlacesAround(area, category, 20);
+    geoState.places.stay = r.places;
     ensureMap('stay', 'stayMap', r.center, 14);
     addMapMarkers('stay', r.places);
     renderPlaceCards('stayResults', r.places, 'stay');
@@ -1598,6 +1605,7 @@ async function searchTripAttractions() {
   if (!city) return;
   try {
     const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
+    geoState.places.trip = r.places;
     ensureMap('trip', 'tripExploreMap', r.center, 13);
     addMapMarkers('trip', r.places);
     renderPlaceCards('tripExploreResults', r.places, 'trip');
@@ -1607,15 +1615,17 @@ async function searchTripAttractions() {
   }
 }
 
-function addGeoPlace(index, button) {
-  const p = geoState.places.trip[index];
+function addGeoPlace(index, button, bucket = 'trip') {
+  const pool = geoState.places[bucket]?.length ? geoState.places[bucket] : (geoState.places.trip || []);
+  const p = pool[index];
   if (!p) return;
-  const day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || 1;
+  const day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || activeAIDay || 1;
   if (getUsedItineraryNames().has(String(p.name || '').trim().toLowerCase())) {
     alert('This place is already added to your itinerary.');
     return;
   }
-  appendSavedPlace(day, p, 'Morning');
+  appendSavedPlace(day, p, safeValue('time-' + day) || 'Morning');
+  if (button) { button.textContent = 'Added ✓'; button.disabled = true; }
   if (activeAIDay === day) setTimeout(() => renderAIRouteMap(day), 100);
 }
 
@@ -1844,7 +1854,10 @@ async function damtourLoadHistory() {
   if (!damtourSession?.user) { damtourHistory = []; damtourRenderHistory(); damtourUpdateAuthUI(); return; }
   try {
     const sb = damtourGetClient();
-    const { data, error } = await sb.from('damtour_trips').select('id,title,trip_data,created_at,updated_at').order('updated_at', { ascending: false });
+    const { data, error } = await sb.from('damtour_trips')
+      .select('id,title,trip_data,created_at,updated_at')
+      .eq('user_id', damtourSession.user.id)
+      .order('updated_at', { ascending: false });
     if (error) throw error;
     damtourHistory = data || [];
     damtourRenderHistory();
@@ -1869,20 +1882,33 @@ function damtourRenderHistory() {
 }
 
 async function saveCurrentTrip() {
-  if (!damtourSession?.user) { navigateTo('profile'); alert('Please sign in to save your trip.'); return; }
+  if (!damtourSession?.user?.id) { navigateTo('profile'); alert('Please sign in to save your trip.'); return; }
   try {
     const sb = damtourGetClient();
+    const { data: authData } = await sb.auth.getUser();
+    const activeUserId = authData?.user?.id || damtourSession.user.id;
     const payload = damtourCollectTrip();
     const title = `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'Destination'}`;
-    const { data, error } = await sb.from('damtour_trips').upsert({
+    const row = {
       ...(damtourEditingTripId ? { id: damtourEditingTripId } : {}),
-      user_id: damtourSession.user.id, title, trip_data: payload, updated_at: new Date().toISOString()
-    }).select('id').single();
+      user_id: activeUserId,
+      title,
+      trip_data: payload,
+      updated_at: new Date().toISOString()
+    };
+    const { data, error } = await sb.from('damtour_trips').upsert(row).select('id').single();
     if (error) throw error;
     damtourEditingTripId = data?.id || damtourEditingTripId;
     await damtourLoadHistory();
     alert('Trip saved!');
-  } catch (e) { alert(e.message || 'Could not save trip.'); }
+  } catch (e) {
+    const msg = String(e?.message || '');
+    if (/row-level security|permission denied|42501/i.test(msg)) {
+      alert('Supabase denied save (RLS policy). Ensure damtour_trips has INSERT/UPDATE/SELECT policies for auth.uid() = user_id.');
+    } else {
+      alert(msg || 'Could not save trip.');
+    }
+  }
 }
 
 function loadSavedTrip(id) {
