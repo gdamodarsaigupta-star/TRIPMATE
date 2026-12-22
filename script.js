@@ -190,6 +190,7 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   const safeCats = hasUserCats ? filterAllowedCategories(dest, cats) : [];
   const metroAllowed = hasMetroCity(dest);
   const beachAllowed = isCoastal(dest);
+  const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
 
   const prefLine = hasUserCats
     ? `Secondary soft preferences ONLY: ${safeCats.join(', ')}. Prioritize the most famous landmarks in ${dest} first.`
@@ -203,6 +204,7 @@ Rules:
 - NO duplicate places across the entire trip.
 - Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
+- Direct rail transit from ${source} to ${dest} assumed available: ${railAllowed ? 'yes' : 'NO'}.
 Return ONLY valid JSON:
 [
   {
@@ -1857,11 +1859,12 @@ function damtourRestoreTrip(data) {
   otherExpenseRows = [];
   if ($('expense-list')) $('expense-list').innerHTML = '';
   (data.expenses || []).forEach(item => {
-    otherExpenses += Number(item.amount) || 0;
-    otherExpenseRows.push(item);
+    const amt = Number(item.amount) || 0;
+    otherExpenses += amt;
+    otherExpenseRows.push({ name: item.name, amount: amt, cat: item.cat });
     const row = document.createElement('div');
     row.className = 'summary-row';
-    row.innerHTML = `<span>${esc(item.cat)} &middot; ${esc(item.name)}</span><b>${money(item.amount)}</b>`;
+    row.innerHTML = `<span>${esc(item.cat)} &middot; ${esc(item.name)}</span><b>${money(amt)}</b>`;
     $('expense-list')?.appendChild(row);
   });
 
