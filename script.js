@@ -3,7 +3,8 @@
    Updated: Kolkata + Mumbai Spots & Exact Coords,
             Cross-City Filter, Soft-Priority Categories,
             Popular-First Balance, No Duplicates,
-            Clean Location Names & Safe Route Fallback
+            Clean Location Names, Landmark Transit Routing,
+            All-India City & Distance Support, Safe Route Fallback
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -290,15 +291,45 @@ async function fetchCitySuggestions(query) {
       };
     }).filter(x => x && x.name);
 
-    return mapped.length ? mapped : localMatches;
+    const merged = [...localMatches];
+    mapped.forEach(m => {
+      if (!merged.some(existing => existing.name.toLowerCase() === m.name.toLowerCase())) {
+        merged.push(m);
+      }
+    });
+    return merged;
   } catch (e) {
     return localMatches;
   }
 }
 
 async function fetchMapboxSuggestions(query, cityContext = '', options = {}) {
-  if (!options?.allowCityOnly) return [];
-  return fetchCitySuggestions(query);
+  const q = String(query || '').trim();
+  if (q.length < 2) return [];
+  if (options?.allowCityOnly) return fetchCitySuggestions(q);
+
+  const params = new URLSearchParams({ q, country: 'IN' });
+  if (cityContext) params.set('proximity', cityContext);
+
+  try {
+    const res = await fetch(`${MAPBOX_PROXY_ENDPOINT}?${params.toString()}`);
+    if (!res.ok) return fetchCitySuggestions(q);
+    const data = await res.json();
+    const rawItems = Array.isArray(data)
+      ? data
+      : (data?.suggestions || data?.features || data?.results || data?.data || []);
+    return (Array.isArray(rawItems) ? rawItems : []).map(item => {
+      const center = item.center || item.geometry?.coordinates;
+      return {
+        name: item.text || item.name || item.place_name?.split(',')[0] || q,
+        formatted: item.place_name || item.formatted || q,
+        lat: Number(center?.[1] ?? item.lat),
+        lon: Number(center?.[0] ?? item.lon)
+      };
+    }).filter(x => x && x.name);
+  } catch (e) {
+    return fetchCitySuggestions(q);
+  }
 }
 
 async function fetchMapboxRouteCoords(pointsLatLon) {
@@ -421,6 +452,54 @@ const CITY_ATTRACTIONS_DB = {
   }
 };
 
+const CITY_TRANSIT_HUBS = {
+  visakhapatnam: {
+    railway: "Visakhapatnam Junction Railway Station",
+    bus: "Visakhapatnam RTC Complex (Dwaraka Bus Station)",
+    airport: "Visakhapatnam International Airport"
+  },
+  vijayawada: {
+    railway: "Vijayawada Junction Railway Station",
+    bus: "PNBS Vijayawada Bus Station (APSRTC)",
+    airport: "Vijayawada International Airport"
+  },
+  hyderabad: {
+    railway: "Secunderabad Junction Railway Station",
+    bus: "MGBS Mahatma Gandhi Bus Station (TGSRTC)",
+    airport: "Rajiv Gandhi International Airport Hyderabad"
+  },
+  bengaluru: {
+    railway: "KSR Bengaluru City Junction Railway Station",
+    bus: "Kempegowda Bus Station Majestic (KSRTC)",
+    airport: "Kempegowda International Airport Bengaluru"
+  },
+  chennai: {
+    railway: "Puratchi Thalaivar Dr. M.G. Ramachandran Central Railway Station",
+    bus: "CMBT Koyambedu Bus Terminus",
+    airport: "Chennai International Airport"
+  },
+  kolkata: {
+    railway: "Howrah Junction Railway Station",
+    bus: "Esplanade Bus Terminus Kolkata",
+    airport: "Netaji Subhas Chandra Bose International Airport"
+  },
+  mumbai: {
+    railway: "Chhatrapati Shivaji Maharaj Terminus Mumbai",
+    bus: "Mumbai Central Bus Depot (MSRTC)",
+    airport: "Chhatrapati Shivaji Maharaj International Airport"
+  },
+  tirupati: {
+    railway: "Tirupati Main Railway Station",
+    bus: "Tirupati Central Bus Station (APSRTC)",
+    airport: "Tirupati International Airport"
+  },
+  rajahmundry: {
+    railway: "Rajahmundry Railway Station",
+    bus: "Rajahmundry RTC Complex (APSRTC)",
+    airport: "Rajahmundry Airport"
+  }
+};
+
 const SPOT_COORDS_DB = {
   "victoria memorial": [22.5448, 88.3426], "howrah bridge": [22.5851, 88.3468], "indian museum": [22.5579, 88.3511],
   "dakshineswar kali temple": [22.6548, 88.3575], "kalighat kali temple": [22.5204, 88.3420], "belur math": [22.6326, 88.3563],
@@ -433,7 +512,15 @@ const SPOT_COORDS_DB = {
   "haji ali dargah": [18.9827, 72.8089], "chhatrapati shivaji maharaj terminus": [18.9398, 72.8355], "elephanta caves": [18.9633, 72.9315],
   "marina beach": [13.05, 80.2824], "charminar": [17.3616, 78.4747], "golconda fort": [17.3833, 78.4011],
   "rk beach": [17.7143, 83.3236], "kanaka durga temple": [16.5152, 80.6059], "bangalore palace": [12.9988, 77.5921],
-  "baga beach": [15.5553, 73.7517]
+  "baga beach": [15.5553, 73.7517],
+  "visakhapatnam junction railway station": [17.7219, 83.2906],
+  "visakhapatnam rtc complex (dwaraka bus station)": [17.7327, 83.3095],
+  "vijayawada junction railway station": [16.5186, 80.6199],
+  "pnbs vijayawada bus station (apsrtc)": [16.5064, 80.6143],
+  "secunderabad junction railway station": [17.4344, 78.5013],
+  "mgbs mahatma gandhi bus station (tgsrtc)": [17.3788, 78.4819],
+  "howrah junction railway station": [22.5839, 88.3426],
+  "chhatrapati shivaji maharaj terminus mumbai": [18.9398, 72.8355]
 };
 
 const spotGeocodeCache = {};
@@ -482,6 +569,8 @@ function normalizeCityKey(city) {
   if (c.includes('vijayawada')) return 'vijayawada';
   if (c.includes('chennai') || c.includes('madras')) return 'chennai';
   if (c.includes('goa')) return 'goa';
+  if (c.includes('tirupati')) return 'tirupati';
+  if (c.includes('rajahmundry')) return 'rajahmundry';
   return c;
 }
 
@@ -531,10 +620,51 @@ function money(n) {
   return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 }
 
-function resolveSmartStationOrStand(rawPlace, city = '') {
+function detectTransitType(text) {
+  const s = String(text || '').toLowerCase();
+  if (/\b(airport|flight|terminal|airfield)\b/.test(s)) return 'airport';
+  if (/\b(bus|rtc|apsrtc|tsrtc|ksrtc|msrtc|stand|depot|terminus)\b/.test(s)) return 'bus';
+  if (/\b(railway|rail|station|junction|train|jn)\b/.test(s)) return 'railway';
+  return null;
+}
+
+function resolveMainTransitHub(rawPlace, city = '') {
   const p = String(rawPlace || '').trim();
   const c = String(city || '').trim();
-  let q = p;
+  const key = normalizeCityKey(c || p);
+  const type = detectTransitType(p);
+  const cityHubs = CITY_TRANSIT_HUBS[key];
+
+  if (type && cityHubs?.[type]) return cityHubs[type];
+  if (type === 'bus' && c) return `${c} Main RTC Bus Station`;
+  if (type === 'railway' && c) return `${c} Main Railway Junction`;
+  if (type === 'airport' && c) return `${c} International Airport`;
+  return p || c;
+}
+
+async function resolveLandmarkViaGemini(rawPlace, city = '') {
+  const fallbackHub = resolveMainTransitHub(rawPlace, city);
+  if (!hasGeminiKey() || !rawPlace) return fallbackHub;
+  try {
+    const prompt = `Resolve this Indian travel landmark query to the single most famous main official hub in ${city || 'India'}. Query: "${rawPlace}". Reply with ONLY the official place name, no extra text.`;
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
+    });
+    if (!res.ok) return fallbackHub;
+    const data = await res.json();
+    const out = String(data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().replace(/^["']|["']$/g, '');
+    return out && out.length < 120 ? out : fallbackHub;
+  } catch (e) {
+    return fallbackHub;
+  }
+}
+
+function resolveSmartStationOrStand(rawPlace, city = '') {
+  const resolvedHub = resolveMainTransitHub(rawPlace, city);
+  const c = String(city || '').trim();
+  let q = resolvedHub;
   if (c && !q.toLowerCase().includes(c.toLowerCase())) q = q ? `${q}, ${c}` : c;
   if (!/\bindia\b/i.test(q)) q = q ? `${q}, India` : 'India';
   return q;
@@ -935,7 +1065,8 @@ const CITY_COORDS_FALLBACK = {
   'hyderabad': [17.385, 78.4867], 'chennai': [13.0827, 80.2707], 'bengaluru': [12.9716, 77.5946],
   'bangalore': [12.9716, 77.5946], 'mumbai': [19.076, 72.8777], 'vijayawada': [16.5062, 80.648],
   'eluru': [16.7107, 81.0952], 'jangareddygudem': [17.1167, 81.2833],
-  'visakhapatnam': [17.6868, 83.2185], 'vizag': [17.6868, 83.2185], 'goa': [15.2993, 74.124]
+  'visakhapatnam': [17.6868, 83.2185], 'vizag': [17.6868, 83.2185], 'goa': [15.2993, 74.124],
+  'tirupati': [13.6288, 79.4192], 'rajahmundry': [17.0005, 81.804]
 };
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -943,11 +1074,35 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 function lookupFallbackCoords(cityName) {
-  const key = String(cityName || '').trim().toLowerCase();
+  const key = normalizeCityKey(cityName);
   if (!key) return null;
   if (CITY_COORDS_FALLBACK[key]) return CITY_COORDS_FALLBACK[key];
-  const match = Object.keys(CITY_COORDS_FALLBACK).find(k => key.includes(k));
-  return match ? CITY_COORDS_FALLBACK[match] : null;
+  const localSug = INDIA_CITY_SUGGESTIONS.find(c =>
+    c.name.toLowerCase() === key || c.formatted.toLowerCase().includes(key)
+  );
+  return localSug && Number.isFinite(localSug.lat) && Number.isFinite(localSug.lon)
+    ? [localSug.lat, localSug.lon]
+    : null;
+}
+
+async function resolveAnyIndiaCityCoords(cityName) {
+  const clean = String(cityName || '').trim();
+  if (!clean) return null;
+  const fallback = lookupFallbackCoords(clean);
+  if (fallback) return fallback;
+
+  if (typeof geocode === 'function') {
+    try {
+      const g = await geocode(`${clean}, India`);
+      if (Number.isFinite(Number(g?.lat)) && Number.isFinite(Number(g?.lon))) {
+        return [Number(g.lat), Number(g.lon)];
+      }
+    } catch (e) {}
+  }
+
+  const suggestions = await fetchCitySuggestions(clean);
+  const first = suggestions.find(s => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)));
+  return first ? [Number(first.lat), Number(first.lon)] : null;
 }
 
 async function autoCalculateRouteDistance() {
@@ -956,11 +1111,8 @@ async function autoCalculateRouteDistance() {
   const routeKey = `${from.toLowerCase()}|${to.toLowerCase()}`;
   if (routeKey === lastResolvedRouteKey && estimatedDistanceKm > 0) { updateAmountPreviews(); return; }
   try {
-    let c1 = lookupFallbackCoords(from), c2 = lookupFallbackCoords(to);
-    if ((!c1 || !c2) && hasGeoKey()) {
-      if (!c1) { const g1 = await geocode(indiaSearchText(from)); c1 = [Number(g1.lat), Number(g1.lon)]; }
-      if (!c2) { const g2 = await geocode(indiaSearchText(to)); c2 = [Number(g2.lat), Number(g2.lon)]; }
-    }
+    const c1 = await resolveAnyIndiaCityCoords(from);
+    const c2 = await resolveAnyIndiaCityCoords(to);
     if (c1 && c2) {
       const km = Math.max(20, haversineKm(c1[0], c1[1], c2[0], c2[1]));
       estimatedDistanceKm = km; lastResolvedRouteKey = routeKey;
@@ -1022,15 +1174,16 @@ async function searchArrival(kind = 'map') {
     else { status.textContent = 'Type a station, terminal, airport or arrival location first.'; return; }
   }
   if (itineraryGenerated && $('arrivalMap')) $('arrivalMap').classList.remove('hidden');
-  const resolvedQuery = indiaSearchText(p, dest);
+  const resolvedHubName = await resolveLandmarkViaGemini(p, dest);
+  const resolvedQuery = indiaSearchText(resolvedHubName, dest);
   if (kind === 'map') {
     try {
       const loc = await geocode(resolvedQuery);
       const center = [Number(loc.lat), Number(loc.lon)];
       const map = ensureMap('arrival', 'arrivalMap', center, 15);
       if (!map) return;
-      L.marker(center).addTo(geoState.markers.arrival).bindPopup(`<b>${esc(loc.name || p)}</b>`).openPopup();
-      status.textContent = `Showing ${loc.name || p} on the map.`;
+      L.marker(center).addTo(geoState.markers.arrival).bindPopup(`<b>${esc(resolvedHubName || loc.name || p)}</b>`).openPopup();
+      status.textContent = `Redirected to ${resolvedHubName || loc.name || p}.`;
     } catch (e) { status.textContent = 'Unable to locate this point right now.'; }
     return;
   }
@@ -1041,7 +1194,7 @@ async function searchArrival(kind = 'map') {
     ensureMap('arrival', 'arrivalMap', r.center, 14);
     addMapMarkers('arrival', r.places);
     renderPlaceCards('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
-    status.textContent = `Found ${r.places.length} nearby results.`;
+    status.textContent = `Showing ${resolvedHubName} · ${r.places.length} nearby ${kind === 'hotels' ? 'hotels' : 'places'}.`;
   } catch (e) { status.textContent = 'No nearby results available.'; }
 }
 
@@ -1057,7 +1210,7 @@ function renderPopularFallbackInExplore(city, cat = '') {
     return;
   }
 
-  const coords = CITY_COORDS_FALLBACK[key] || [22.5726, 88.3639];
+  const coords = lookupFallbackCoords(key) || [22.5726, 88.3639];
   const entries = cat && db[cat] ? [[cat, db[cat]]] : Object.entries(db);
   const places = [];
   entries.forEach(([cName, names]) => {
@@ -1113,7 +1266,8 @@ function openExploreCategory(cat, button) {
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    Updated: Fixed Hotel Add/Replace Click Bug (No Broken Quotes),
             Source/Dest-Only Autocomplete, Live Previews,
-            Duplicate Guard, Geoapify Name Cleanup & RLS Diagnostics
+            Duplicate Guard, Geoapify Name Cleanup, RLS Diagnostics,
+            Landmark Transit Hub Search & Map Centering
 ========================================================= */
 
 const dayPickerState = {};
@@ -1546,11 +1700,21 @@ async function geoRequest(url) {
 }
 
 async function geocode(text) {
-  if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of Part 1.');
-  const u = 'https://api.geoapify.com/v1/geocode/search?text=' + encodeURIComponent(indiaSearchText(text)) +
+  const queryText = indiaSearchText(text);
+  const exact = lookupSpotExactCoords(queryText.split(',')[0], safeValue('to').trim());
+  if (!hasGeoKey()) {
+    if (exact) return { lat: exact[0], lon: exact[1], name: queryText.split(',')[0] };
+    const cityCoords = await resolveAnyIndiaCityCoords(text);
+    if (cityCoords) return { lat: cityCoords[0], lon: cityCoords[1], name: queryText.split(',')[0] };
+    throw new Error('Add your Geoapify API key at the top of Part 1.');
+  }
+  const u = 'https://api.geoapify.com/v1/geocode/search?text=' + encodeURIComponent(queryText) +
     '&format=json&limit=1&filter=countrycode:in&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
   const d = await geoRequest(u);
-  if (!d.results?.length) throw new Error('Location not found in India.');
+  if (!d.results?.length) {
+    if (exact) return { lat: exact[0], lon: exact[1], name: queryText.split(',')[0] };
+    throw new Error('Location not found in India.');
+  }
   return d.results[0];
 }
 
@@ -1572,12 +1736,18 @@ function resizeMap(key) { if (geoState.maps[key]) geoState.maps[key].invalidateS
 
 function addMapMarkers(key, places) {
   const layer = geoState.markers[key];
+  const map = geoState.maps[key];
   if (!layer) return;
   layer.clearLayers();
+  const bounds = [];
   places.forEach(p => {
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return;
+    bounds.push([p.lat, p.lon]);
     L.marker([p.lat, p.lon]).addTo(layer).bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.address || '')}`);
   });
+  if (map && bounds.length > 1) {
+    map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+  }
 }
 
 function cleanGeoapifyPlaceName(props, fallbackCity = '') {
@@ -1591,21 +1761,34 @@ function cleanGeoapifyPlaceName(props, fallbackCity = '') {
 }
 
 async function searchPlacesAround(query, categories, limit = 20) {
-  if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of Part 1.');
-  const loc = await geocode(indiaSearchText(query));
+  const cityLabel = String(safeValue('to') || query || '').trim();
+  const resolvedHub = await resolveLandmarkViaGemini(query, cityLabel);
+  const loc = await geocode(indiaSearchText(resolvedHub, cityLabel));
   const lat = Number(loc.lat), lon = Number(loc.lon);
-  const cityLabel = String(loc.city || loc.county || safeValue('to') || '').trim();
+
+  if (!hasGeoKey()) {
+    const key = normalizeCityKey(cityLabel);
+    const db = CITY_ATTRACTIONS_DB[key] || {};
+    const fallbackPlaces = Object.entries(db).flatMap(([cat, names]) =>
+      names.map(n => {
+        const coords = lookupSpotExactCoords(n, key) || [lat, lon];
+        return { name: n, lat: coords[0], lon: coords[1], address: `${resolvedHub} · ${cat}` };
+      })
+    );
+    return { center: [lat, lon], places: fallbackPlaces.slice(0, limit), location: { ...loc, name: resolvedHub } };
+  }
+
   const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) +
     '&filter=circle:' + lon + ',' + lat + ',7000&bias=proximity:' + lon + ',' + lat +
     '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
   const data = await geoRequest(url);
   const places = (data.features || []).map(f => ({
-    name: cleanGeoapifyPlaceName(f.properties, cityLabel),
+    name: cleanGeoapifyPlaceName(f.properties, resolvedHub || cityLabel),
     lat: Number(f.properties?.lat),
     lon: Number(f.properties?.lon),
     address: f.properties?.formatted || ''
   })).filter(p => Number.isFinite(p.lat));
-  return { center: [lat, lon], places, location: loc };
+  return { center: [lat, lon], places, location: { ...loc, name: resolvedHub } };
 }
 
 function replaceSelectedHotel(hotelName) {
@@ -1659,8 +1842,9 @@ async function searchStayPlaces(category) {
   try {
     const r = await searchPlacesAround(area, category, 20);
     geoState.places.stay = r.places;
-    ensureMap('stay', 'stayMap', r.center, 14);
+    const map = ensureMap('stay', 'stayMap', r.center, 15);
     addMapMarkers('stay', r.places);
+    if (map && r.places.length) map.setView(r.center, 15);
     renderPlaceCards('stayResults', r.places, 'stay');
   } catch (e) {
     if ($('stayResults')) $('stayResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`;
@@ -1674,8 +1858,9 @@ async function searchTripAttractions() {
   try {
     const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
     geoState.places.trip = r.places;
-    ensureMap('trip', 'tripExploreMap', r.center, 13);
+    const map = ensureMap('trip', 'tripExploreMap', r.center, 14);
     addMapMarkers('trip', r.places);
+    if (map && r.places.length) map.setView(r.center, 14);
     renderPlaceCards('tripExploreResults', r.places, 'trip');
   } catch (e) {
     renderPopularFallbackInExplore(city);
@@ -1717,7 +1902,7 @@ async function searchGeneralPlaces(city, category, label) {
   try {
     const r = await searchPlacesAround(city, category, 20);
     geoState.places.general = r.places;
-    ensureMap('general', 'generalExploreMap', r.center, 13);
+    ensureMap('general', 'generalExploreMap', r.center, 14);
     addMapMarkers('general', r.places);
     if ($('generalExploreResults')) {
       $('generalExploreResults').innerHTML = r.places.slice(0, 12).map((p, i) =>
