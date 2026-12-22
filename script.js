@@ -223,7 +223,12 @@ Return ONLY valid JSON:
   const data = await res.json();
   const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const cleaned = rawText.replace(/```json|```/gi, '').trim();
-  const parsed = JSON.parse(cleaned);
+  let parsed = null;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    return null;
+  }
 
   if (!Array.isArray(parsed) || !parsed.length) return null;
   return sanitizeDayPlans(parsed, dest, startDateStr, safeCats);
@@ -445,7 +450,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
   const immediate = lookupSpotExactCoords(spotName, cityName);
   if (immediate) return immediate;
   const cacheKey = `${String(spotName || '').trim().toLowerCase()}|${String(cityName || '').trim().toLowerCase()}`;
-  if (hasGeoKey()) {
+  if (hasGeoKey() && typeof geocode === 'function') {
     try {
       const loc = await geocode(indiaSearchText(spotName, cityName));
       const lat = Number(loc.lat), lon = Number(loc.lon);
@@ -904,17 +909,18 @@ async function renderAIRouteMap(dayNum) {
   const coords = stops.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon)).map(s => [s.lat, s.lon]);
   const center = coords[0] || lookupFallbackCoords(dest) || [22.5726, 88.3639];
   const map = ensureMap('aiRoute', 'aiRouteMap', center, 13);
-  if (!map) return;
+  const layer = geoState.markers?.aiRoute;
+  if (!map || !layer) return;
 
   coords.forEach((pt, idx) => {
     const stop = stops[idx];
-    L.marker(pt).addTo(geoState.markers.aiRoute).bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`);
+    L.marker(pt).addTo(layer).bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`);
   });
 
   if (coords.length > 1) {
     const routed = await fetchMapboxRouteCoords(coords);
     const lineCoords = routed || coords;
-    L.polyline(lineCoords, { color: '#1e3a34', weight: 4, dashArray: routed ? undefined : '6,6' }).addTo(geoState.markers.aiRoute);
+    L.polyline(lineCoords, { color: '#1e3a34', weight: 4, dashArray: routed ? undefined : '6,6' }).addTo(layer);
     map.fitBounds(lineCoords, { padding: [28, 28] });
   } else if (coords.length === 1) {
     map.setView(coords[0], 14);
@@ -1923,7 +1929,7 @@ async function damtourLoadHistory() {
   try {
     const sb = damtourGetClient();
     const { data, error } = await sb.from('damtour_trips')
-      .select('id,title,trip_data,created_at,updated_at')
+      .select('id,user_id,title,trip_data,created_at,updated_at')
       .eq('user_id', damtourSession.user.id)
       .order('updated_at', { ascending: false });
     if (error) throw error;
@@ -1954,44 +1960,65 @@ async function saveCurrentTrip() {
   try {
     const sb = damtourGetClient();
     const { data: authData, error: authErr } = await sb.auth.getUser();
-    if (authErr || !authData?.user?.id) {
+    const activeUserId = authData?.user?.id;
+    if (authErr || !activeUserId) {
       navigateTo('profile');
       alert('Session expired. Please sign in again to save.');
       return;
     }
-    const activeUserId = authData.user.id;
+
     const payload = damtourCollectTrip();
     const title = `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'Destination'}`;
+    const nowIso = new Date().toISOString();
 
-    const existingOwned = damtourEditingTripId
-      ? damtourHistory.some(t => String(t.id) === String(damtourEditingTripId))
-      : false;
+    const matchedTrip = damtourEditingTripId
+      ? damtourHistory.find(t => String(t.id) === String(damtourEditingTripId) && String(t.user_id || activeUserId) === String(activeUserId))
+      : null;
 
-    const row = {
-      ...(existingOwned ? { id: damtourEditingTripId } : {}),
-      user_id: activeUserId,
-      title,
-      trip_data: payload,
-      updated_at: new Date().toISOString()
-    };
-    const { data, error } = await sb.from('damtour_trips').upsert(row).select('id').single();
-    if (error) throw error;
-    damtourEditingTripId = data?.id || damtourEditingTripId;
+    let savedId = null;
+
+    if (matchedTrip) {
+      const { data, error } = await sb
+        .from('damtour_trips')
+        .update({ title, trip_data: payload, updated_at: nowIso })
+        .eq('id', matchedTrip.id)
+        .eq('user_id', activeUserId)
+        .select('id')
+        .single();
+      if (error) throw error;
+      savedId = data?.id || matchedTrip.id;
+    } else {
+      const { data, error } = await sb
+        .from('damtour_trips')
+        .insert({
+          user_id: activeUserId,
+          title,
+          trip_data: payload,
+          updated_at: nowIso
+        })
+        .select('id')
+        .single();
+      if (error) throw error;
+      savedId = data?.id;
+    }
+
+    damtourEditingTripId = savedId;
     await damtourLoadHistory();
     alert('Trip saved!');
   } catch (e) {
     const msg = String(e?.message || '');
     const code = String(e?.code || '');
+    const details = String(e?.details || '');
     if (/row-level security|permission denied|42501/i.test(msg) || code === '42501') {
-      alert(`Supabase denied save (RLS policy). Check user_id matches auth.uid() on damtour_trips. (${code || 'RLS'})`);
+      alert(`RLS 42501: ${msg} | editingId=${damtourEditingTripId || 'new'} | user=${damtourSession?.user?.id || 'none'}`);
     } else {
-      alert(msg || 'Could not save trip.');
+      alert(`${msg || 'Could not save trip.'} ${details ? '(' + details + ')' : ''}`);
     }
   }
 }
 
 function loadSavedTrip(id) {
-  const trip = damtourHistory.find(x => x.id === id);
+  const trip = damtourHistory.find(x => String(x.id) === String(id));
   if (!trip) return;
   damtourEditingTripId = trip.id;
   damtourRestoreTrip(trip.trip_data);
