@@ -1,8 +1,8 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Updated: Mumbai Spots + Cross-City Filter, Priority-Only
-            Categories, City-Only Source/Dest Autocomplete,
-            404-Safe Fallback & Single SpotFinder Day Trigger
+   Updated: Kolkata + Mumbai Spots & Exact Coords,
+            Cross-City Filter, Priority-Only Categories,
+            Clean Spot Names (No Day 2.2 IDs)
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -21,7 +21,7 @@ function isCoastal(c) {
 }
 
 function hasAmusement(c) {
-  return /hyderabad|bengaluru|bangalore|kochi|chennai|goa|mumbai|pune|delhi|noida|mysuru|mysore/i.test(c);
+  return /hyderabad|bengaluru|bangalore|kochi|chennai|goa|mumbai|pune|delhi|noida|mysuru|mysore|kolkata/i.test(c);
 }
 
 function hasMetroCity(c) {
@@ -93,7 +93,7 @@ function isWrongCitySpot(spotName, destCity) {
 }
 
 function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
-  const baseCoords = lookupFallbackCoords(dest) || [19.0760, 72.8777];
+  const baseCoords = lookupFallbackCoords(dest) || [22.5726, 88.3639];
   const allowedCats = categoriesFor(dest || '');
   const allowedSet = new Set(allowedCats);
   const usedNames = new Set();
@@ -107,7 +107,6 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       let rawName = String(st?.name || '').trim();
       if (!rawName) return;
 
-      // Priority-only: prefer Gemini's category if valid, otherwise mix from allowed/preferred
       let cat = allowedSet.has(st.category)
         ? st.category
         : (preferredCats[(dIdx + sIdx) % Math.max(1, preferredCats.length)] || allowedCats[sIdx % allowedCats.length] || 'Historical Places');
@@ -202,6 +201,7 @@ function getLocalAttractionsFallback() {
 }
 
 const INDIA_CITY_SUGGESTIONS = [
+  { name: 'Kolkata', formatted: 'Kolkata, West Bengal, India', lat: 22.5726, lon: 88.3639 },
   { name: 'Mumbai', formatted: 'Mumbai, Maharashtra, India', lat: 19.076, lon: 72.8777 },
   { name: 'Hyderabad', formatted: 'Hyderabad, Telangana, India', lat: 17.385, lon: 78.4867 },
   { name: 'Bengaluru', formatted: 'Bengaluru, Karnataka, India', lat: 12.9716, lon: 77.5946 },
@@ -211,7 +211,6 @@ const INDIA_CITY_SUGGESTIONS = [
   { name: 'Goa', formatted: 'Goa, India', lat: 15.2993, lon: 74.124 },
   { name: 'Pune', formatted: 'Pune, Maharashtra, India', lat: 18.5204, lon: 73.8567 },
   { name: 'New Delhi', formatted: 'New Delhi, Delhi, India', lat: 28.6139, lon: 77.209 },
-  { name: 'Kolkata', formatted: 'Kolkata, West Bengal, India', lat: 22.5726, lon: 88.3639 },
   { name: 'Jaipur', formatted: 'Jaipur, Rajasthan, India', lat: 26.9124, lon: 75.7873 },
   { name: 'Kochi', formatted: 'Kochi, Kerala, India', lat: 9.9312, lon: 76.2673 },
   { name: 'Tirupati', formatted: 'Tirupati, Andhra Pradesh, India', lat: 13.6288, lon: 79.4192 },
@@ -321,6 +320,49 @@ const categoryData = {
 };
 
 const CITY_ATTRACTIONS_DB = {
+  kolkata: {
+    "Historical Places": [
+      "Victoria Memorial",
+      "Howrah Bridge",
+      "Indian Museum",
+      "House of Raja Subodh Chandra Basu Mallik",
+      "Prinsep Ghat",
+      "Marble Palace"
+    ],
+    "Temples": [
+      "Dakshineswar Kali Temple",
+      "Kalighat Kali Temple",
+      "Belur Math",
+      "Birla Mandir Kolkata",
+      "St. Paul's Cathedral"
+    ],
+    "Malls": [
+      "Quest Mall",
+      "South City Mall",
+      "Acropolis Mall",
+      "Mani Square",
+      "City Centre Salt Lake"
+    ],
+    "Parks": [
+      "Eco Park",
+      "Alipore Zoological Garden",
+      "Maidan Kolkata",
+      "Millennium Park",
+      "Rabindra Sarobar Lake"
+    ],
+    "Nature & Waterfalls": [
+      "Eco Park Lakefront",
+      "Prinsep Ghat Riverfront",
+      "Acharya Jagadish Chandra Bose Botanical Garden",
+      "East Kolkata Wetlands"
+    ],
+    "Amusement & Water Parks": [
+      "Nicco Park",
+      "Aquatica Water Park",
+      "Science City Kolkata",
+      "Snow Park Axis Mall"
+    ]
+  },
   mumbai: {
     "Historical Places": ["Gateway of India", "Chhatrapati Shivaji Maharaj Terminus", "Elephanta Caves", "Chhatrapati Shivaji Maharaj Vastu Sangrahalaya", "Haji Ali Dargah"],
     "Temples": ["Siddhivinayak Temple", "Mahalakshmi Temple Mumbai", "Babulnath Temple", "Mumba Devi Temple", "ISKCON Temple Juhu"],
@@ -380,6 +422,21 @@ const CITY_ATTRACTIONS_DB = {
 };
 
 const SPOT_COORDS_DB = {
+  "victoria memorial": [22.5448, 88.3426],
+  "howrah bridge": [22.5851, 88.3468],
+  "indian museum": [22.5579, 88.3511],
+  "dakshineswar kali temple": [22.6548, 88.3575],
+  "kalighat kali temple": [22.5204, 88.3420],
+  "belur math": [22.6326, 88.3563],
+  "quest mall": [22.5393, 88.3658],
+  "eco park": [22.6134, 88.4648],
+  "alipore zoological garden": [22.5364, 88.3321],
+  "prinsep ghat": [22.5553, 88.3316],
+  "house of raja subodh chandra basu mallik": [22.5675, 88.3570],
+  "science city kolkata": [22.5393, 88.3958],
+  "nicco park": [22.5715, 88.4220],
+  "birla mandir kolkata": [22.5305, 88.3638],
+  "south city mall": [22.5015, 88.3618],
   "gateway of india": [18.922, 72.8347],
   "marine drive": [18.943, 72.8235],
   "siddhivinayak temple": [19.0176, 72.8305],
@@ -440,6 +497,7 @@ function triggerGenerationBlur() {
 
 function normalizeCityKey(city) {
   const c = String(city || '').trim().toLowerCase();
+  if (c.includes('kolkata') || c.includes('calcutta')) return 'kolkata';
   if (c.includes('mumbai') || c.includes('bombay')) return 'mumbai';
   if (c.includes('vizag') || c.includes('visakhapatnam')) return 'visakhapatnam';
   if (c.includes('bangalore') || c.includes('bengaluru')) return 'bengaluru';
@@ -462,7 +520,15 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
       }
     }
   }
-  const fallback = `${cat} Spot – ${city} (Day ${dayNum}.${slotIdx + 1})`;
+  // Try any other unused spot in the same city before using a generic label
+  const cityAll = Object.values(CITY_ATTRACTIONS_DB[key] || {}).flat();
+  for (const candidate of cityAll) {
+    if (!usedSpotsSet.has(candidate.toLowerCase())) {
+      usedSpotsSet.add(candidate.toLowerCase());
+      return candidate;
+    }
+  }
+  const fallback = `${city} ${cat}`;
   usedSpotsSet.add(fallback.toLowerCase());
   return fallback;
 }
@@ -669,7 +735,7 @@ function formatDayDate(startDateStr, dayOffset) {
 function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) {
   const hasUserCats = Array.isArray(cats) && cats.length > 0;
   const safeCats = hasUserCats ? filterAllowedCategories(dest, cats) : categoriesFor(dest || '');
-  const baseCoords = lookupFallbackCoords(dest) || [17.385, 78.4867];
+  const baseCoords = lookupFallbackCoords(dest) || [22.5726, 88.3639];
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const dayPlans = [];
   const usedSpots = new Set();
@@ -749,6 +815,7 @@ async function generateAITripPlan(silent = false) {
   if ($('actualFare')) $('actualFare').value = String(outboundPerPerson);
   if ($('returnFare')) $('returnFare').value = String(returnPerPerson);
   if ($('selectedHotelName')) $('selectedHotelName').value = hotelName;
+  if ($('selectedHotelLabel')) $('selectedHotelLabel').textContent = hotelName;
   if ($('hotelAmount')) $('hotelAmount').value = String(stayTotal);
   if ($('stayArea') && !safeValue('stayArea').trim()) $('stayArea').value = dest;
 
@@ -816,7 +883,7 @@ function getLiveDayStopsForMap(dayNum) {
         let lat = exact ? exact[0] : Number(card.dataset.lat);
         let lon = exact ? exact[1] : Number(card.dataset.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-          const fallback = lookupFallbackCoords(dest) || [17.385, 78.4867];
+          const fallback = lookupFallbackCoords(dest) || [22.5726, 88.3639];
           lat = fallback[0]; lon = fallback[1];
         }
         return { name, time, lat, lon };
@@ -838,7 +905,7 @@ async function renderAIRouteMap(dayNum) {
   }
 
   const coords = stops.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon)).map(s => [s.lat, s.lon]);
-  const center = coords[0] || lookupFallbackCoords(dest) || [17.385, 78.4867];
+  const center = coords[0] || lookupFallbackCoords(dest) || [22.5726, 88.3639];
   const map = ensureMap('aiRoute', 'aiRouteMap', center, 13);
   if (!map) return;
 
@@ -857,6 +924,7 @@ async function renderAIRouteMap(dayNum) {
 }
 
 const CITY_COORDS_FALLBACK = {
+  'kolkata': [22.5726, 88.3639], 'calcutta': [22.5726, 88.3639],
   'hyderabad': [17.385, 78.4867], 'chennai': [13.0827, 80.2707], 'bengaluru': [12.9716, 77.5946],
   'bangalore': [12.9716, 77.5946], 'mumbai': [19.076, 72.8777], 'vijayawada': [16.5062, 80.648],
   'visakhapatnam': [17.6868, 83.2185], 'vizag': [17.6868, 83.2185], 'goa': [15.2993, 74.124]
@@ -981,7 +1049,7 @@ function renderPopularFallbackInExplore(city, cat = '') {
     return;
   }
 
-  const coords = CITY_COORDS_FALLBACK[key] || [17.385, 78.4867];
+  const coords = CITY_COORDS_FALLBACK[key] || [22.5726, 88.3639];
   const entries = cat && db[cat] ? [[cat, db[cat]]] : Object.entries(db);
   const places = [];
   entries.forEach(([cName, names]) => {
@@ -1035,9 +1103,8 @@ function openExploreCategory(cat, button) {
 }
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
-   Updated: Source/Dest-Only Autocomplete, Single SpotFinder
-            Day Trigger, No-Duplicate Day Additions, Metro Filter,
-            Live Previews, Spot/Hotel Replace & Supabase Save
+   Updated: Fixed Hotel Add/Replace Click Bug (No Broken Quotes),
+            Source/Dest-Only Autocomplete, Live Previews
 ========================================================= */
 
 const dayPickerState = {};
@@ -1560,17 +1627,35 @@ async function searchPlacesAround(query, categories, limit = 20) {
 function replaceSelectedHotel(hotelName) {
   const cleanName = String(hotelName || '').trim();
   if (!cleanName) return;
-  if ($('selectedHotelName')) $('selectedHotelName').value = cleanName;
+  const hotelInput = $('selectedHotelName');
+  if (hotelInput) hotelInput.value = cleanName;
   if (aiPlanState) aiPlanState.hotelName = cleanName;
   const labelEl = $('selectedHotelLabel') || $('hotelNameDisplay');
   if (labelEl) labelEl.textContent = cleanName;
   updateAmountPreviews();
 }
 
+function selectHotelFromPool(index, button, bucket = 'stay') {
+  const pool = geoState.places[bucket]?.length ? geoState.places[bucket] : (geoState.places.stay || geoState.places.arrival || []);
+  const hotel = pool[index];
+  if (!hotel) return;
+  replaceSelectedHotel(hotel.name);
+  // Reset other hotel buttons so user can replace again anytime
+  document.querySelectorAll('.select-hotel-btn').forEach(btn => {
+    btn.textContent = '+ Select Hotel (Replace)';
+    btn.disabled = false;
+  });
+  if (button) {
+    button.textContent = 'Selected ✓';
+    button.disabled = true;
+  }
+}
+
 function renderPlaceCards(targetId, places, kind) {
   const target = $(targetId);
   if (!target) return;
   if (!places.length) { target.innerHTML = '<p class="hint">No matching places found.</p>'; return; }
+  const bucket = targetId === 'arrivalResults' ? 'arrival' : (kind === 'stay' ? 'stay' : 'trip');
   target.innerHTML = places.slice(0, 12).map((p, i) => `
     <article class="map-place">
       <strong>${i + 1}. ${esc(p.name)}</strong>
@@ -1578,7 +1663,7 @@ function renderPlaceCards(targetId, places, kind) {
       ${kind === 'trip'
         ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this,'trip')">+ Add to Card</button></div>`
         : (kind === 'stay'
-          ? `<div class="day-choice"><button type="button" onclick="replaceSelectedHotel(${JSON.stringify(p.name)});this.textContent='Selected ✓';this.disabled=true;">+ Add Hotel (Replace)</button></div>`
+          ? `<div class="day-choice"><button type="button" class="select-hotel-btn" onclick="selectHotelFromPool(${i},this,'${bucket}')">+ Select Hotel (Replace)</button></div>`
           : '')}
     </article>`
   ).join('');
@@ -1756,6 +1841,9 @@ function damtourRestoreTrip(data) {
     const el = $(id);
     if (el) el.value = value == null ? '' : String(value);
   });
+  if ($('selectedHotelLabel') && $('selectedHotelName')?.value) {
+    $('selectedHotelLabel').textContent = $('selectedHotelName').value;
+  }
   itineraryGenerated = true;
   triggerGenerationBlur();
   syncGeneratedSectionsVisibility();
