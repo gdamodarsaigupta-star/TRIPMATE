@@ -1,8 +1,9 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
    Updated: Kolkata + Mumbai Spots & Exact Coords,
-            Cross-City Filter, Priority-Only Categories,
-            Clean Spot Names (No Day 2.2 IDs)
+            Cross-City Filter, Soft-Priority Categories,
+            Popular-First Balance, No Duplicates,
+            India-Wide Distance & Transport Availability
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -26,6 +27,15 @@ function hasAmusement(c) {
 
 function hasMetroCity(c) {
   return /hyderabad|bengaluru|bangalore|chennai|delhi|ncr|mumbai|kolkata|pune|jaipur|kochi|nagpur|ahmedabad|lucknow/i.test(c);
+}
+
+function hasAirportCity(c) {
+  return /hyderabad|bengaluru|bangalore|chennai|mumbai|kolkata|delhi|new delhi|goa|kochi|pune|jaipur|visakhapatnam|vizag|vijayawada|ahmedabad|lucknow|tirupati|madurai|coimbatore|mangaluru|mangalore|bhubaneswar|guwahati|indore|nagpur|varanasi|amritsar/i.test(c);
+}
+
+function hasRailwayStationCity(c) {
+  // Towns without a direct major railhead (e.g., Jangareddygudem) should not show direct train availability
+  return !/\bjangareddygudem\b/i.test(String(c || ''));
 }
 
 function categoriesFor(c) {
@@ -92,30 +102,59 @@ function isWrongCitySpot(spotName, destCity) {
   return false;
 }
 
+function getCategoryQuotaForDays(days) {
+  const d = Math.max(1, Number(days) || 1);
+  if (d <= 2) return 1;
+  if (d <= 4) return 2;
+  return 3;
+}
+
+function pickBalancedCategoryForSlot(dest, dayNum, slotIdx, preferredCats, catUsageCount, maxPerCat) {
+  const allowed = categoriesFor(dest || '');
+  const slots = ['Morning', 'Afternoon', 'Evening'];
+  const preferredOrder = (preferredCats || []).filter(c => allowed.includes(c));
+
+  // Soft-priority balance: prefer user categories lightly while keeping popular landmarks first
+  if (preferredOrder.length && (dayNum === 1 && slotIdx === 0 || (dayNum + slotIdx) % 2 === 0)) {
+    for (const c of preferredOrder) {
+      if ((catUsageCount[c] || 0) < maxPerCat) return c;
+    }
+  }
+
+  const popularPool = ['Historical Places', 'Temples', 'Nature & Waterfalls', 'Parks', 'Malls', ...allowed];
+  for (const c of popularPool) {
+    if (allowed.includes(c) && (catUsageCount[c] || 0) < maxPerCat) return c;
+  }
+
+  return allowed[slotIdx % allowed.length] || slots[slotIdx] || 'Historical Places';
+}
+
 function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
   const baseCoords = lookupFallbackCoords(dest) || [22.5726, 88.3639];
   const allowedCats = categoriesFor(dest || '');
   const allowedSet = new Set(allowedCats);
   const usedNames = new Set();
+  const catUsageCount = {};
+  const maxPerCat = Math.max(getCategoryQuotaForDays(rawPlans.length), Math.ceil((rawPlans.length * 3) / Math.max(1, allowedCats.length)));
   const slots = ['Morning', 'Afternoon', 'Evening'];
 
   return rawPlans.map((dp, dIdx) => {
     const dayNum = dp.day || (dIdx + 1);
     const stops = [];
 
-    (dp.stops || []).forEach((st, sIdx) => {
+    (dp.stops || []).slice(0, 3).forEach((st, sIdx) => {
       let rawName = String(st?.name || '').trim();
       if (!rawName) return;
 
-      let cat = allowedSet.has(st.category)
-        ? st.category
-        : (preferredCats[(dIdx + sIdx) % Math.max(1, preferredCats.length)] || allowedCats[sIdx % allowedCats.length] || 'Historical Places');
+      let cat = allowedSet.has(st.category) ? st.category : pickBalancedCategoryForSlot(dest, dayNum, sIdx, preferredCats, catUsageCount, maxPerCat);
 
       if (isWrongCitySpot(rawName, dest) || usedNames.has(rawName.toLowerCase())) {
         rawName = getUniqueCategorySpotName(dest, cat, dayNum, sIdx, usedNames);
       } else {
         usedNames.add(rawName.toLowerCase());
       }
+
+      catUsageCount[cat] = (catUsageCount[cat] || 0) + 1;
 
       const exactCoords = lookupSpotExactCoords(rawName, dest);
       const angle = (dayNum * 3 + sIdx) * 0.75;
@@ -150,15 +189,15 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   const beachAllowed = isCoastal(dest);
 
   const prefLine = hasUserCats
-    ? `User taste priorities (soft preferences ONLY — do NOT repeat the same category every day and do NOT force all categories daily; give Gemini full freedom to blend top-rated famous landmarks in ${dest}): ${safeCats.join(', ')}.`
-    : `Categories: User did NOT restrict categories. Pick the best, highest-rated famous landmarks in ${dest} with variety.`;
+    ? `Secondary soft preferences ONLY (casual/optional flavor, NOT main priority): ${safeCats.join(', ')}. Prioritize the most famous, popular Indian traveler landmarks in ${dest} first, balanced across days without repeating the same category every day.`
+    : `Prioritize the most famous, popular landmarks in ${dest} that majority Indian travelers visit across ${days} days, with natural variety and zero duplicates.`;
 
   const prompt = `Create a practical ${days}-day trip itinerary strictly inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 ${prefLine}
 Rules:
 - Every stop MUST be a top, famous landmark strictly inside ${dest} (never include landmarks from other cities).
 - Order each day's stops in a smooth, logical geographic sequence (avoid jumping far south then far west).
-- Allow natural variety (even 2 historical or popular stops in a day is fine if geographically sensible).
+- Balance stops naturally (historical/temples/nature/parks/malls; avoid dumping one category every single day).
 - NO duplicate places across the entire trip.
 - Beach stops allowed: ${beachAllowed ? 'yes' : 'NO (never include beaches)'}.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO (never suggest Metro)'}.
@@ -208,6 +247,7 @@ const INDIA_CITY_SUGGESTIONS = [
   { name: 'Chennai', formatted: 'Chennai, Tamil Nadu, India', lat: 13.0827, lon: 80.2707 },
   { name: 'Visakhapatnam', formatted: 'Visakhapatnam, Andhra Pradesh, India', lat: 17.6868, lon: 83.2185 },
   { name: 'Vijayawada', formatted: 'Vijayawada, Andhra Pradesh, India', lat: 16.5062, lon: 80.648 },
+  { name: 'Eluru', formatted: 'Eluru, Andhra Pradesh, India', lat: 16.7107, lon: 81.0952 },
   { name: 'Goa', formatted: 'Goa, India', lat: 15.2993, lon: 74.124 },
   { name: 'Pune', formatted: 'Pune, Maharashtra, India', lat: 18.5204, lon: 73.8567 },
   { name: 'New Delhi', formatted: 'New Delhi, Delhi, India', lat: 28.6139, lon: 77.209 },
@@ -321,47 +361,12 @@ const categoryData = {
 
 const CITY_ATTRACTIONS_DB = {
   kolkata: {
-    "Historical Places": [
-      "Victoria Memorial",
-      "Howrah Bridge",
-      "Indian Museum",
-      "House of Raja Subodh Chandra Basu Mallik",
-      "Prinsep Ghat",
-      "Marble Palace"
-    ],
-    "Temples": [
-      "Dakshineswar Kali Temple",
-      "Kalighat Kali Temple",
-      "Belur Math",
-      "Birla Mandir Kolkata",
-      "St. Paul's Cathedral"
-    ],
-    "Malls": [
-      "Quest Mall",
-      "South City Mall",
-      "Acropolis Mall",
-      "Mani Square",
-      "City Centre Salt Lake"
-    ],
-    "Parks": [
-      "Eco Park",
-      "Alipore Zoological Garden",
-      "Maidan Kolkata",
-      "Millennium Park",
-      "Rabindra Sarobar Lake"
-    ],
-    "Nature & Waterfalls": [
-      "Eco Park Lakefront",
-      "Prinsep Ghat Riverfront",
-      "Acharya Jagadish Chandra Bose Botanical Garden",
-      "East Kolkata Wetlands"
-    ],
-    "Amusement & Water Parks": [
-      "Nicco Park",
-      "Aquatica Water Park",
-      "Science City Kolkata",
-      "Snow Park Axis Mall"
-    ]
+    "Historical Places": ["Victoria Memorial", "Howrah Bridge", "Indian Museum", "House of Raja Subodh Chandra Basu Mallik", "Prinsep Ghat", "Marble Palace"],
+    "Temples": ["Dakshineswar Kali Temple", "Kalighat Kali Temple", "Belur Math", "Birla Mandir Kolkata", "St. Paul's Cathedral"],
+    "Malls": ["Quest Mall", "South City Mall", "Acropolis Mall", "Mani Square", "City Centre Salt Lake"],
+    "Parks": ["Eco Park", "Alipore Zoological Garden", "Maidan Kolkata", "Millennium Park", "Rabindra Sarobar Lake"],
+    "Nature & Waterfalls": ["Eco Park Lakefront", "Prinsep Ghat Riverfront", "Acharya Jagadish Chandra Bose Botanical Garden", "East Kolkata Wetlands"],
+    "Amusement & Water Parks": ["Nicco Park", "Aquatica Water Park", "Science City Kolkata", "Snow Park Axis Mall"]
   },
   mumbai: {
     "Historical Places": ["Gateway of India", "Chhatrapati Shivaji Maharaj Terminus", "Elephanta Caves", "Chhatrapati Shivaji Maharaj Vastu Sangrahalaya", "Haji Ali Dargah"],
@@ -422,41 +427,18 @@ const CITY_ATTRACTIONS_DB = {
 };
 
 const SPOT_COORDS_DB = {
-  "victoria memorial": [22.5448, 88.3426],
-  "howrah bridge": [22.5851, 88.3468],
-  "indian museum": [22.5579, 88.3511],
-  "dakshineswar kali temple": [22.6548, 88.3575],
-  "kalighat kali temple": [22.5204, 88.3420],
-  "belur math": [22.6326, 88.3563],
-  "quest mall": [22.5393, 88.3658],
-  "eco park": [22.6134, 88.4648],
-  "alipore zoological garden": [22.5364, 88.3321],
-  "prinsep ghat": [22.5553, 88.3316],
-  "house of raja subodh chandra basu mallik": [22.5675, 88.3570],
-  "science city kolkata": [22.5393, 88.3958],
-  "nicco park": [22.5715, 88.4220],
-  "birla mandir kolkata": [22.5305, 88.3638],
-  "south city mall": [22.5015, 88.3618],
-  "gateway of india": [18.922, 72.8347],
-  "marine drive": [18.943, 72.8235],
-  "siddhivinayak temple": [19.0176, 72.8305],
-  "mahalakshmi temple mumbai": [18.9771, 72.8065],
-  "juhu beach": [19.0988, 72.8264],
-  "phoenix palladium": [18.9946, 72.8245],
-  "phoenix marketcity kurla": [19.0865, 72.8888],
-  "inorbit mall malad": [19.1731, 72.8364],
-  "sanjay gandhi national park": [19.2147, 72.9106],
-  "hanging gardens mumbai": [18.9569, 72.805],
-  "haji ali dargah": [18.9827, 72.8089],
-  "chhatrapati shivaji maharaj terminus": [18.9398, 72.8355],
-  "elephanta caves": [18.9633, 72.9315],
-  "marina beach": [13.05, 80.2824],
-  "charminar": [17.3616, 78.4747],
-  "golconda fort": [17.3833, 78.4011],
-  "rk beach": [17.7143, 83.3236],
-  "kanaka durga temple": [16.5152, 80.6059],
-  "bangalore palace": [12.9988, 77.5921],
-  "baga beach": [15.5553, 73.7517]
+  "victoria memorial": [22.5448, 88.3426], "howrah bridge": [22.5851, 88.3468], "indian museum": [22.5579, 88.3511],
+  "dakshineswar kali temple": [22.6548, 88.3575], "kalighat kali temple": [22.5204, 88.3420], "belur math": [22.6326, 88.3563],
+  "quest mall": [22.5393, 88.3658], "eco park": [22.6134, 88.4648], "alipore zoological garden": [22.5364, 88.3321],
+  "prinsep ghat": [22.5553, 88.3316], "house of raja subodh chandra basu mallik": [22.5675, 88.3570],
+  "science city kolkata": [22.5393, 88.3958], "nicco park": [22.5715, 88.4220], "birla mandir kolkata": [22.5305, 88.3638],
+  "south city mall": [22.5015, 88.3618], "gateway of india": [18.922, 72.8347], "marine drive": [18.943, 72.8235],
+  "siddhivinayak temple": [19.0176, 72.8305], "mahalakshmi temple mumbai": [18.9771, 72.8065], "juhu beach": [19.0988, 72.8264],
+  "phoenix palladium": [18.9946, 72.8245], "phoenix marketcity kurla": [19.0865, 72.8888], "inorbit mall malad": [19.1731, 72.8364],
+  "sanjay gandhi national park": [19.2147, 72.9106], "hanging gardens mumbai": [18.9569, 72.805], "haji ali dargah": [18.9827, 72.8089],
+  "chhatrapati shivaji maharaj terminus": [18.9398, 72.8355], "elephanta caves": [18.9633, 72.9315], "marina beach": [13.05, 80.2824],
+  "charminar": [17.3616, 78.4747], "golconda fort": [17.3833, 78.4011], "rk beach": [17.7143, 83.3236],
+  "kanaka durga temple": [16.5152, 80.6059], "bangalore palace": [12.9988, 77.5921], "baga beach": [15.5553, 73.7517]
 };
 
 const spotGeocodeCache = {};
@@ -520,7 +502,6 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
       }
     }
   }
-  // Try any other unused spot in the same city before using a generic label
   const cityAll = Object.values(CITY_ATTRACTIONS_DB[key] || {}).flat();
   for (const candidate of cityAll) {
     if (!usedSpotsSet.has(candidate.toLowerCase())) {
@@ -528,7 +509,7 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
       return candidate;
     }
   }
-  const fallback = `${city} ${cat}`;
+  const fallback = `${city} ${cat} ${dayNum}.${slotIdx + 1}`;
   usedSpotsSet.add(fallback.toLowerCase());
   return fallback;
 }
@@ -739,11 +720,14 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const dayPlans = [];
   const usedSpots = new Set();
+  const catUsageCount = {};
+  const maxPerCat = Math.max(getCategoryQuotaForDays(days), Math.ceil((days * 3) / Math.max(1, safeCats.length)));
 
   for (let d = 1; d <= days; d++) {
     const rawStops = [];
     for (let s = 0; s < 3; s++) {
-      const cat = safeCats[(d + s - 1) % safeCats.length] || 'Historical Places';
+      const cat = pickBalancedCategoryForSlot(dest, d, s, safeCats, catUsageCount, maxPerCat);
+      catUsageCount[cat] = (catUsageCount[cat] || 0) + 1;
       const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
       const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
       const exactCoords = lookupSpotExactCoords(stopName, dest);
@@ -768,6 +752,17 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
 
 function getStayDaysCount() {
   return Math.max(1, tripDaysCount());
+}
+
+function pickAvailableMode(preferredMode, source, dest, distKm) {
+  const m = String(preferredMode || '').toLowerCase();
+  if (m.includes('flight') && !(hasAirportCity(source) && hasAirportCity(dest) && distKm >= 350)) {
+    return hasRailwayStationCity(source) && hasRailwayStationCity(dest) ? 'Train' : 'Bus';
+  }
+  if (m.includes('train') && !(hasRailwayStationCity(source) && hasRailwayStationCity(dest))) {
+    return 'Bus';
+  }
+  return preferredMode || 'Train';
 }
 
 async function generateAITripPlan(silent = false) {
@@ -802,8 +797,10 @@ async function generateAITripPlan(silent = false) {
   const distKm = (c1 && c2) ? Math.max(25, haversineKm(c1[0], c1[1], c2[0], c2[1])) : (estimatedDistanceKm || 220);
   estimatedDistanceKm = distKm;
 
-  const outboundPerPerson = calculateSlabFarePerPerson(safeValue('mode'), distKm);
-  const returnPerPerson = calculateSlabFarePerPerson(safeValue('returnMode'), distKm);
+  const effectiveOutboundMode = pickAvailableMode(safeValue('mode'), source, dest, distKm);
+  const effectiveReturnMode = pickAvailableMode(safeValue('returnMode'), dest, source, distKm);
+  const outboundPerPerson = calculateSlabFarePerPerson(effectiveOutboundMode, distKm);
+  const returnPerPerson = calculateSlabFarePerPerson(effectiveReturnMode, distKm);
   const stayDays = getStayDaysCount();
   const rooms = Math.max(1, Math.ceil(pax / 2));
   const hotelName = `${dest} Comfort Stay (${stayDays} Day${stayDays > 1 ? 's' : ''})`;
@@ -927,6 +924,7 @@ const CITY_COORDS_FALLBACK = {
   'kolkata': [22.5726, 88.3639], 'calcutta': [22.5726, 88.3639],
   'hyderabad': [17.385, 78.4867], 'chennai': [13.0827, 80.2707], 'bengaluru': [12.9716, 77.5946],
   'bangalore': [12.9716, 77.5946], 'mumbai': [19.076, 72.8777], 'vijayawada': [16.5062, 80.648],
+  'eluru': [16.7107, 81.0952], 'jangareddygudem': [17.1167, 81.2833],
   'visakhapatnam': [17.6868, 83.2185], 'vizag': [17.6868, 83.2185], 'goa': [15.2993, 74.124]
 };
 
@@ -1104,7 +1102,8 @@ function openExploreCategory(cat, button) {
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    Updated: Fixed Hotel Add/Replace Click Bug (No Broken Quotes),
-            Source/Dest-Only Autocomplete, Live Previews
+            Source/Dest-Only Autocomplete, Live Previews,
+            Duplicate Guard & Category-Aware Card Metadata
 ========================================================= */
 
 const dayPickerState = {};
@@ -1302,6 +1301,7 @@ function addSelectedLocationToDay(day, item) {
   const exactCoords = lookupSpotExactCoords(name, city);
   appendSavedPlace(day, {
     name,
+    category: item?.category || '',
     lat: Number.isFinite(item.lat) ? item.lat : (exactCoords ? exactCoords[0] : null),
     lon: Number.isFinite(item.lon) ? item.lon : (exactCoords ? exactCoords[1] : null),
     formatted: item.formatted || city,
@@ -1345,6 +1345,7 @@ function appendSavedPlace(day, place, time) {
 
   card.className = 'saved-place';
   card.dataset.name = name;
+  card.dataset.category = place.category || '';
   card.dataset.time = time || 'Morning';
   card.dataset.lat = resolvedLat;
   card.dataset.lon = resolvedLon;
@@ -1640,7 +1641,6 @@ function selectHotelFromPool(index, button, bucket = 'stay') {
   const hotel = pool[index];
   if (!hotel) return;
   replaceSelectedHotel(hotel.name);
-  // Reset other hotel buttons so user can replace again anytime
   document.querySelectorAll('.select-hotel-btn').forEach(btn => {
     btn.textContent = '+ Select Hotel (Replace)';
     btn.disabled = false;
@@ -1751,6 +1751,10 @@ async function searchGeneralPlaces(city, category, label) {
 function addGeneralExplorePlace(index, button) {
   const place = geoState.places.general[index];
   if (!place) return;
+  if (getUsedItineraryNames().has(String(place.name || '').trim().toLowerCase())) {
+    alert('This place is already added to your itinerary.');
+    return;
+  }
   itineraryGenerated = true;
   syncGeneratedSectionsVisibility();
   if (!$('day-list-1')) { delete $('dayExplore')?.dataset.renderedDays; renderDayExplore(); }
@@ -1821,6 +1825,7 @@ function damtourCollectTrip() {
     const day = Number(list.id.replace('day-list-', ''));
     const places = Array.from(list.querySelectorAll('.saved-place')).map(card => ({
       name: card.dataset.name || '',
+      category: card.dataset.category || '',
       time: card.dataset.time || 'Morning',
       lat: card.dataset.lat || '',
       lon: card.dataset.lon || '',
@@ -1855,7 +1860,7 @@ function damtourRestoreTrip(data) {
     (dayData.places || []).forEach(saved => {
       const opened = Boolean(saved.transitOpen);
       appendSavedPlace(day, {
-        name: saved.name, lat: saved.lat || null, lon: saved.lon || null,
+        name: saved.name, category: saved.category || '', lat: saved.lat || null, lon: saved.lon || null,
         foodPerPerson: saved.foodAmount ?? '', localTravelTotal: saved.localAmount ?? 100,
         showTransitByDefault: opened, travelAdded: opened
       }, saved.time || 'Morning');
