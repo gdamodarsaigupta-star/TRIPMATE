@@ -3,13 +3,14 @@
    Updated: Kolkata + Mumbai Spots & Exact Coords,
             Cross-City Filter, Soft-Priority Categories,
             Popular-First Balance, No Duplicates,
-            India-Wide Distance & Transport Availability
+            Clean Location Names & Safe Route Fallback
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
 const DAMTOUR_SUPABASE_URL = "https://uvadifidwasijjrgljpv.supabase.co";
 const DAMTOUR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pFinzW6alfE7hu0_T3q-jg_Jq3iGbcn";
 const MAPBOX_PROXY_ENDPOINT = "/api/mapbox-suggest";
+const MAPBOX_ROUTE_ENDPOINT = "/api/mapbox-route";
 
 let lastMapboxError = "";
 
@@ -34,7 +35,6 @@ function hasAirportCity(c) {
 }
 
 function hasRailwayStationCity(c) {
-  // Towns without a direct major railhead (e.g., Jangareddygudem) should not show direct train availability
   return !/\bjangareddygudem\b/i.test(String(c || ''));
 }
 
@@ -102,6 +102,10 @@ function isWrongCitySpot(spotName, destCity) {
   return false;
 }
 
+function isNumberedPlaceholderName(name) {
+  return /^\s*\d+(\.\d+)?(\s|$)/.test(String(name || ''));
+}
+
 function getCategoryQuotaForDays(days) {
   const d = Math.max(1, Number(days) || 1);
   if (d <= 2) return 1;
@@ -114,7 +118,6 @@ function pickBalancedCategoryForSlot(dest, dayNum, slotIdx, preferredCats, catUs
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const preferredOrder = (preferredCats || []).filter(c => allowed.includes(c));
 
-  // Soft-priority balance: prefer user categories lightly while keeping popular landmarks first
   if (preferredOrder.length && (dayNum === 1 && slotIdx === 0 || (dayNum + slotIdx) % 2 === 0)) {
     for (const c of preferredOrder) {
       if ((catUsageCount[c] || 0) < maxPerCat) return c;
@@ -144,11 +147,11 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
 
     (dp.stops || []).slice(0, 3).forEach((st, sIdx) => {
       let rawName = String(st?.name || '').trim();
-      if (!rawName) return;
+      const cat = allowedSet.has(st.category)
+        ? st.category
+        : pickBalancedCategoryForSlot(dest, dayNum, sIdx, preferredCats, catUsageCount, maxPerCat);
 
-      let cat = allowedSet.has(st.category) ? st.category : pickBalancedCategoryForSlot(dest, dayNum, sIdx, preferredCats, catUsageCount, maxPerCat);
-
-      if (isWrongCitySpot(rawName, dest) || usedNames.has(rawName.toLowerCase())) {
+      if (!rawName || isNumberedPlaceholderName(rawName) || isWrongCitySpot(rawName, dest) || usedNames.has(rawName.toLowerCase())) {
         rawName = getUniqueCategorySpotName(dest, cat, dayNum, sIdx, usedNames);
       } else {
         usedNames.add(rawName.toLowerCase());
@@ -189,35 +192,26 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   const beachAllowed = isCoastal(dest);
 
   const prefLine = hasUserCats
-    ? `Secondary soft preferences ONLY (casual/optional flavor, NOT main priority): ${safeCats.join(', ')}. Prioritize the most famous, popular Indian traveler landmarks in ${dest} first, balanced across days without repeating the same category every day.`
-    : `Prioritize the most famous, popular landmarks in ${dest} that majority Indian travelers visit across ${days} days, with natural variety and zero duplicates.`;
+    ? `Secondary soft preferences ONLY: ${safeCats.join(', ')}. Prioritize the most famous landmarks in ${dest} first.`
+    : `Prioritize the most famous, popular landmarks in ${dest} across ${days} days, with zero duplicates.`;
 
   const prompt = `Create a practical ${days}-day trip itinerary strictly inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 ${prefLine}
 Rules:
-- Every stop MUST be a top, famous landmark strictly inside ${dest} (never include landmarks from other cities).
-- Order each day's stops in a smooth, logical geographic sequence (avoid jumping far south then far west).
-- Balance stops naturally (historical/temples/nature/parks/malls; avoid dumping one category every single day).
+- Every stop MUST be a real, named landmark inside ${dest}. NEVER use numbers like "1.2", "Stop 1", or generic codes.
+- Order each day's stops geographically.
 - NO duplicate places across the entire trip.
-- Beach stops allowed: ${beachAllowed ? 'yes' : 'NO (never include beaches)'}.
-- Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO (never suggest Metro)'}.
-Return ONLY valid JSON (no markdown, no backticks) in this exact format:
+- Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
+- Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
+Return ONLY valid JSON:
 [
   {
     "day": 1,
     "stops": [
-      {
-        "name": "Exact Place Name",
-        "category": "Category",
-        "time": "Morning",
-        "entryPerPerson": 100,
-        "foodPerPerson": 150,
-        "localTravelTotal": 120
-      }
+      { "name": "Exact Place Name", "category": "Category", "time": "Morning", "entryPerPerson": 100, "foodPerPerson": 150, "localTravelTotal": 120 }
     ]
   }
-]
-Provide 3 stops per day (Morning, Afternoon, Evening).`;
+]`;
 
   const res = await fetch('/api/generate', {
     method: 'POST',
@@ -267,11 +261,7 @@ async function fetchCitySuggestions(query) {
     c.name.toLowerCase().includes(qLower) || c.formatted.toLowerCase().includes(qLower)
   );
 
-  const params = new URLSearchParams({
-    q,
-    types: 'place,locality',
-    country: 'IN'
-  });
+  const params = new URLSearchParams({ q, types: 'place,locality', country: 'IN' });
 
   try {
     const res = await fetch(`${MAPBOX_PROXY_ENDPOINT}?${params.toString()}`);
@@ -284,25 +274,12 @@ async function fetchCitySuggestions(query) {
       : (data?.suggestions || data?.features || data?.results || data?.data || []);
 
     const mapped = (Array.isArray(rawItems) ? rawItems : []).map(item => {
-      const placeTypes = item.place_type || item.properties?.place_type || [];
-      if (Array.isArray(placeTypes) && placeTypes.length) {
-        const allowed = placeTypes.some(t => ['place', 'locality', 'district', 'region'].includes(String(t).toLowerCase()));
-        if (!allowed) return null;
-      }
       const center = item.center || item.geometry?.coordinates;
-      if (item.place_name || Array.isArray(center)) {
-        return {
-          name: item.text || item.name || item.place_name?.split(',')[0] || q,
-          formatted: item.place_name || item.formatted || q,
-          lat: Number(center?.[1] ?? item.lat),
-          lon: Number(center?.[0] ?? item.lon)
-        };
-      }
       return {
-        name: item.name || item.text || item.formatted?.split(',')[0] || q,
-        formatted: item.formatted || item.name || q,
-        lat: Number(item.lat),
-        lon: Number(item.lon)
+        name: item.text || item.name || item.place_name?.split(',')[0] || q,
+        formatted: item.place_name || item.formatted || q,
+        lat: Number(center?.[1] ?? item.lat),
+        lon: Number(center?.[0] ?? item.lon)
       };
     }).filter(x => x && x.name);
 
@@ -319,7 +296,18 @@ async function fetchMapboxSuggestions(query, cityContext = '', options = {}) {
 
 async function fetchMapboxRouteCoords(pointsLatLon) {
   if (!Array.isArray(pointsLatLon) || pointsLatLon.length < 2) return null;
-  return null;
+  try {
+    const coordsParam = pointsLatLon.map(([lat, lon]) => `${lon},${lat}`).join(';');
+    const res = await fetch(`${MAPBOX_ROUTE_ENDPOINT}?coords=${encodeURIComponent(coordsParam)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (Array.isArray(data?.coordsLatLon) && data.coordsLatLon.length >= 2) {
+      return data.coordsLatLon;
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
 }
 
 const $ = id => document.getElementById(id);
@@ -361,19 +349,19 @@ const categoryData = {
 
 const CITY_ATTRACTIONS_DB = {
   kolkata: {
-    "Historical Places": ["Victoria Memorial", "Howrah Bridge", "Indian Museum", "House of Raja Subodh Chandra Basu Mallik", "Prinsep Ghat", "Marble Palace"],
+    "Historical Places": ["Victoria Memorial", "Howrah Bridge", "Indian Museum", "Prinsep Ghat", "Marble Palace"],
     "Temples": ["Dakshineswar Kali Temple", "Kalighat Kali Temple", "Belur Math", "Birla Mandir Kolkata", "St. Paul's Cathedral"],
     "Malls": ["Quest Mall", "South City Mall", "Acropolis Mall", "Mani Square", "City Centre Salt Lake"],
     "Parks": ["Eco Park", "Alipore Zoological Garden", "Maidan Kolkata", "Millennium Park", "Rabindra Sarobar Lake"],
-    "Nature & Waterfalls": ["Eco Park Lakefront", "Prinsep Ghat Riverfront", "Acharya Jagadish Chandra Bose Botanical Garden", "East Kolkata Wetlands"],
+    "Nature & Waterfalls": ["Eco Park Lakefront", "Prinsep Ghat Riverfront", "Acharya Jagadish Chandra Bose Botanical Garden"],
     "Amusement & Water Parks": ["Nicco Park", "Aquatica Water Park", "Science City Kolkata", "Snow Park Axis Mall"]
   },
   mumbai: {
-    "Historical Places": ["Gateway of India", "Chhatrapati Shivaji Maharaj Terminus", "Elephanta Caves", "Chhatrapati Shivaji Maharaj Vastu Sangrahalaya", "Haji Ali Dargah"],
+    "Historical Places": ["Gateway of India", "Chhatrapati Shivaji Maharaj Terminus", "Elephanta Caves", "Haji Ali Dargah"],
     "Temples": ["Siddhivinayak Temple", "Mahalakshmi Temple Mumbai", "Babulnath Temple", "Mumba Devi Temple", "ISKCON Temple Juhu"],
     "Beaches": ["Marine Drive", "Juhu Beach", "Girgaon Chowpatty", "Versova Beach", "Aksa Beach"],
-    "Malls": ["Phoenix Palladium", "Phoenix Marketcity Kurla", "Inorbit Mall Malad", "R City Mall Ghatkopar", "Infiniti Mall Andheri"],
-    "Parks": ["Sanjay Gandhi National Park", "Hanging Gardens Mumbai", "Kamala Nehru Park", "Shivaji Park", "Jijamata Udyaan"],
+    "Malls": ["Phoenix Palladium", "Phoenix Marketcity Kurla", "Inorbit Mall Malad", "R City Mall Ghatkopar"],
+    "Parks": ["Sanjay Gandhi National Park", "Hanging Gardens Mumbai", "Kamala Nehru Park", "Shivaji Park"],
     "Nature & Waterfalls": ["Powai Lake", "Kanheri Caves Trail", "Bandra-Worli Sea Link View", "Yeoor Hills"],
     "Amusement & Water Parks": ["Imagicaa Theme Park", "EsselWorld", "Water Kingdom", "Snow World Kurla"]
   },
@@ -382,14 +370,14 @@ const CITY_ATTRACTIONS_DB = {
     "Malls": ["AMB Cinemas Mall", "Sarath City Capital Mall", "Inorbit Mall Cyberabad", "GVK One Mall", "Nexus Hyderabad Mall"],
     "Parks": ["KBR National Park", "Indira Park", "Lumbini Park", "Sanjeevaiah Park", "NTR Gardens"],
     "Temples": ["Birla Mandir", "Sanghi Temple", "Chilkur Balaji Temple", "Peddamma Temple", "Jagannath Temple Hyderabad"],
-    "Nature & Waterfalls": ["Durgam Cheruvu Cable Bridge & Lake", "Ananthagiri Hills", "Hussain Sagar Lakefront", "Eethapothala View", "Mrugavani National Park"],
+    "Nature & Waterfalls": ["Durgam Cheruvu Cable Bridge & Lake", "Ananthagiri Hills", "Hussain Sagar Lakefront", "Mrugavani National Park"],
     "Amusement & Water Parks": ["Ramoji Film City", "Wonderla Hyderabad", "Snow World", "Jalavihar Water Park", "Wild Waters"]
   },
   visakhapatnam: {
     "Beaches": ["RK Beach", "Rushikonda Beach", "Yarada Beach", "Bheemili Beach", "Tenneti Park Beach"],
-    "Historical Places": ["INS Kurusura Submarine Museum", "Kailasagiri Heritage Zone", "Victory at Sea Memorial", "Thotlakonda Buddhist Complex", "Ross Hill Church"],
+    "Historical Places": ["INS Kurusura Submarine Museum", "Kailasagiri Heritage Zone", "Victory at Sea Memorial", "Thotlakonda Buddhist Complex"],
     "Malls": ["CM Central Mall", "CMR Shopping Mall Dwaraka", "Varun Beach Mall", "Vizag Central"],
-    "Parks": ["Kailasagiri Park", "Tenneti Park", "Indira Gandhi Zoological Park", "VMRDA Central Park", "Mudasarlova Park"],
+    "Parks": ["Kailasagiri Park", "Tenneti Park", "Indira Gandhi Zoological Park", "VMRDA Central Park"],
     "Temples": ["Simhachalam Temple", "Kanaka Mahalakshmi Temple", "Sampath Vinayagar Temple", "ISKCON Temple Vizag"],
     "Nature & Waterfalls": ["Dolphin's Nose Viewpoint", "Kambalakonda Wildlife Sanctuary", "Borra Caves", "Katiki Waterfalls", "Araku Valley Viewpoint"]
   },
@@ -403,7 +391,7 @@ const CITY_ATTRACTIONS_DB = {
   bengaluru: {
     "Historical Places": ["Bangalore Palace", "Tipu Sultan's Summer Palace", "Vidhana Soudha", "National Gallery of Modern Art"],
     "Malls": ["Orion Mall", "Phoenix Marketcity", "UB City", "Lulu Mall Bengaluru", "Nexus Shantiniketan"],
-    "Parks": ["Cubbon Park", "Lalbagh Botanical Garden", "Bannerghatta Biological Park", "Jawaharlal Nehru Planetarium Park"],
+    "Parks": ["Cubbon Park", "Lalbagh Botanical Garden", "Bannerghatta Biological Park"],
     "Temples": ["ISKCON Temple Bangalore", "Bull Temple", "Banashankari Temple", "Shiva Temple Old Airport Road"],
     "Nature & Waterfalls": ["Nandi Hills", "Sankey Tank", "Ulsoor Lake", "Chunchi Falls"],
     "Amusement & Water Parks": ["Wonderla Bengaluru", "Snow City", "Fun World"]
@@ -430,15 +418,15 @@ const SPOT_COORDS_DB = {
   "victoria memorial": [22.5448, 88.3426], "howrah bridge": [22.5851, 88.3468], "indian museum": [22.5579, 88.3511],
   "dakshineswar kali temple": [22.6548, 88.3575], "kalighat kali temple": [22.5204, 88.3420], "belur math": [22.6326, 88.3563],
   "quest mall": [22.5393, 88.3658], "eco park": [22.6134, 88.4648], "alipore zoological garden": [22.5364, 88.3321],
-  "prinsep ghat": [22.5553, 88.3316], "house of raja subodh chandra basu mallik": [22.5675, 88.3570],
-  "science city kolkata": [22.5393, 88.3958], "nicco park": [22.5715, 88.4220], "birla mandir kolkata": [22.5305, 88.3638],
-  "south city mall": [22.5015, 88.3618], "gateway of india": [18.922, 72.8347], "marine drive": [18.943, 72.8235],
-  "siddhivinayak temple": [19.0176, 72.8305], "mahalakshmi temple mumbai": [18.9771, 72.8065], "juhu beach": [19.0988, 72.8264],
-  "phoenix palladium": [18.9946, 72.8245], "phoenix marketcity kurla": [19.0865, 72.8888], "inorbit mall malad": [19.1731, 72.8364],
-  "sanjay gandhi national park": [19.2147, 72.9106], "hanging gardens mumbai": [18.9569, 72.805], "haji ali dargah": [18.9827, 72.8089],
-  "chhatrapati shivaji maharaj terminus": [18.9398, 72.8355], "elephanta caves": [18.9633, 72.9315], "marina beach": [13.05, 80.2824],
-  "charminar": [17.3616, 78.4747], "golconda fort": [17.3833, 78.4011], "rk beach": [17.7143, 83.3236],
-  "kanaka durga temple": [16.5152, 80.6059], "bangalore palace": [12.9988, 77.5921], "baga beach": [15.5553, 73.7517]
+  "prinsep ghat": [22.5553, 88.3316], "science city kolkata": [22.5393, 88.3958], "nicco park": [22.5715, 88.4220],
+  "birla mandir kolkata": [22.5305, 88.3638], "south city mall": [22.5015, 88.3618], "gateway of india": [18.922, 72.8347],
+  "marine drive": [18.943, 72.8235], "siddhivinayak temple": [19.0176, 72.8305], "mahalakshmi temple mumbai": [18.9771, 72.8065],
+  "juhu beach": [19.0988, 72.8264], "phoenix palladium": [18.9946, 72.8245], "phoenix marketcity kurla": [19.0865, 72.8888],
+  "inorbit mall malad": [19.1731, 72.8364], "sanjay gandhi national park": [19.2147, 72.9106], "hanging gardens mumbai": [18.9569, 72.805],
+  "haji ali dargah": [18.9827, 72.8089], "chhatrapati shivaji maharaj terminus": [18.9398, 72.8355], "elephanta caves": [18.9633, 72.9315],
+  "marina beach": [13.05, 80.2824], "charminar": [17.3616, 78.4747], "golconda fort": [17.3833, 78.4011],
+  "rk beach": [17.7143, 83.3236], "kanaka durga temple": [16.5152, 80.6059], "bangalore palace": [12.9988, 77.5921],
+  "baga beach": [15.5553, 73.7517]
 };
 
 const spotGeocodeCache = {};
@@ -509,9 +497,21 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
       return candidate;
     }
   }
-  const fallback = `${city} ${cat} ${dayNum}.${slotIdx + 1}`;
-  usedSpotsSet.add(fallback.toLowerCase());
-  return fallback;
+  const cleanCity = String(city || 'City').trim();
+  const labelsByCat = {
+    'Temples': ['Central Temple', 'Heritage Shrine', 'City Mandir'],
+    'Parks': ['Central Park', 'Botanical Garden', 'Lakefront Park'],
+    'Malls': ['City Centre Mall', 'Grand Galleria', 'High Street Plaza'],
+    'Historical Places': ['Heritage Fort', 'Old Town Monument', 'City Museum'],
+    'Nature & Waterfalls': ['Scenic Viewpoint', 'Riverfront Point', 'Eco Reserve'],
+    'Beaches': ['Coastal Promenade', 'Sunset Shore', 'Bay Viewpoint'],
+    'Amusement & Water Parks': ['Adventure Park', 'Fun Zone', 'Water World']
+  };
+  const pool = labelsByCat[cat] || ['Main Square', 'Heritage Zone', 'City Centre'];
+  const baseLabel = pool[(dayNum + slotIdx) % pool.length];
+  const candidate = usedSpotsSet.has(`${baseLabel} ${cleanCity}`.toLowerCase()) ? `${cleanCity} ${baseLabel}` : `${baseLabel} ${cleanCity}`;
+  usedSpotsSet.add(candidate.toLowerCase());
+  return candidate;
 }
 
 function esc(s) {
@@ -874,7 +874,7 @@ function getLiveDayStopsForMap(dayNum) {
     const cards = Array.from(list.querySelectorAll('.saved-place'));
     if (cards.length > 0) {
       return cards.map((card, idx) => {
-        const name = card.dataset.name || `Stop ${idx + 1}`;
+        const name = card.dataset.name || dest || 'Stop';
         const time = card.dataset.time || 'Morning';
         const exact = lookupSpotExactCoords(name, dest);
         let lat = exact ? exact[0] : Number(card.dataset.lat);
@@ -912,8 +912,10 @@ async function renderAIRouteMap(dayNum) {
   });
 
   if (coords.length > 1) {
-    L.polyline(coords, { color: '#1e3a34', weight: 4, dashArray: '6,6' }).addTo(geoState.markers.aiRoute);
-    map.fitBounds(coords, { padding: [28, 28] });
+    const routed = await fetchMapboxRouteCoords(coords);
+    const lineCoords = routed || coords;
+    L.polyline(lineCoords, { color: '#1e3a34', weight: 4, dashArray: routed ? undefined : '6,6' }).addTo(geoState.markers.aiRoute);
+    map.fitBounds(lineCoords, { padding: [28, 28] });
   } else if (coords.length === 1) {
     map.setView(coords[0], 14);
   }
@@ -943,7 +945,7 @@ function lookupFallbackCoords(cityName) {
 async function autoCalculateRouteDistance() {
   const from = safeValue('from').trim(), to = safeValue('to').trim();
   if (!from || !to) return;
-  const routeKey = `${from.toLowerCase()}->${to.toLowerCase()}`;
+  const routeKey = `${from.toLowerCase()}|${to.toLowerCase()}`;
   if (routeKey === lastResolvedRouteKey && estimatedDistanceKm > 0) { updateAmountPreviews(); return; }
   try {
     let c1 = lookupFallbackCoords(from), c2 = lookupFallbackCoords(to);
@@ -1103,7 +1105,7 @@ function openExploreCategory(cat, button) {
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    Updated: Fixed Hotel Add/Replace Click Bug (No Broken Quotes),
             Source/Dest-Only Autocomplete, Live Previews,
-            Duplicate Guard & Category-Aware Card Metadata
+            Duplicate Guard, Geoapify Name Cleanup & RLS Diagnostics
 ========================================================= */
 
 const dayPickerState = {};
@@ -1217,16 +1219,6 @@ function syncGeneratedSectionsVisibility() {
   if (!show && $('spotFinderBox')) $('spotFinderBox').classList.add('hidden');
 }
 
-function getCategoryGeoLookup(cat) {
-  return cat === 'Temples' ? 'religion'
-    : cat === 'Parks' ? 'leisure.park'
-    : cat === 'Malls' ? 'commercial.shopping_mall'
-    : cat === 'Historical Places' ? 'tourism.sights'
-    : cat === 'Nature & Waterfalls' ? 'natural'
-    : cat === 'Beaches' ? 'beach'
-    : 'entertainment';
-}
-
 function getUsedItineraryNames() {
   const set = new Set();
   document.querySelectorAll('#dayExplore .saved-place').forEach(card => {
@@ -1283,34 +1275,6 @@ function renderDayExplore() {
   }
 
   updateAmountPreviews();
-}
-
-function addSelectedLocationToDay(day, item) {
-  const name = String(item?.name || '').trim();
-  const time = safeValue('time-' + day) || 'Morning';
-  const city = safeValue('to').trim();
-  if (!name) return;
-
-  const list = $('day-list-' + day);
-  if (!list) return;
-  if (getUsedItineraryNames().has(name.toLowerCase())) {
-    alert('This place is already added to your itinerary.');
-    return;
-  }
-
-  const exactCoords = lookupSpotExactCoords(name, city);
-  appendSavedPlace(day, {
-    name,
-    category: item?.category || '',
-    lat: Number.isFinite(item.lat) ? item.lat : (exactCoords ? exactCoords[0] : null),
-    lon: Number.isFinite(item.lon) ? item.lon : (exactCoords ? exactCoords[1] : null),
-    formatted: item.formatted || city,
-    localTravelTotal: 100,
-    showTransitByDefault: false,
-    travelAdded: false
-  }, time);
-
-  if (activeAIDay === day) setTimeout(() => renderAIRouteMap(day), 100);
 }
 
 function toggleCardTransitPanel(btn) {
@@ -1608,16 +1572,27 @@ function addMapMarkers(key, places) {
   });
 }
 
+function cleanGeoapifyPlaceName(props, fallbackCity = '') {
+  const rawName = String(props?.name || '').trim();
+  if (rawName && !isNumberedPlaceholderName(rawName)) return rawName;
+  const line1 = String(props?.address_line1 || '').trim();
+  if (line1 && !isNumberedPlaceholderName(line1)) return line1;
+  const formattedFirst = String(props?.formatted || '').split(',')[0].trim();
+  if (formattedFirst && !isNumberedPlaceholderName(formattedFirst)) return formattedFirst;
+  return fallbackCity ? `${fallbackCity} Spot` : 'Landmark';
+}
+
 async function searchPlacesAround(query, categories, limit = 20) {
   if (!hasGeoKey()) throw new Error('Add your Geoapify API key at the top of Part 1.');
   const loc = await geocode(indiaSearchText(query));
   const lat = Number(loc.lat), lon = Number(loc.lon);
+  const cityLabel = String(loc.city || loc.county || safeValue('to') || '').trim();
   const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) +
     '&filter=circle:' + lon + ',' + lat + ',7000&bias=proximity:' + lon + ',' + lat +
     '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
   const data = await geoRequest(url);
   const places = (data.features || []).map(f => ({
-    name: f.properties?.name || 'Unnamed place',
+    name: cleanGeoapifyPlaceName(f.properties, cityLabel),
     lat: Number(f.properties?.lat),
     lon: Number(f.properties?.lon),
     address: f.properties?.formatted || ''
@@ -1658,7 +1633,7 @@ function renderPlaceCards(targetId, places, kind) {
   const bucket = targetId === 'arrivalResults' ? 'arrival' : (kind === 'stay' ? 'stay' : 'trip');
   target.innerHTML = places.slice(0, 12).map((p, i) => `
     <article class="map-place">
-      <strong>${i + 1}. ${esc(p.name)}</strong>
+      <strong>${esc(p.name)}</strong>
       <p class="muted">${esc(p.address || '')}</p>
       ${kind === 'trip'
         ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this,'trip')">+ Add to Card</button></div>`
@@ -1978,12 +1953,22 @@ async function saveCurrentTrip() {
   if (!damtourSession?.user?.id) { navigateTo('profile'); alert('Please sign in to save your trip.'); return; }
   try {
     const sb = damtourGetClient();
-    const { data: authData } = await sb.auth.getUser();
-    const activeUserId = authData?.user?.id || damtourSession.user.id;
+    const { data: authData, error: authErr } = await sb.auth.getUser();
+    if (authErr || !authData?.user?.id) {
+      navigateTo('profile');
+      alert('Session expired. Please sign in again to save.');
+      return;
+    }
+    const activeUserId = authData.user.id;
     const payload = damtourCollectTrip();
     const title = `${safeValue('days') || 'Trip'} to ${safeValue('to').trim() || 'Destination'}`;
+
+    const existingOwned = damtourEditingTripId
+      ? damtourHistory.some(t => String(t.id) === String(damtourEditingTripId))
+      : false;
+
     const row = {
-      ...(damtourEditingTripId ? { id: damtourEditingTripId } : {}),
+      ...(existingOwned ? { id: damtourEditingTripId } : {}),
       user_id: activeUserId,
       title,
       trip_data: payload,
@@ -1996,8 +1981,9 @@ async function saveCurrentTrip() {
     alert('Trip saved!');
   } catch (e) {
     const msg = String(e?.message || '');
-    if (/row-level security|permission denied|42501/i.test(msg)) {
-      alert('Supabase denied save (RLS policy). Ensure damtour_trips has INSERT/UPDATE/SELECT policies for auth.uid() = user_id.');
+    const code = String(e?.code || '');
+    if (/row-level security|permission denied|42501/i.test(msg) || code === '42501') {
+      alert(`Supabase denied save (RLS policy). Check user_id matches auth.uid() on damtour_trips. (${code || 'RLS'})`);
     } else {
       alert(msg || 'Could not save trip.');
     }
@@ -2017,6 +2003,7 @@ async function deleteSavedTrip(id) {
     const sb = damtourGetClient();
     const { error } = await sb.from('damtour_trips').delete().eq('id', id);
     if (error) throw error;
+    if (String(damtourEditingTripId) === String(id)) damtourEditingTripId = null;
     await damtourLoadHistory();
   } catch (e) { alert(e.message || 'Could not delete trip.'); }
 }
