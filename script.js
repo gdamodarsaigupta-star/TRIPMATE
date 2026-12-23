@@ -3,7 +3,7 @@
    Updated: Kolkata + Mumbai + Nagpur Spots & Exact Coords,
             Cross-City Filter, Demo-Only Categories,
             Indian Traveller Mix (Malls/Parks/Historical + Beach),
-            Popular-First Balance, No Duplicates,
+            Popular-First Balance, No Duplicates + Sanity Coords,
             Clean Location Names, Landmark Transit Routing,
             All-India City & Distance Support, Safe Route Fallback,
             Strict Real-Spot Prompt + Geocoding Distance Accuracy
@@ -61,6 +61,25 @@ function haversineRawKm(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function isValidLatLon(lat, lon) {
+  const a = Number(lat), b = Number(lon);
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(a === 0 && b === 0);
+}
+
+function isCoordsReasonableForCity(lat, lon, cityName, maxKm = 120) {
+  if (!isValidLatLon(lat, lon)) return false;
+  const base = lookupFallbackCoords(cityName);
+  if (!base) return true;
+  return haversineRawKm(base[0], base[1], Number(lat), Number(lon)) <= maxKm;
+}
+
+function normalizeSpotKey(name, dest = '') {
+  let s = String(name || '').toLowerCase().trim();
+  const city = String(dest || '').toLowerCase().trim();
+  if (city) s = s.replace(new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), '');
+  return s.replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
 function orderStopsGeographically(stops = []) {
   if (stops.length <= 2) return stops.slice();
   const remaining = stops.slice();
@@ -71,7 +90,7 @@ function orderStopsGeographically(stops = []) {
     let bestDist = Infinity;
     for (let i = 0; i < remaining.length; i++) {
       const cur = remaining[i];
-      const d = (Number.isFinite(prev.lat) && Number.isFinite(prev.lon) && Number.isFinite(cur.lat) && Number.isFinite(cur.lon))
+      const d = (isValidLatLon(prev.lat, prev.lon) && isValidLatLon(cur.lat, cur.lon))
         ? haversineRawKm(prev.lat, prev.lon, cur.lat, cur.lon)
         : i;
       if (d < bestDist) {
@@ -105,7 +124,8 @@ function isWrongCitySpot(spotName, destCity) {
 
 function isNumberedPlaceholderName(name) {
   const s = String(name || '').trim();
-  return /^\s*\d+(\.\d+)?(\s|$)/.test(s) || /\b(stop|spot|place|temple|mall)\s*\d+(\.\d+)?\b/i.test(s);
+  return /^\s*\d+(\.\d+)?(\s|$)/.test(s)
+    || /\b(stop|spot|place|temple|mall|day|part|option|version)\s*[v]?\s*\d+(\.\d+)?\b/i.test(s);
 }
 
 function getCategoryQuotaForDays(days) {
@@ -120,17 +140,12 @@ function pickBalancedCategoryForSlot(dest, dayNum, slotIdx, preferredCats, catUs
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const coastal = isCoastal(dest || '');
 
-  // Indian traveller core mix: Historical Places, Malls, Parks (+ Beaches on coastal cities)
   const coreMix = coastal
     ? ['Historical Places', 'Malls', 'Parks', 'Beaches']
     : ['Historical Places', 'Malls', 'Parks'];
 
-  if (dayNum === 1 && slotIdx === 2) {
-    return 'Malls';
-  }
-  if (coastal && dayNum === 1 && slotIdx === 1 && (catUsageCount['Beaches'] || 0) < 1) {
-    return 'Beaches';
-  }
+  if (dayNum === 1 && slotIdx === 2) return 'Malls';
+  if (coastal && dayNum === 1 && slotIdx === 1 && (catUsageCount['Beaches'] || 0) < 1) return 'Beaches';
 
   for (const c of coreMix) {
     if (allowed.includes(c) && (catUsageCount[c] || 0) < Math.max(1, Math.min(maxPerCat, 2))) {
@@ -156,12 +171,9 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
   const maxPerCat = Math.max(getCategoryQuotaForDays(rawPlans.length), Math.ceil((rawPlans.length * 3) / Math.max(1, allowedCats.length)));
   const slots = ['Morning', 'Afternoon', 'Evening'];
   const coastal = isCoastal(dest || '');
-  let hasMall = false;
-  let hasPark = false;
-  let hasHistorical = false;
-  let hasBeach = false;
+  let hasMall = false, hasPark = false, hasHistorical = false, hasBeach = false;
 
-  const plans = rawPlans.map((dp, dIdx) => {
+  return rawPlans.map((dp, dIdx) => {
     const dayNum = dp.day || (dIdx + 1);
     const stops = [];
 
@@ -169,7 +181,6 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       let rawName = String(st?.name || '').trim();
       let cat = pickBalancedCategoryForSlot(dest, dayNum, sIdx, preferredCats, catUsageCount, maxPerCat);
 
-      // Guarantee at least one Mall, Park, Historical Place, and (if coastal) Beach across the trip
       if (dIdx === rawPlans.length - 1 && sIdx === 2) {
         if (!hasMall) cat = 'Malls';
         else if (!hasPark) cat = 'Parks';
@@ -177,9 +188,11 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
         else if (coastal && !hasBeach) cat = 'Beaches';
       }
 
-      if (!rawName || isNumberedPlaceholderName(rawName) || isWrongCitySpot(rawName, dest) || usedNames.has(rawName.toLowerCase())) {
+      const normKey = normalizeSpotKey(rawName, dest);
+      if (!rawName || isNumberedPlaceholderName(rawName) || isWrongCitySpot(rawName, dest) || !normKey || usedNames.has(normKey)) {
         rawName = getUniqueCategorySpotName(dest, cat, dayNum, sIdx, usedNames);
       } else {
+        usedNames.add(normKey);
         usedNames.add(rawName.toLowerCase());
       }
 
@@ -193,13 +206,15 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       const angle = (dayNum * 3 + sIdx) * 0.75;
       const radiusDeg = 0.015 + sIdx * 0.008;
       const meta = categoryData[cat] || { cost: 150 };
+      const stLat = Number(st.lat), stLon = Number(st.lon);
+      const useStCoords = isCoordsReasonableForCity(stLat, stLon, dest);
 
       stops.push({
         name: rawName,
         category: cat,
         time: st.time || slots[sIdx] || 'Morning',
-        lat: exactCoords ? exactCoords[0] : (Number.isFinite(Number(st.lat)) ? Number(st.lat) : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5))),
-        lon: exactCoords ? exactCoords[1] : (Number.isFinite(Number(st.lon)) ? Number(st.lon) : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5))),
+        lat: exactCoords ? exactCoords[0] : (useStCoords ? stLat : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5))),
+        lon: exactCoords ? exactCoords[1] : (useStCoords ? stLon : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5))),
         hasExactCoords: Boolean(exactCoords),
         entryPerPerson: Number(st.entryPerPerson) || meta.cost,
         foodPerPerson: Number(st.foodPerPerson) || (sIdx === 1 ? 180 : 120),
@@ -213,8 +228,6 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       stops: orderStopsGeographically(stops)
     };
   });
-
-  return plans;
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
@@ -234,7 +247,7 @@ Mandatory Indian trip mix (spread across the ${days} days, NOT necessarily every
 - ${beachAllowed ? 'Since ' + dest + ' is a coastal city, DEFINITELY include at least one real Beach stop.' : 'Beach stops allowed: NO.'}
 Strict rules:
 - Full freedom to pick the most popular real landmarks in ${dest}, even for small towns/villages in India.
-- Every stop MUST be a real named place inside ${dest}, India. NEVER use numbers, decimals, versions ("1.1", "2.0"), or placeholder names.
+- Every stop MUST be a real named place inside ${dest}, India. NEVER use numbers, decimals, versions ("1.1", "2.0", "2.1"), or placeholder names.
 - Order each day's stops geographically.
 - NO duplicate places across the entire trip.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
@@ -269,7 +282,7 @@ Return ONLY valid JSON:
   if (!Array.isArray(parsed) || !parsed.length) return null;
   const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, []);
 
-  // Resolve real spot coordinates asynchronously where not in DB
+  const seenKeys = new Set();
   for (const dp of sanitized) {
     for (const st of dp.stops) {
       if (!st.hasExactCoords) {
@@ -279,6 +292,12 @@ Return ONLY valid JSON:
           st.lon = resolved[1];
           st.hasExactCoords = true;
         }
+      }
+      const k = normalizeSpotKey(st.name, dest);
+      if (k && seenKeys.has(k)) {
+        st.name = getUniqueCategorySpotName(dest, st.category, dp.day, 2, seenKeys);
+      } else if (k) {
+        seenKeys.add(k);
       }
     }
     dp.stops = orderStopsGeographically(dp.stops);
@@ -340,7 +359,7 @@ async function fetchCitySuggestions(query) {
         lat: Number(center?.[1] ?? item.lat),
         lon: Number(center?.[0] ?? item.lon)
       };
-    }).filter(x => x && x.name);
+    }).filter(x => x && x.name && isValidLatLon(x.lat, x.lon));
 
     const merged = [...localMatches];
     mapped.forEach(m => {
@@ -377,7 +396,7 @@ async function fetchMapboxSuggestions(query, cityContext = '', options = {}) {
         lat: Number(center?.[1] ?? item.lat),
         lon: Number(center?.[0] ?? item.lon)
       };
-    }).filter(x => x && x.name);
+    }).filter(x => x && x.name && isValidLatLon(x.lat, x.lon));
   } catch (e) {
     return fetchCitySuggestions(q);
   }
@@ -625,7 +644,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
   const cityCoords = lookupFallbackCoords(cityName);
   const proximity = cityCoords ? `${cityCoords[1]},${cityCoords[0]}` : '';
   const hits = await fetchMapboxSuggestions(`${spotName}, ${cityName || ''}, India`, proximity);
-  const first = hits.find(h => Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lon)));
+  const first = hits.find(h => isCoordsReasonableForCity(h.lat, h.lon, cityName));
   if (first) {
     const pair = [Number(first.lat), Number(first.lon)];
     spotGeocodeCache[cacheKey] = pair;
@@ -636,7 +655,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
     try {
       const loc = await geocode(indiaSearchText(spotName, cityName));
       const lat = Number(loc.lat), lon = Number(loc.lon);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      if (isCoordsReasonableForCity(lat, lon, cityName)) {
         spotGeocodeCache[cacheKey] = [lat, lon];
         return [lat, lon];
       }
@@ -674,16 +693,20 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
   if (Array.isArray(list) && list.length > 0) {
     for (let offset = 0; offset < list.length; offset++) {
       const candidate = list[((dayNum - 1) * 2 + slotIdx + offset) % list.length];
-      if (!usedSpotsSet.has(candidate.toLowerCase())) {
+      const norm = normalizeSpotKey(candidate, city);
+      if (!usedSpotsSet.has(candidate.toLowerCase()) && !usedSpotsSet.has(norm)) {
         usedSpotsSet.add(candidate.toLowerCase());
+        if (norm) usedSpotsSet.add(norm);
         return candidate;
       }
     }
   }
   const cityAll = Object.values(CITY_ATTRACTIONS_DB[key] || {}).flat();
   for (const candidate of cityAll) {
-    if (!usedSpotsSet.has(candidate.toLowerCase())) {
+    const norm = normalizeSpotKey(candidate, city);
+    if (!usedSpotsSet.has(candidate.toLowerCase()) && !usedSpotsSet.has(norm)) {
       usedSpotsSet.add(candidate.toLowerCase());
+      if (norm) usedSpotsSet.add(norm);
       return candidate;
     }
   }
@@ -701,6 +724,8 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
   const baseLabel = pool[(dayNum + slotIdx) % pool.length];
   const candidate = usedSpotsSet.has(`${baseLabel} ${cleanCity}`.toLowerCase()) ? `${cleanCity} ${baseLabel}` : `${baseLabel} ${cleanCity}`;
   usedSpotsSet.add(candidate.toLowerCase());
+  const norm = normalizeSpotKey(candidate, city);
+  if (norm) usedSpotsSet.add(norm);
   return candidate;
 }
 
@@ -1103,7 +1128,7 @@ function getLiveDayStopsForMap(dayNum) {
         const exact = lookupSpotExactCoords(name, dest);
         let lat = exact ? exact[0] : Number(card.dataset.lat);
         let lon = exact ? exact[1] : Number(card.dataset.lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        if (!isCoordsReasonableForCity(lat, lon, dest)) {
           const fallback = lookupFallbackCoords(dest) || [21.1458, 79.0882];
           lat = fallback[0]; lon = fallback[1];
         }
@@ -1125,7 +1150,7 @@ async function renderAIRouteMap(dayNum) {
     if (resolved) { stops[i].lat = resolved[0]; stops[i].lon = resolved[1]; }
   }
 
-  const coords = stops.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon)).map(s => [s.lat, s.lon]);
+  const coords = stops.filter(s => isValidLatLon(s.lat, s.lon)).map(s => [s.lat, s.lon]);
   const center = coords[0] || lookupFallbackCoords(dest) || [21.1458, 79.0882];
   const map = ensureMap('aiRoute', 'aiRouteMap', center, 13);
   const layer = geoState.markers?.aiRoute;
@@ -1168,7 +1193,7 @@ function lookupFallbackCoords(cityName) {
   const localSug = INDIA_CITY_SUGGESTIONS.find(c =>
     c.name.toLowerCase() === key || c.formatted.toLowerCase().includes(key)
   );
-  return localSug && Number.isFinite(localSug.lat) && Number.isFinite(localSug.lon)
+  return localSug && isValidLatLon(localSug.lat, localSug.lon)
     ? [localSug.lat, localSug.lon]
     : null;
 }
@@ -1180,13 +1205,13 @@ async function resolveAnyIndiaCityCoords(cityName) {
   if (fallback) return fallback;
 
   const suggestions = await fetchCitySuggestions(clean);
-  const first = suggestions.find(s => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)));
+  const first = suggestions.find(s => isValidLatLon(s.lat, s.lon));
   if (first) return [Number(first.lat), Number(first.lon)];
 
   if (typeof geocode === 'function') {
     try {
       const g = await geocode(`${clean}, India`);
-      if (Number.isFinite(Number(g?.lat)) && Number.isFinite(Number(g?.lon))) {
+      if (isValidLatLon(g?.lat, g?.lon)) {
         return [Number(g.lat), Number(g.lon)];
       }
     } catch (e) {}
@@ -1355,9 +1380,9 @@ function openExploreCategory(cat, button) {
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    Updated: Fixed Hotel Add/Replace Click Bug (No Broken Quotes),
             Source/Dest-Only Autocomplete, Live Previews,
-            Duplicate Guard, Geoapify Name Cleanup, RLS Diagnostics,
-            Landmark Transit Hub Search & Map Centering,
-            Cross-City Guard & Pin-to-Point Map Refresh,
+            Duplicate Guard (Normalized), Geoapify Name Cleanup,
+            RLS Diagnostics, Landmark Transit Hub Search,
+            Cross-City Guard + Coords Sanity & Map Refresh,
             Road Distance Route Sync
 ========================================================= */
 
@@ -1473,12 +1498,23 @@ function syncGeneratedSectionsVisibility() {
 }
 
 function getUsedItineraryNames() {
+  const city = safeValue('to').trim();
   const set = new Set();
   document.querySelectorAll('#dayExplore .saved-place').forEach(card => {
-    const n = String(card.dataset.name || '').trim().toLowerCase();
-    if (n) set.add(n);
+    const raw = String(card.dataset.name || '').trim().toLowerCase();
+    const norm = typeof normalizeSpotKey === 'function' ? normalizeSpotKey(raw, city) : raw;
+    if (raw) set.add(raw);
+    if (norm) set.add(norm);
   });
   return set;
+}
+
+function isDuplicateItinerarySpot(name, city = '') {
+  const raw = String(name || '').trim().toLowerCase();
+  if (!raw) return false;
+  const norm = typeof normalizeSpotKey === 'function' ? normalizeSpotKey(raw, city) : raw;
+  const used = getUsedItineraryNames();
+  return used.has(raw) || (norm && used.has(norm));
 }
 
 function renderDayExplore() {
@@ -1554,8 +1590,12 @@ function appendSavedPlace(day, place, time) {
   const metroAllowed = hasMetroCity(city);
   const exactCoords = lookupSpotExactCoords(name, city);
   const fallbackCoords = lookupFallbackCoords(city) || [21.1458, 79.0882];
-  const resolvedLat = exactCoords ? exactCoords[0] : (Number.isFinite(Number(place.lat)) ? Number(place.lat) : fallbackCoords[0]);
-  const resolvedLon = exactCoords ? exactCoords[1] : (Number.isFinite(Number(place.lon)) ? Number(place.lon) : fallbackCoords[1]);
+  const candidateLat = Number(place.lat), candidateLon = Number(place.lon);
+  const coordsOk = typeof isCoordsReasonableForCity === 'function'
+    ? isCoordsReasonableForCity(candidateLat, candidateLon, city)
+    : (Number.isFinite(candidateLat) && Number.isFinite(candidateLon));
+  const resolvedLat = exactCoords ? exactCoords[0] : (coordsOk ? candidateLat : fallbackCoords[0]);
+  const resolvedLon = exactCoords ? exactCoords[1] : (coordsOk ? candidateLon : fallbackCoords[1]);
 
   const defaultFood = place.foodPerPerson ?? '';
   const defaultLocalAmt = place.localTravelTotal ?? 100;
@@ -1793,7 +1833,8 @@ async function geoRequest(url) {
 
 async function geocode(text) {
   const queryText = indiaSearchText(text);
-  const exact = lookupSpotExactCoords(queryText.split(',')[0], safeValue('to').trim());
+  const dest = safeValue('to').trim();
+  const exact = lookupSpotExactCoords(queryText.split(',')[0], dest);
   if (!hasGeoKey()) {
     if (exact) return { lat: exact[0], lon: exact[1], name: queryText.split(',')[0] };
     const cityCoords = await resolveAnyIndiaCityCoords(text);
@@ -1807,7 +1848,12 @@ async function geocode(text) {
     if (exact) return { lat: exact[0], lon: exact[1], name: queryText.split(',')[0] };
     throw new Error('Location not found in India.');
   }
-  return d.results[0];
+  const res0 = d.results[0];
+  if (dest && typeof isCoordsReasonableForCity === 'function' && !isCoordsReasonableForCity(res0.lat, res0.lon, dest)) {
+    const fallback = lookupFallbackCoords(dest);
+    if (fallback) return { lat: fallback[0], lon: fallback[1], name: queryText.split(',')[0] };
+  }
+  return res0;
 }
 
 function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
@@ -1874,6 +1920,7 @@ async function searchPlacesAround(query, categories, limit = 20) {
     '&filter=circle:' + lon + ',' + lat + ',7000&bias=proximity:' + lon + ',' + lat +
     '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
   const data = await geoRequest(url);
+  const seen = new Set();
   const places = (data.features || [])
     .map(f => ({
       name: cleanGeoapifyPlaceName(f.properties, resolvedHub || cityLabel),
@@ -1881,7 +1928,13 @@ async function searchPlacesAround(query, categories, limit = 20) {
       lon: Number(f.properties?.lon),
       address: f.properties?.formatted || ''
     }))
-    .filter(p => Number.isFinite(p.lat) && !isWrongCitySpot(p.name, cityLabel));
+    .filter(p => {
+      if (!Number.isFinite(p.lat) || isWrongCitySpot(p.name, cityLabel)) return false;
+      const k = typeof normalizeSpotKey === 'function' ? normalizeSpotKey(p.name, cityLabel) : p.name.toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
   return { center: [lat, lon], places, location: { ...loc, name: resolvedHub } };
 }
 
@@ -1972,7 +2025,7 @@ function addGeoPlace(index, button, bucket = 'trip') {
     return;
   }
   const day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || activeAIDay || 1;
-  if (getUsedItineraryNames().has(String(p.name || '').trim().toLowerCase())) {
+  if (isDuplicateItinerarySpot(p.name, city)) {
     alert('This place is already added to your itinerary.');
     return;
   }
@@ -2023,7 +2076,7 @@ function addGeneralExplorePlace(index, button) {
     alert('This spot does not match the selected destination city.');
     return;
   }
-  if (getUsedItineraryNames().has(String(place.name || '').trim().toLowerCase())) {
+  if (isDuplicateItinerarySpot(place.name, city)) {
     alert('This place is already added to your itinerary.');
     return;
   }
@@ -2134,9 +2187,11 @@ function damtourRestoreTrip(data) {
   delete $('dayExplore').dataset.renderedDays;
   renderDayExplore();
 
+  const city = safeValue('to').trim();
   (data.days || []).forEach(dayData => {
     const day = Number(dayData.day) || 1;
     (dayData.places || []).forEach(saved => {
+      if (isDuplicateItinerarySpot(saved.name, city)) return;
       const opened = Boolean(saved.transitOpen);
       appendSavedPlace(day, {
         name: saved.name, category: saved.category || 'Historical Places', lat: saved.lat || null, lon: saved.lon || null,
