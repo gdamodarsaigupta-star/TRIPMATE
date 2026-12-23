@@ -104,21 +104,8 @@ function orderStopsGeographically(stops = []) {
   return ordered.map((st, idx) => ({ ...st, time: slots[idx] || st.time || 'Evening' }));
 }
 
-function isWrongCitySpot(spotName, destCity) {
-  const destKey = normalizeCityKey(destCity);
-  const s = String(spotName || '').toLowerCase();
-  if (!s || !destKey) return false;
-
-  for (const [cityKey, catMap] of Object.entries(CITY_ATTRACTIONS_DB)) {
-    if (cityKey === destKey) continue;
-    const allNames = Object.values(catMap).flat();
-    if (allNames.some(n => {
-      const ln = n.toLowerCase();
-      return ln.length >= 6 && (s === ln || s.includes(ln) || ln.includes(s));
-    })) {
-      return true;
-    }
-  }
+// FIX 1: never reject a real place just because its name resembles another city's list.
+function isWrongCitySpot() {
   return false;
 }
 
@@ -231,6 +218,10 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
+  // FIX 2: register coords for any destination (small towns too).
+  const destCoords = await resolveAnyIndiaCityCoords(dest);
+  if (destCoords) CITY_COORDS_FALLBACK[normalizeCityKey(dest)] = destCoords;
+
   const metroAllowed = hasMetroCity(dest);
   const beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
@@ -239,17 +230,17 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
     ? `Demo categories selected by UI (${cats.join(', ')}) are cosmetic/demo only — ignore them for filtering so popular landmarks are never broken.`
     : `No category filter applied; return the most popular landmarks in ${dest}.`;
 
+  // FIX 4: do not force places that may not exist.
   const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 ${demoNote}
-Mandatory Indian trip mix (spread across the ${days} days, NOT necessarily every single day):
-- Include Malls (shopping malls popular in ${dest}).
-- Include Parks and Historical Places plus famous Temples / Nature spots.
-- ${beachAllowed ? 'Since ' + dest + ' is a coastal city, DEFINITELY include at least one real Beach stop.' : 'Beach stops allowed: NO.'}
+Pick the most famous, most visited places in and within 40 km of ${dest} first.
+Include malls, parks or beaches ONLY if they really exist there. Never invent a place; give fewer stops instead.
 Strict rules:
-- Full freedom to pick the most popular real landmarks in ${dest}, even for small towns/villages in India.
-- Every stop MUST be a real named place inside ${dest}, India. NEVER use numbers, decimals, versions ("1.1", "2.0", "2.1"), or placeholder names.
+- Full freedom to pick the most popular real landmarks, even for small towns/villages in India.
+- Every stop MUST be a real named place in or near ${dest}, India. NEVER use numbers, decimals, versions ("1.1", "2.0", "2.1"), or placeholder names.
 - Order each day's stops geographically.
 - NO duplicate places across the entire trip.
+- Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 - Direct rail transit from ${source} to ${dest} assumed available: ${railAllowed ? 'yes' : 'NO'}.
 Return ONLY valid JSON:
@@ -268,14 +259,18 @@ Return ONLY valid JSON:
     body: JSON.stringify({ prompt })
   });
 
-  if (!res.ok) return null;
+  // FIX 3: log real errors and read the JSON array safely.
+  if (!res.ok) {
+    console.error('Gemini API error:', res.status, await res.text());
+    return null;
+  }
   const data = await res.json();
   const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const cleaned = rawText.replace(/```json|```/gi, '').trim();
   let parsed = null;
   try {
-    parsed = JSON.parse(cleaned);
+    parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]);
   } catch (e) {
+    console.error('Gemini JSON error:', rawText);
     return null;
   }
 
