@@ -750,7 +750,7 @@ async function generateAITripPlan(silent = false) {
   const demoCats = getSelectedAICategories();
   const genBtn = $('generateTripBtn');
   const prevBtnText = genBtn ? genBtn.innerHTML : '';
-  if (genBtn && !silent) { genBtn.disabled = true; genBtn.innerHTML = '&#10024; Generating Smart Plan...'; }
+  if (genBtn && !silent) { genBtn.disabled = true; genBtn.textContent = 'Generating itinerary...'; }
 
   clearedOutboundFare = clearedReturnFare = userEditedOutboundFare = userEditedReturnFare = false;
   itineraryGenerated = true;
@@ -1009,13 +1009,8 @@ function renderExploreCategories() {
   const el = $('exploreCity'), target = $('exploreCategories');
   if (!el || !target) return;
   const city = el.value.trim();
-  const icons = {
-    'Temples': '🛕', 'Parks': '🌳', 'Malls': '🛍️', 'Historical Places': '🏛️',
-    'Nature & Waterfalls': '🏞️', 'Beaches': '🏖️', 'Amusement & Water Parks': '🎢'
-  };
   target.innerHTML = categoriesFor(city || '').map(c =>
     `<button type="button" class="explore-category-card" onclick="openExploreCategory('${esc(c)}',this)">
-      <span class="explore-category-icon">${icons[c] || '📍'}</span>
       <span class="explore-category-name">${esc(c)}</span>
     </button>`
   ).join('');
@@ -1077,15 +1072,12 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter, allowCityOnly =
     if (!items.length) return;
     menu = document.createElement('div');
     menu.className = 'mapbox-suggest-menu';
-    menu.style.cssText = 'position:absolute;top:100%;left:0;margin-top:4px;z-index:99999;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14);max-height:260px;overflow-y:auto;width:' + Math.max(input.offsetWidth, 240) + 'px;';
+    menu.style.width = Math.max(input.offsetWidth, 240) + 'px';
 
     items.slice(0, 6).forEach(item => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.style.cssText = 'display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:transparent;cursor:pointer;font-size:13px;';
-      btn.innerHTML = `<strong>${esc(item.name)}</strong><br><small style="color:#667085">${esc(item.formatted)}</small>`;
-      btn.onmouseenter = () => { btn.style.background = '#f2f4f7'; };
-      btn.onmouseleave = () => { btn.style.background = 'transparent'; };
+      btn.innerHTML = `<strong>${esc(item.name)}</strong><br><small>${esc(item.formatted)}</small>`;
       btn.onclick = () => {
         input.value = item.name;
         closeMenu();
@@ -1619,7 +1611,7 @@ function selectHotelFromPool(index, button, bucket = 'stay') {
     btn.disabled = false;
   });
   if (button) {
-    button.textContent = 'Selected ✓';
+    button.textContent = 'Selected';
     button.disabled = true;
   }
 }
@@ -1685,7 +1677,7 @@ function addGeoPlace(index, button, bucket = 'trip') {
     return;
   }
   appendSavedPlace(day, p, safeValue('time-' + day) || 'Morning');
-  if (button) { button.textContent = 'Added ✓'; button.disabled = true; }
+  if (button) { button.textContent = 'Added'; button.disabled = true; }
   if (activeAIDay === day) setTimeout(() => renderAIRouteMap(day), 100);
 }
 
@@ -1734,7 +1726,7 @@ function addGeneralExplorePlace(index, button) {
   syncGeneratedSectionsVisibility();
   if (!$('day-list-1')) { delete $('dayExplore')?.dataset.renderedDays; renderDayExplore(); }
   appendSavedPlace(1, place, 'Morning');
-  if (button) { button.textContent = 'Added ✓'; button.disabled = true; }
+  if (button) { button.textContent = 'Added'; button.disabled = true; }
   if (activeAIDay === 1) setTimeout(() => renderAIRouteMap(1), 100);
 }
 
