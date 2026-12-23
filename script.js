@@ -1,6 +1,6 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Updated: Kolkata + Mumbai + Nagpur Spots & Exact Coords,
+   Updated: Kolkata + Mumbai + Nagpur + Delhi Spots & Exact Coords,
             Cross-City Filter, Demo-Only Categories,
             Indian Traveller Mix (Malls/Parks/Historical + Beach),
             Popular-First Balance, No Duplicates + Sanity Coords,
@@ -190,22 +190,22 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, preferredCats = []) {
       if (cat === 'Beaches') hasBeach = true;
 
       const exactCoords = lookupSpotExactCoords(rawName, dest);
-      const angle = (dayNum * 3 + sIdx) * 0.75;
-      const radiusDeg = 0.015 + sIdx * 0.008;
       const meta = categoryData[cat] || { cost: 150 };
-      const stLat = Number(st.lat), stLon = Number(st.lon);
+      const stLat = Number(st?.lat), stLon = Number(st?.lon);
       const useStCoords = isCoordsReasonableForCity(stLat, stLon, dest);
+      const resolvedLat = exactCoords ? exactCoords[0] : (useStCoords ? stLat : baseCoords[0]);
+      const resolvedLon = exactCoords ? exactCoords[1] : (useStCoords ? stLon : baseCoords[1]);
 
       stops.push({
         name: rawName,
         category: cat,
-        time: st.time || slots[sIdx] || 'Morning',
-        lat: exactCoords ? exactCoords[0] : (useStCoords ? stLat : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5))),
-        lon: exactCoords ? exactCoords[1] : (useStCoords ? stLon : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5))),
-        hasExactCoords: Boolean(exactCoords),
-        entryPerPerson: Number(st.entryPerPerson) || meta.cost,
-        foodPerPerson: Number(st.foodPerPerson) || (sIdx === 1 ? 180 : 120),
-        localTravelTotal: Number(st.localTravelTotal) || (sIdx === 0 ? 0 : 100)
+        time: st?.time || slots[sIdx] || 'Morning',
+        lat: Number(resolvedLat.toFixed(5)),
+        lon: Number(resolvedLon.toFixed(5)),
+        hasExactCoords: Boolean(exactCoords || useStCoords),
+        entryPerPerson: Number(st?.entryPerPerson) || meta.cost,
+        foodPerPerson: Number(st?.foodPerPerson) || (sIdx === 1 ? 180 : 120),
+        localTravelTotal: Number(st?.localTravelTotal) || (sIdx === 0 ? 0 : 100)
       });
     });
 
@@ -305,6 +305,7 @@ function getLocalAttractionsFallback() {
 }
 
 const INDIA_CITY_SUGGESTIONS = [
+  { name: 'New Delhi', formatted: 'New Delhi, Delhi, India', lat: 28.6139, lon: 77.209 },
   { name: 'Nagpur', formatted: 'Nagpur, Maharashtra, India', lat: 21.1458, lon: 79.0882 },
   { name: 'Kolkata', formatted: 'Kolkata, West Bengal, India', lat: 22.5726, lon: 88.3639 },
   { name: 'Mumbai', formatted: 'Mumbai, Maharashtra, India', lat: 19.076, lon: 72.8777 },
@@ -317,7 +318,6 @@ const INDIA_CITY_SUGGESTIONS = [
   { name: 'Eluru', formatted: 'Eluru, Andhra Pradesh, India', lat: 16.7107, lon: 81.0952 },
   { name: 'Goa', formatted: 'Goa, India', lat: 15.2993, lon: 74.124 },
   { name: 'Pune', formatted: 'Pune, Maharashtra, India', lat: 18.5204, lon: 73.8567 },
-  { name: 'New Delhi', formatted: 'New Delhi, Delhi, India', lat: 28.6139, lon: 77.209 },
   { name: 'Jaipur', formatted: 'Jaipur, Rajasthan, India', lat: 26.9124, lon: 75.7873 },
   { name: 'Kochi', formatted: 'Kochi, Kerala, India', lat: 9.9312, lon: 76.2673 },
   { name: 'Tirupati', formatted: 'Tirupati, Andhra Pradesh, India', lat: 13.6288, lon: 79.4192 },
@@ -464,6 +464,14 @@ const categoryData = {
 };
 
 const CITY_ATTRACTIONS_DB = {
+  delhi: {
+    "Historical Places": ["India Gate", "Qutub Minar", "Red Fort", "Humayun's Tomb"],
+    "Temples": ["Akshardham Temple", "Lotus Temple", "Bangla Sahib Gurudwara", "Birla Mandir Delhi"],
+    "Malls": ["Select CITYWALK", "Ambience Mall Vasant Kunj", "DLF Promenade", "Pacific Mall Tagore Garden"],
+    "Parks": ["Lodhi Garden", "Nehru Park", "Garden of Five Senses"],
+    "Nature & Waterfalls": ["Yamuna Ghat Viewpoint", "Sanjay Van", "Hauz Khas Lake Park"],
+    "Amusement & Water Parks": ["Adventure Island", "Worlds of Wonder", "Splash Water Park"]
+  },
   nagpur: {
     "Historical Places": ["Deekshabhoomi", "Sitabuldi Fort", "Zero Mile Stone Nagpur", "Maharaja Bagh Zoo & Heritage"],
     "Temples": ["Tekdi Ganesh Mandir", "Poddareshwar Ram Mandir", "Swaminarayan Temple Nagpur", "Krazy Castle Balodyan Temple Area"],
@@ -539,6 +547,11 @@ const CITY_ATTRACTIONS_DB = {
 };
 
 const CITY_TRANSIT_HUBS = {
+  delhi: {
+    railway: "New Delhi Railway Station",
+    bus: "ISBT Kashmere Gate Bus Terminal",
+    airport: "Indira Gandhi International Airport"
+  },
   nagpur: {
     railway: "Nagpur Junction Railway Station",
     bus: "Ganeshpeth Bus Station Nagpur (MSRTC)",
@@ -592,6 +605,10 @@ const CITY_TRANSIT_HUBS = {
 };
 
 const SPOT_COORDS_DB = {
+  "india gate": [28.6129, 77.2295], "qutub minar": [28.5244, 77.1855], "red fort": [28.6562, 77.241],
+  "humayun's tomb": [28.5933, 77.2507], "akshardham temple": [28.6127, 77.2773], "lotus temple": [28.5535, 77.2588],
+  "bangla sahib gurudwara": [28.6264, 77.209], "lodhi garden": [28.5931, 77.2197], "select citywalk": [28.5286, 77.2186],
+  "new delhi railway station": [28.642, 77.2195],
   "deekshabhoomi": [21.1292, 79.0637], "sitabuldi fort": [21.1436, 79.0764], "zero mile stone nagpur": [21.1497, 79.0806],
   "tekdi ganesh mandir": [21.1503, 79.0846], "poddareshwar ram mandir": [21.1539, 79.0972], "ambazari lake": [21.1243, 79.0359],
   "futala lake": [21.1534, 79.0419], "vr nagpur": [21.1325, 79.0265], "eternity mall": [21.1518, 79.0748],
@@ -626,14 +643,14 @@ function lookupSpotExactCoords(spotName, cityName) {
   if (SPOT_COORDS_DB[clean]) return SPOT_COORDS_DB[clean];
   const matchedKey = Object.keys(SPOT_COORDS_DB).find(k => clean.includes(k) || k.includes(clean));
   if (matchedKey) return SPOT_COORDS_DB[matchedKey];
-  const cacheKey = `${clean}|${String(cityName || '').trim().toLowerCase()}`;
+  const cacheKey = `${clean}|${normalizeCityKey(cityName)}`;
   return spotGeocodeCache[cacheKey] || null;
 }
 
 async function resolveExactSpotCoordsAsync(spotName, cityName) {
   const immediate = lookupSpotExactCoords(spotName, cityName);
-  if (immediate) return immediate;
-  const cacheKey = `${String(spotName || '').trim().toLowerCase()}|${String(cityName || '').trim().toLowerCase()}`;
+  if (immediate && isCoordsReasonableForCity(immediate[0], immediate[1], cityName)) return immediate;
+  const cacheKey = `${String(spotName || '').trim().toLowerCase()}|${normalizeCityKey(cityName)}`;
   if (spotGeocodeCache[cacheKey]) return spotGeocodeCache[cacheKey];
 
   const cityCoords = lookupFallbackCoords(cityName);
@@ -646,13 +663,20 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
     return pair;
   }
 
-  if (hasGeoKey() && typeof geocode === 'function') {
+  if (hasGeoKey()) {
     try {
-      const loc = await geocode(indiaSearchText(spotName, cityName));
-      const lat = Number(loc.lat), lon = Number(loc.lon);
-      if (isCoordsReasonableForCity(lat, lon, cityName)) {
-        spotGeocodeCache[cacheKey] = [lat, lon];
-        return [lat, lon];
+      const q = encodeURIComponent(indiaSearchText(spotName, cityName));
+      const bias = cityCoords ? `&bias=proximity:${cityCoords[1]},${cityCoords[0]}` : '';
+      const res = await fetch(`https://api.geoapify.com/v1/geocode/search?text=${q}&filter=countrycode:in${bias}&limit=1&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const feat = data?.features?.[0];
+        const lon = Number(feat?.geometry?.coordinates?.[0]);
+        const lat = Number(feat?.geometry?.coordinates?.[1]);
+        if (isCoordsReasonableForCity(lat, lon, cityName)) {
+          spotGeocodeCache[cacheKey] = [lat, lon];
+          return [lat, lon];
+        }
       }
     } catch (e) {}
   }
@@ -668,6 +692,7 @@ function triggerGenerationBlur() {
 
 function normalizeCityKey(city) {
   const c = String(city || '').trim().toLowerCase();
+  if (c.includes('delhi') || c.includes('ncr')) return 'delhi';
   if (c.includes('nagpur')) return 'nagpur';
   if (c.includes('kolkata') || c.includes('calcutta')) return 'kolkata';
   if (c.includes('mumbai') || c.includes('bombay')) return 'mumbai';
@@ -975,14 +1000,12 @@ function buildSmartIndianItinerary(source, dest, days, pax, cats, startDateStr) 
       const meta = categoryData[cat] || { slot: slots[s], cost: 150 };
       const stopName = getUniqueCategorySpotName(dest, cat, d, s, usedSpots);
       const exactCoords = lookupSpotExactCoords(stopName, dest);
-      const angle = (d * 3 + s) * 0.75;
-      const radiusDeg = 0.015 + s * 0.008;
       rawStops.push({
         name: stopName,
         category: cat,
         time: slots[s] || meta.slot,
-        lat: exactCoords ? exactCoords[0] : Number((baseCoords[0] + Math.sin(angle) * radiusDeg).toFixed(5)),
-        lon: exactCoords ? exactCoords[1] : Number((baseCoords[1] + Math.cos(angle) * radiusDeg).toFixed(5)),
+        lat: exactCoords ? exactCoords[0] : baseCoords[0],
+        lon: exactCoords ? exactCoords[1] : baseCoords[1],
         hasExactCoords: Boolean(exactCoords),
         entryPerPerson: meta.cost,
         foodPerPerson: s === 1 ? 180 : 120,
@@ -1127,7 +1150,7 @@ function getLiveDayStopsForMap(dayNum) {
           const fallback = lookupFallbackCoords(dest) || [21.1458, 79.0882];
           lat = fallback[0]; lon = fallback[1];
         }
-        return { name, time, lat, lon };
+        return { name, time, lat, lon, card };
       });
     }
   }
@@ -1142,7 +1165,14 @@ async function renderAIRouteMap(dayNum) {
 
   for (let i = 0; i < stops.length; i++) {
     const resolved = await resolveExactSpotCoordsAsync(stops[i].name, dest);
-    if (resolved) { stops[i].lat = resolved[0]; stops[i].lon = resolved[1]; }
+    if (resolved) {
+      stops[i].lat = resolved[0];
+      stops[i].lon = resolved[1];
+      if (stops[i].card) {
+        stops[i].card.dataset.lat = String(resolved[0]);
+        stops[i].card.dataset.lon = String(resolved[1]);
+      }
+    }
   }
 
   const coords = stops.filter(s => isValidLatLon(s.lat, s.lon)).map(s => [s.lat, s.lon]);
@@ -1168,6 +1198,7 @@ async function renderAIRouteMap(dayNum) {
 }
 
 const CITY_COORDS_FALLBACK = {
+  'delhi': [28.6139, 77.209],
   'nagpur': [21.1458, 79.0882],
   'kolkata': [22.5726, 88.3639], 'calcutta': [22.5726, 88.3639],
   'hyderabad': [17.385, 78.4867], 'chennai': [13.0827, 80.2707], 'bengaluru': [12.9716, 77.5946],
@@ -1203,11 +1234,16 @@ async function resolveAnyIndiaCityCoords(cityName) {
   const first = suggestions.find(s => isValidLatLon(s.lat, s.lon));
   if (first) return [Number(first.lat), Number(first.lon)];
 
-  if (typeof geocode === 'function') {
+  if (hasGeoKey()) {
     try {
-      const g = await geocode(`${clean}, India`);
-      if (isValidLatLon(g?.lat, g?.lon)) {
-        return [Number(g.lat), Number(g.lon)];
+      const q = encodeURIComponent(`${clean}, India`);
+      const res = await fetch(`https://api.geoapify.com/v1/geocode/search?text=${q}&filter=countrycode:in&limit=1&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const feat = data?.features?.[0];
+        const lon = Number(feat?.geometry?.coordinates?.[0]);
+        const lat = Number(feat?.geometry?.coordinates?.[1]);
+        if (isValidLatLon(lat, lon)) return [lat, lon];
       }
     } catch (e) {}
   }
