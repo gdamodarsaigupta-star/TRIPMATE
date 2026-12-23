@@ -108,16 +108,51 @@
   </div>
 
   <nav class="menu-links" aria-label="Drawer pages">
-    <button type="button" onclick="menuNavigate('home')"><span>Home Overview</span></button>
-    <button type="button" onclick="menuNavigate('trip')"><span>Trip Studio</span></button>
-    <button type="button" onclick="menuNavigate('explore')"><span>Explore Places</span></button>
-    <button type="button" onclick="menuNavigate('history')"><span>Saved Trips</span></button>
-    <button type="button" onclick="menuNavigate('profile')"><span>Profile &amp; Account</span></button>
-    <button type="button" id="menuLogin" onclick="menuNavigate('login')"><span>Sign In</span></button>
+    <button type="button" onclick="menuNavigate('home')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+      </span>
+      <span>Home Overview</span>
+    </button>
+    <button type="button" onclick="menuNavigate('trip')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14"/><path d="M15 6v14"/></svg>
+      </span>
+      <span>Trip Studio</span>
+    </button>
+    <button type="button" onclick="menuNavigate('explore')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+      </span>
+      <span>Explore Places</span>
+    </button>
+    <button type="button" onclick="menuNavigate('history')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </span>
+      <span>Saved Trips</span>
+    </button>
+    <button type="button" onclick="menuNavigate('profile')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+      </span>
+      <span>Profile &amp; Account</span>
+    </button>
+    <button type="button" id="menuLogin" onclick="menuNavigate('login')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+      </span>
+      <span>Sign In</span>
+    </button>
   </nav>
 
   <div class="menu-bottom">
-    <button type="button" id="menuLogout" class="menu-logout hidden" onclick="menuNavigate('logout')"><span>Sign Out</span></button>
+    <button type="button" id="menuLogout" class="menu-logout hidden" onclick="menuNavigate('logout')">
+      <span class="menu-ico" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </span>
+      <span>Sign Out</span>
+    </button>
     <p>Plan routes, stays, meals &amp; daily stops.<br>DAM Tour &middot; Your tour is DAM Sure.</p>
   </div>
 </aside>
@@ -426,11 +461,36 @@
 </div>
 
 <nav class="bottom-nav no-print" aria-label="Primary sections">
-  <button type="button" class="tab active" data-screen="homeScreen" onclick="navigateTo('home')"><span class="tab-label">Home</span></button>
-  <button type="button" class="tab" data-screen="tripScreen" onclick="navigateTo('trip')"><span class="tab-label">Planner</span></button>
-  <button type="button" class="tab" data-screen="exploreScreen" onclick="navigateTo('explore')"><span class="tab-label">Explore</span></button>
-  <button type="button" class="tab" data-screen="historyScreen" onclick="navigateTo('history')"><span class="tab-label">Saved</span></button>
-  <button type="button" class="tab" data-screen="profileScreen" onclick="navigateTo('profile')"><span class="tab-label">Profile</span></button>
+  <button type="button" class="tab active" data-screen="homeScreen" onclick="navigateTo('home')">
+    <span class="tab-ico" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+    </span>
+    <span class="tab-label">Home</span>
+  </button>
+  <button type="button" class="tab" data-screen="tripScreen" onclick="navigateTo('trip')">
+    <span class="tab-ico" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14"/><path d="M15 6v14"/></svg>
+    </span>
+    <span class="tab-label">Planner</span>
+  </button>
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="navigateTo('explore')">
+    <span class="tab-ico" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    </span>
+    <span class="tab-label">Explore</span>
+  </button>
+  <button type="button" class="tab" data-screen="historyScreen" onclick="navigateTo('history')">
+    <span class="tab-ico" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    </span>
+    <span class="tab-label">Saved</span>
+  </button>
+  <button type="button" class="tab" data-screen="profileScreen" onclick="navigateTo('profile')">
+    <span class="tab-ico" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+    </span>
+    <span class="tab-label">Profile</span>
+  </button>
 </nav>
 
 <script>
