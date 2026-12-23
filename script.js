@@ -5,7 +5,8 @@
             Indian Traveller Mix (Malls/Parks/Historical + Beach),
             Popular-First Balance, No Duplicates,
             Clean Location Names, Landmark Transit Routing,
-            All-India City & Distance Support, Safe Route Fallback
+            All-India City & Distance Support, Safe Route Fallback,
+            Strict Real-Spot Prompt + Geocoding Distance Accuracy
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -21,11 +22,11 @@ function hasGeminiKey() {
 }
 
 function isCoastal(c) {
-  return /goa|vizag|visakhapatnam|chennai|mumbai|puri|kovalam|kochi|kerala|mangaluru|mangalore|pondicherry|puducherry/i.test(c);
+  return /goa|vizag|visakhapatnam|chennai|mumbai|puri|kovalam|kochi|kerala|mangaluru|mangalore|pondicherry|puducherry|kakinada|machilipatnam|gokarna|diu|daman|rameswaram|kanyakumari|alappuzha|alleppey|varkala|udupi/i.test(c);
 }
 
 function hasAmusement(c) {
-  return /hyderabad|bengaluru|bangalore|kochi|chennai|goa|mumbai|pune|delhi|noida|mysuru|mysore|kolkata|nagpur/i.test(c);
+  return /hyderabad|bengaluru|bangalore|kochi|chennai|goa|mumbai|pune|delhi|noida|mysuru|mysore|kolkata|nagpur|ahmedabad|vijayawada|vizag|visakhapatnam/i.test(c);
 }
 
 function hasMetroCity(c) {
@@ -33,7 +34,7 @@ function hasMetroCity(c) {
 }
 
 function hasAirportCity(c) {
-  return /hyderabad|bengaluru|bangalore|chennai|mumbai|kolkata|delhi|new delhi|goa|kochi|pune|jaipur|visakhapatnam|vizag|vijayawada|ahmedabad|lucknow|tirupati|madurai|coimbatore|mangaluru|mangalore|bhubaneswar|guwahati|indore|nagpur|varanasi|amritsar/i.test(c);
+  return /hyderabad|bengaluru|bangalore|chennai|mumbai|kolkata|delhi|new delhi|goa|kochi|pune|jaipur|visakhapatnam|vizag|vijayawada|ahmedabad|lucknow|tirupati|madurai|coimbatore|mangaluru|mangalore|bhubaneswar|guwahati|indore|nagpur|varanasi|amritsar|rajahmundry/i.test(c);
 }
 
 function hasRailwayStationCity(c) {
@@ -103,7 +104,8 @@ function isWrongCitySpot(spotName, destCity) {
 }
 
 function isNumberedPlaceholderName(name) {
-  return /^\s*\d+(\.\d+)?(\s|$)/.test(String(name || ''));
+  const s = String(name || '').trim();
+  return /^\s*\d+(\.\d+)?(\s|$)/.test(s) || /\b(stop|spot|place|temple|mall)\s*\d+(\.\d+)?\b/i.test(s);
 }
 
 function getCategoryQuotaForDays(days) {
@@ -227,11 +229,12 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 ${demoNote}
 Mandatory Indian trip mix (spread across the ${days} days, NOT necessarily every single day):
-- Include Malls (Indian travellers frequently visit shopping malls).
-- Include Parks and Historical Places.
-- ${beachAllowed ? 'Since ' + dest + ' is a coastal city, DEFINITELY include at least one Beach stop on one of the days.' : 'Beach stops allowed: NO.'}
-Rules:
-- Every stop MUST be a real, famous named landmark inside ${dest}. NEVER use numbers like "1.2", "Stop 1", or generic codes.
+- Include Malls (shopping malls popular in ${dest}).
+- Include Parks and Historical Places plus famous Temples / Nature spots.
+- ${beachAllowed ? 'Since ' + dest + ' is a coastal city, DEFINITELY include at least one real Beach stop.' : 'Beach stops allowed: NO.'}
+Strict rules:
+- Full freedom to pick the most popular real landmarks in ${dest}, even for small towns/villages in India.
+- Every stop MUST be a real named place inside ${dest}, India. NEVER use numbers, decimals, versions ("1.1", "2.0"), or placeholder names.
 - Order each day's stops geographically.
 - NO duplicate places across the entire trip.
 - Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
@@ -264,7 +267,23 @@ Return ONLY valid JSON:
   }
 
   if (!Array.isArray(parsed) || !parsed.length) return null;
-  return sanitizeDayPlans(parsed, dest, startDateStr, []);
+  const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, []);
+
+  // Resolve real spot coordinates asynchronously where not in DB
+  for (const dp of sanitized) {
+    for (const st of dp.stops) {
+      if (!st.hasExactCoords) {
+        const resolved = await resolveExactSpotCoordsAsync(st.name, dest);
+        if (resolved) {
+          st.lat = resolved[0];
+          st.lon = resolved[1];
+          st.hasExactCoords = true;
+        }
+      }
+    }
+    dp.stops = orderStopsGeographically(dp.stops);
+  }
+  return sanitized;
 }
 
 function getLocalAttractionsFallback() {
@@ -378,6 +397,19 @@ async function fetchMapboxRouteCoords(pointsLatLon) {
   } catch (e) {
     return null;
   }
+}
+
+async function fetchRoadDistanceKm(c1, c2) {
+  if (!c1 || !c2) return null;
+  const routeCoords = await fetchMapboxRouteCoords([c1, c2]);
+  if (Array.isArray(routeCoords) && routeCoords.length >= 2) {
+    let total = 0;
+    for (let i = 1; i < routeCoords.length; i++) {
+      total += haversineRawKm(routeCoords[i - 1][0], routeCoords[i - 1][1], routeCoords[i][0], routeCoords[i][1]);
+    }
+    if (total > 1) return Math.round(total);
+  }
+  return Math.max(20, haversineKm(c1[0], c1[1], c2[0], c2[1]));
 }
 
 const $ = id => document.getElementById(id);
@@ -589,6 +621,17 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
   if (immediate) return immediate;
   const cacheKey = `${String(spotName || '').trim().toLowerCase()}|${String(cityName || '').trim().toLowerCase()}`;
   if (spotGeocodeCache[cacheKey]) return spotGeocodeCache[cacheKey];
+
+  const cityCoords = lookupFallbackCoords(cityName);
+  const proximity = cityCoords ? `${cityCoords[1]},${cityCoords[0]}` : '';
+  const hits = await fetchMapboxSuggestions(`${spotName}, ${cityName || ''}, India`, proximity);
+  const first = hits.find(h => Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lon)));
+  if (first) {
+    const pair = [Number(first.lat), Number(first.lon)];
+    spotGeocodeCache[cacheKey] = pair;
+    return pair;
+  }
+
   if (hasGeoKey() && typeof geocode === 'function') {
     try {
       const loc = await geocode(indiaSearchText(spotName, cityName));
@@ -599,7 +642,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
       }
     } catch (e) {}
   }
-  return lookupFallbackCoords(cityName);
+  return cityCoords;
 }
 
 function triggerGenerationBlur() {
@@ -646,15 +689,15 @@ function getUniqueCategorySpotName(city, cat, dayNum, slotIdx, usedSpotsSet) {
   }
   const cleanCity = String(city || 'City').trim();
   const labelsByCat = {
-    'Temples': ['Central Temple', 'Heritage Shrine', 'City Mandir'],
-    'Parks': ['Central Park', 'Botanical Garden', 'Lakefront Park'],
-    'Malls': ['City Centre Mall', 'Grand Galleria', 'High Street Plaza'],
-    'Historical Places': ['Heritage Fort', 'Old Town Monument', 'City Museum'],
-    'Nature & Waterfalls': ['Scenic Viewpoint', 'Riverfront Point', 'Eco Reserve'],
-    'Beaches': ['Coastal Promenade', 'Sunset Shore', 'Bay Viewpoint'],
+    'Temples': ['Sri Venkateswara Temple', 'Shiva Temple', 'Hanuman Temple'],
+    'Parks': ['Municipal Park', 'Gandhi Park', 'Botanical Garden'],
+    'Malls': ['City Shopping Complex', 'Main Market Plaza', 'Central Arcade'],
+    'Historical Places': ['Heritage Fort', 'Old Town Monument', 'Clock Tower'],
+    'Nature & Waterfalls': ['Riverfront Viewpoint', 'Lake Viewpoint', 'Eco Reserve'],
+    'Beaches': ['Main Beach', 'Lighthouse Beach', 'Sunset Point'],
     'Amusement & Water Parks': ['Adventure Park', 'Fun Zone', 'Water World']
   };
-  const pool = labelsByCat[cat] || ['Main Square', 'Heritage Zone', 'City Centre'];
+  const pool = labelsByCat[cat] || ['Main Square', 'Bus Stand Circle', 'Town Centre'];
   const baseLabel = pool[(dayNum + slotIdx) % pool.length];
   const candidate = usedSpotsSet.has(`${baseLabel} ${cleanCity}`.toLowerCase()) ? `${cleanCity} ${baseLabel}` : `${baseLabel} ${cleanCity}`;
   usedSpotsSet.add(candidate.toLowerCase());
@@ -974,7 +1017,8 @@ async function generateAITripPlan(silent = false) {
 
   const c1 = await resolveAnyIndiaCityCoords(source);
   const c2 = await resolveAnyIndiaCityCoords(dest);
-  const distKm = (c1 && c2) ? Math.max(25, haversineKm(c1[0], c1[1], c2[0], c2[1])) : (estimatedDistanceKm || 220);
+  const roadKm = await fetchRoadDistanceKm(c1, c2);
+  const distKm = roadKm || estimatedDistanceKm || 220;
   estimatedDistanceKm = distKm;
 
   const effectiveOutboundMode = pickAvailableMode(safeValue('mode'), source, dest, distKm);
@@ -1135,6 +1179,10 @@ async function resolveAnyIndiaCityCoords(cityName) {
   const fallback = lookupFallbackCoords(clean);
   if (fallback) return fallback;
 
+  const suggestions = await fetchCitySuggestions(clean);
+  const first = suggestions.find(s => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)));
+  if (first) return [Number(first.lat), Number(first.lon)];
+
   if (typeof geocode === 'function') {
     try {
       const g = await geocode(`${clean}, India`);
@@ -1143,10 +1191,7 @@ async function resolveAnyIndiaCityCoords(cityName) {
       }
     } catch (e) {}
   }
-
-  const suggestions = await fetchCitySuggestions(clean);
-  const first = suggestions.find(s => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)));
-  return first ? [Number(first.lat), Number(first.lon)] : null;
+  return null;
 }
 
 async function autoCalculateRouteDistance() {
@@ -1158,7 +1203,7 @@ async function autoCalculateRouteDistance() {
     const c1 = await resolveAnyIndiaCityCoords(from);
     const c2 = await resolveAnyIndiaCityCoords(to);
     if (c1 && c2) {
-      const km = Math.max(20, haversineKm(c1[0], c1[1], c2[0], c2[1]));
+      const km = await fetchRoadDistanceKm(c1, c2);
       estimatedDistanceKm = km; lastResolvedRouteKey = routeKey;
       if ($('routeDistance')) $('routeDistance').value = km;
       safeText('distanceBadge', `~${km} km`);
@@ -1312,7 +1357,8 @@ function openExploreCategory(cat, button) {
             Source/Dest-Only Autocomplete, Live Previews,
             Duplicate Guard, Geoapify Name Cleanup, RLS Diagnostics,
             Landmark Transit Hub Search & Map Centering,
-            Cross-City Guard & Pin-to-Point Map Refresh
+            Cross-City Guard & Pin-to-Point Map Refresh,
+            Road Distance Route Sync
 ========================================================= */
 
 const dayPickerState = {};
@@ -1388,8 +1434,8 @@ function attachMapboxAutocomplete(input, { onSelect, cityGetter, allowCityOnly =
 
 function initializeMapboxInputs() {
   const routeInputs = [
-    { id: 'from', city: () => '', onSelect: () => autoCalculateRouteDistance() },
-    { id: 'to', city: () => '', onSelect: () => autoCalculateRouteDistance() }
+    { id: 'from', city: () => '', onSelect: () => { lastResolvedRouteKey = ''; autoCalculateRouteDistance(); } },
+    { id: 'to', city: () => '', onSelect: () => { lastResolvedRouteKey = ''; autoCalculateRouteDistance(); } }
   ];
 
   routeInputs.forEach(({ id, city, onSelect }) => {
@@ -1986,6 +2032,7 @@ function addGeneralExplorePlace(index, button) {
   if (!$('day-list-1')) { delete $('dayExplore')?.dataset.renderedDays; renderDayExplore(); }
   appendSavedPlace(1, place, 'Morning');
   if (button) { button.textContent = 'Added ✓'; button.disabled = true; }
+  if (activeAIDay === 1) setTimeout(() => renderAIRouteMap(1), 100);
 }
 
 function initializePlannerListeners() {
@@ -2003,6 +2050,9 @@ function initializePlannerListeners() {
         clearedReturnFare = val === '';
         userEditedReturnFare = val !== '';
       }
+      if (e.target.id === 'from' || e.target.id === 'to') {
+        lastResolvedRouteKey = '';
+      }
       updateAmountPreviews();
     });
     el.addEventListener('change', e => {
@@ -2015,7 +2065,10 @@ function initializePlannerListeners() {
         clearedReturnFare = false;
       }
       updateAmountPreviews();
-      if (e.target.id === 'from' || e.target.id === 'to') autoCalculateRouteDistance();
+      if (e.target.id === 'from' || e.target.id === 'to') {
+        lastResolvedRouteKey = '';
+        autoCalculateRouteDistance();
+      }
     });
   });
   $('exploreCity')?.addEventListener('input', () => renderExploreCategories());
