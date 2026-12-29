@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saved Trips &amp; Itineraries | DAM Tour</title>
+<meta name="description" content="Access your saved travel plans, review day-by-day itineraries, and export saved tours to PDF on DAM Tour.">
+<meta name="keywords" content="saved travel itineraries, DAM Tour account trips, my saved tours India">
+<link rel="canonical" href="https://www.damtour.online/saved-trips.html">
+<meta name="robots" content="noindex, follow">
+<link rel="icon" type="image/png" sizes="256x256" href="/dam-tour-favicon.png">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<div class="wrap">
+<header class="topbar">
+  <button type="button" class="brand-lockup" onclick="window.location.href='index.html';">
+    <strong>DAM Tour</strong>
+    <small>India Tour Studio</small>
+  </button>
+  <div class="header-actions">
+    <button type="button" class="header-pill" onclick="window.location.href='trip-planner.html';">Plan Trip</button>
+  </div>
+</header>
+<main id="mainContent">
+<section id="historyScreen" class="screen active" aria-label="Saved Trips">
+  <div class="section-head">
+    <h2>Your Saved Trips</h2>
+    <p>Open any saved plan to review, edit stops, or export as PDF.</p>
+  </div>
+  <div id="historyGuestNotice" class="card airvago-card">
+    <h3>Sign in to keep saved trips</h3>
+    <p class="muted">Guest planning works freely. Sign in to sync your saved tours across sessions.</p>
+    <button type="button" onclick="window.location.href='profile.html';">Sign In / Account</button>
+  </div>
+  <div id="tripHistoryList" class="saved-trips-grid"></div>
+</section>
+</main>
+</div>
+</body>
+</html>
