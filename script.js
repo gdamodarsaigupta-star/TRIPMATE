@@ -1,6 +1,6 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Geoapify-First Fallback, Zero Hardcoded Dummy Names,
+   Gemini-First Explore + Geoapify Fallback, Zero Hardcoded Dummy Names,
    Strict Deduping & Route/Pin Consistency
 ========================================================= */
 
@@ -164,6 +164,64 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
     return pair;
   }
   return cityCoords;
+}
+
+async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
+  const cleanCity = String(city || '').trim();
+  if (!cleanCity) return null;
+  const filterText = categoryLabel && categoryLabel !== 'Popular Places'
+    ? `specifically in the category "${categoryLabel}"`
+    : `covering the most famous and popular tourist attractions`;
+
+  const prompt = `List 10 real, famous, most visited places in and near ${cleanCity}, India ${filterText}.
+Never invent or use placeholder names. No duplicates.
+Return ONLY valid JSON array:
+[
+  { "name": "Exact Place Name", "address": "Short area/landmark in ${cleanCity}", "category": "${categoryLabel || 'Popular'}" }
+]`;
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const match = rawText.match(/\[[\s\S]*\]/);
+    if (!match) return null;
+    const parsed = JSON.parse(match[0]);
+    if (!Array.isArray(parsed) || !parsed.length) return null;
+
+    const cityCoords = await resolveAnyIndiaCityCoords(cleanCity);
+    const seen = new Set();
+    const places = [];
+    for (const item of parsed) {
+      const name = String(item?.name || '').trim();
+      if (!name || isNumberedPlaceholderName(name)) continue;
+      const key = normalizeSpotKey(name, cleanCity);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+
+      const resolved = await resolveExactSpotCoordsAsync(name, cleanCity);
+      const lat = resolved ? resolved[0] : cityCoords?.[0];
+      const lon = resolved ? resolved[1] : cityCoords?.[1];
+      if (!isValidLatLon(lat, lon)) continue;
+
+      places.push({
+        name,
+        lat: Number(Number(lat).toFixed(5)),
+        lon: Number(Number(lon).toFixed(5)),
+        address: String(item?.address || cleanCity).trim(),
+        category: String(item?.category || categoryLabel || 'Popular').trim()
+      });
+    }
+    return places.length ? { center: cityCoords || [places[0].lat, places[0].lon], places } : null;
+  } catch (e) {
+    console.warn('Gemini Explore fallback to Geoapify:', e);
+    return null;
+  }
 }
 
 async function fetchGeoapifyPopularSpots(dest, limit = 18) {
@@ -1016,6 +1074,18 @@ function renderExploreCategories() {
   ).join('');
 }
 
+function searchExploreCity() {
+  const city = safeValue('exploreCity').trim();
+  if (!city) {
+    alert('First enter a city, town or village name.');
+    $('exploreCity')?.focus();
+    return;
+  }
+  document.querySelectorAll('.explore-category-card').forEach(x => x.classList.remove('active'));
+  const allCats = 'tourism.attraction,tourism.sights,religion,commercial.shopping_mall,leisure.park,natural';
+  searchGeneralPlaces(city, allCats, 'Popular Places');
+}
+
 function openExploreCategory(cat, button) {
   const city = safeValue('exploreCity').trim();
   if (!city) { alert('First enter a city, town or village name.'); $('exploreCity')?.focus(); return; }
@@ -1032,11 +1102,14 @@ function triggerGenerationBlur() {
   document.querySelectorAll('.preview-blur-target, #heroPreviewImg').forEach(img => {
     img.classList.remove('is-blurred');
     img.style.filter = 'none';
+    img.onerror = function() {
+      this.style.display = 'none';
+    };
   });
 }
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
-   No Dummy DB Fallbacks, Geoapify-Only Places Search,
+   No Dummy DB Fallbacks, Gemini-First Explore + Geoapify Fallback,
    Normalized Duplicate Guard & Live Map Sync
 ========================================================= */
 
@@ -1699,7 +1772,13 @@ async function searchGeneralPlaces(city, category, label) {
   const status = $('exploreCategoryPanel');
   if (status) status.innerHTML = `<p class="hint">Finding ${esc(label)} in ${esc(city)}…</p>`;
   try {
-    const r = await searchPlacesAround(city, category, 20);
+    let r = null;
+    if (hasGeminiKey()) {
+      r = await fetchGeminiExplorePlaces(city, label);
+    }
+    if (!r || !r.places?.length) {
+      r = await searchPlacesAround(city, category, 20);
+    }
     geoState.places.general = r.places;
     ensureMap('general', 'generalExploreMap', r.center, 14);
     addMapMarkers('general', r.places);
@@ -1708,7 +1787,7 @@ async function searchGeneralPlaces(city, category, label) {
         `<article class="explore-place-card"><h4>${esc(p.name)}</h4><p class="muted">${esc(p.address)}</p><button type="button" onclick="addGeneralExplorePlace(${i},this)">+ Add to Trip</button></article>`
       ).join('');
     }
-    if (status) status.innerHTML = `<p class="hint">Found ${r.places.length} ${esc(label)} places.</p>`;
+    if (status) status.innerHTML = `<p class="hint">Found ${r.places.length} ${esc(label)} places in ${esc(city)}.</p>`;
   } catch (e) {
     if (status) status.innerHTML = `<p class="hint">${esc(e.message)}</p>`;
   }
@@ -1767,6 +1846,12 @@ function initializePlannerListeners() {
     });
   });
   $('exploreCity')?.addEventListener('input', () => renderExploreCategories());
+  $('exploreCity')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      searchExploreCity();
+    }
+  });
   $('days')?.addEventListener('change', () => {
     if (!itineraryGenerated) return;
     delete $('dayExplore').dataset.renderedDays;
