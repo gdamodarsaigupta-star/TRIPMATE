@@ -14,14 +14,42 @@
 <body>
 <div class="wrap">
 <header class="topbar">
-  <button type="button" class="brand-lockup" onclick="window.location.href='index.html';">
-    <strong>DAM Tour</strong>
-    <small>India Tour Studio</small>
+  <button type="button" class="brand-lockup" onclick="window.location.href='index.html';" aria-label="DAM Tour Home">
+    <span class="brand-mark" aria-hidden="true">
+      <img src="/dam-tour-favicon.png" alt="DAM Tour logo" onerror="this.style.display='none'">
+    </span>
+    <span class="brand-wordmark">
+      <strong>DAM Tour</strong>
+      <small>India Tour Studio</small>
+    </span>
   </button>
   <div class="header-actions">
     <button type="button" class="header-pill" onclick="window.location.href='trip-planner.html';">Plan Trip</button>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sideMenu" onclick="openMenu()">
+      <span></span><span></span>
+    </button>
   </div>
 </header>
+<div id="menuOverlay" class="menu-overlay" onclick="closeMenu()"></div>
+<aside id="sideMenu" class="side-menu" aria-label="Main navigation">
+  <div class="menu-heading">
+    <div class="menu-brand">
+      <strong>DAM Tour</strong>
+      <small>Practical tour planning</small>
+    </div>
+    <button class="menu-close" type="button" onclick="closeMenu()" aria-label="Close menu">&times;</button>
+  </div>
+  <nav class="menu-links" aria-label="Drawer pages">
+    <a href="index.html">Home Overview</a>
+    <a href="trip-planner.html">AI Trip Planner</a>
+    <a href="explore.html">Explore Places</a>
+    <a href="saved-trips.html">Saved Trips</a>
+    <a href="profile.html">Profile &amp; Account</a>
+  </nav>
+  <div class="menu-bottom">
+    <p>Plan routes, stays, meals &amp; daily stops.<br>DAM Tour &middot; Your tour is DAM Sure.</p>
+  </div>
+</aside>
 <main id="mainContent">
 <section id="historyScreen" class="screen active" aria-label="Saved Trips">
   <div class="section-head">
@@ -37,5 +65,29 @@
 </section>
 </main>
 </div>
+<nav class="bottom-nav no-print" aria-label="Primary sections">
+  <button type="button" class="tab" data-screen="homeScreen" onclick="window.location.href='index.html';"><span class="tab-label">Home</span></button>
+  <button type="button" class="tab" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';"><span class="tab-label">AI Planner</span></button>
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="window.location.href='explore.html';"><span class="tab-label">Explore</span></button>
+  <button type="button" class="tab active" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';"><span class="tab-label">Saved</span></button>
+  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';"><span class="tab-label">Profile</span></button>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="damtour-part1.js"></script>
+<script src="damtour-part2.js"></script>
+<script>
+function openMenu() {
+  const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
+  if (!menu || !overlay || !toggle) return;
+  menu.classList.add("open"); overlay.classList.add("open"); toggle.setAttribute("aria-expanded", "true"); document.body.style.overflow = "hidden";
+}
+function closeMenu() {
+  const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
+  if (!menu || !overlay || !toggle) return;
+  menu.classList.remove("open"); overlay.classList.remove("open");
+  toggle.setAttribute("aria-expanded", "false"); document.body.style.overflow = "";
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+</script>
 </body>
 </html>
