@@ -16,14 +16,42 @@
 <body>
 <div class="wrap">
 <header class="topbar">
-  <button type="button" class="brand-lockup" onclick="window.location.href='index.html';">
-    <strong>DAM Tour</strong>
-    <small>India Tour Studio</small>
+  <button type="button" class="brand-lockup" onclick="window.location.href='index.html';" aria-label="DAM Tour Home">
+    <span class="brand-mark" aria-hidden="true">
+      <img src="/dam-tour-favicon.png" alt="DAM Tour logo" onerror="this.style.display='none'">
+    </span>
+    <span class="brand-wordmark">
+      <strong>DAM Tour</strong>
+      <small>India Tour Studio</small>
+    </span>
   </button>
   <div class="header-actions">
     <button type="button" class="header-pill" onclick="window.location.href='trip-planner.html';">Plan Trip</button>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sideMenu" onclick="openMenu()">
+      <span></span><span></span>
+    </button>
   </div>
 </header>
+<div id="menuOverlay" class="menu-overlay" onclick="closeMenu()"></div>
+<aside id="sideMenu" class="side-menu" aria-label="Main navigation">
+  <div class="menu-heading">
+    <div class="menu-brand">
+      <strong>DAM Tour</strong>
+      <small>Practical tour planning</small>
+    </div>
+    <button class="menu-close" type="button" onclick="closeMenu()" aria-label="Close menu">&times;</button>
+  </div>
+  <nav class="menu-links" aria-label="Drawer pages">
+    <a href="index.html">Home Overview</a>
+    <a href="trip-planner.html">AI Trip Planner</a>
+    <a href="explore.html">Explore Places</a>
+    <a href="saved-trips.html">Saved Trips</a>
+    <a href="profile.html">Profile &amp; Account</a>
+  </nav>
+  <div class="menu-bottom">
+    <p>Plan routes, stays, meals &amp; daily stops.<br>DAM Tour &middot; Your tour is DAM Sure.</p>
+  </div>
+</aside>
 <main id="mainContent">
 <section id="tripScreen" class="screen active" aria-label="AI Tour Planner">
   <div class="section-head">
@@ -87,9 +115,11 @@
           </div>
           <div class="field" style="justify-content:flex-end"><button type="button" onclick="searchTripAttractions()">Search Spots</button></div>
         </div>
+        <div id="tripExploreMap" class="map-view hidden" role="region"></div>
         <div id="tripExploreResults" class="map-results"></div>
       </div>
       <div id="aiDayTabs" class="ai-day-tabs hidden"></div>
+      <div id="aiRouteMap" class="map-view hidden" role="region"></div>
       <div id="dayExplore" class="itinerary-card-grid hidden"></div>
     </div>
     <div id="travelFareCard" class="card airvago-card">
@@ -99,6 +129,9 @@
         <div class="field"><label for="mode">OUTBOUND MODE</label><select id="mode" onchange="showTransportOptions()"><option value="Train" selected>Train</option><option value="Bus">Bus</option><option value="Own vehicle">Own vehicle</option><option value="Flight">Flight</option></select></div>
         <div class="field"><label for="routeDistance">ROUTE DISTANCE (KM)</label><input id="routeDistance" type="number" min="1"></div>
         <div class="field"><label for="actualFare">ONE-WAY FARE (₹)</label><input id="actualFare" type="number" min="0"><small class="amount-preview" id="outboundPreview"></small></div>
+        <div class="field"><label for="returnMode">RETURN MODE</label><select id="returnMode"><option value="Train" selected>Train</option><option value="Bus">Bus</option><option value="Own vehicle">Own vehicle</option><option value="Flight">Flight</option></select></div>
+        <div class="field"><label for="returnPeople">RETURN PAX</label><select id="returnPeople"><option value="same" selected>Same as outbound</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+        <div class="field"><label for="returnFare">RETURN FARE / PAX (₹)</label><input id="returnFare" type="number" min="0"><small class="amount-preview" id="returnPreview"></small></div>
       </div>
       <div id="transportOptions" class="category-box hidden"></div>
     </div>
@@ -123,5 +156,30 @@
 </section>
 </main>
 </div>
+<nav class="bottom-nav no-print" aria-label="Primary sections">
+  <button type="button" class="tab" data-screen="homeScreen" onclick="window.location.href='index.html';"><span class="tab-label">Home</span></button>
+  <button type="button" class="tab active" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';"><span class="tab-label">AI Planner</span></button>
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="window.location.href='explore.html';"><span class="tab-label">Explore</span></button>
+  <button type="button" class="tab" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';"><span class="tab-label">Saved</span></button>
+  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';"><span class="tab-label">Profile</span></button>
+</nav>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="damtour-part1.js"></script>
+<script src="damtour-part2.js"></script>
+<script>
+function openMenu() {
+  const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
+  if (!menu || !overlay || !toggle) return;
+  menu.classList.add("open"); overlay.classList.add("open"); toggle.setAttribute("aria-expanded", "true"); document.body.style.overflow = "hidden";
+}
+function closeMenu() {
+  const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
+  if (!menu || !overlay || !toggle) return;
+  menu.classList.remove("open"); overlay.classList.remove("open");
+  toggle.setAttribute("aria-expanded", "false"); document.body.style.overflow = "";
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+</script>
 </body>
 </html>
