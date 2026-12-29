@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Trip Planner | Day-Wise Route &amp; Budget Estimator</title>
+<meta name="description" content="Use the AI Trip Planner to build India travel routes, estimate bus, train, flight, or road fuel fares, add day-wise cards, and track budgets in rupees.">
+<meta name="keywords" content="AI trip planner India, road trip budget calculator, day wise itinerary planner, train bus flight trip cost">
+<link rel="canonical" href="https://www.damtour.online/trip-planner.html">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1e3a34">
+<link rel="icon" type="image/png" sizes="256x256" href="/dam-tour-favicon.png">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+</head>
+<body>
+<div class="wrap">
+<header class="topbar">
+  <button type="button" class="brand-lockup" onclick="window.location.href='index.html';">
+    <strong>DAM Tour</strong>
+    <small>India Tour Studio</small>
+  </button>
+  <div class="header-actions">
+    <button type="button" class="header-pill" onclick="window.location.href='trip-planner.html';">Plan Trip</button>
+  </div>
+</header>
+<main id="mainContent">
+<section id="tripScreen" class="screen active" aria-label="AI Tour Planner">
+  <div class="section-head">
+    <h2 id="plannerMainHeading">AI Trip Planner</h2>
+    <p>Generate with AI or customize every card below</p>
+  </div>
+  <div id="liveBudgetPill" class="live-budget-pill hidden" style="display:none" aria-live="polite">
+    <div class="live-pill-left"><span class="live-pill-dot"></span><span id="livePillSummary">Total Estimate: ₹0</span></div>
+    <span id="livePillPerPerson" class="live-pill-tag">₹0 / person</span>
+  </div>
+  <div class="card airvago-card">
+    <div class="airvago-card-top">
+      <span class="eyebrow">Step 1 &middot; Route &amp; dates</span>
+      <span class="airvago-pill-badge" id="distanceBadge">~0 km</span>
+    </div>
+    <h3>Where &amp; when are you travelling?</h3>
+    <div class="grid" style="margin-top:12px">
+      <div class="field"><label for="from">STARTING CITY</label><input id="from" placeholder="e.g. Hyderabad, Vijayawada"></div>
+      <div class="field"><label for="to">DESTINATION CITY</label><input id="to" placeholder="e.g. Visakhapatnam, Goa, Ooty"></div>
+      <div class="field"><label for="aiStartDate">STARTING DATE</label><input id="aiStartDate" type="date"></div>
+      <div class="field">
+        <label for="people">TRAVELLERS (PAX)</label>
+        <select id="people">
+          <option value="1 traveller">1 traveller</option>
+          <option value="2 travellers" selected>2 travellers</option>
+          <option value="3 travellers">3 travellers</option>
+          <option value="4 travellers">4 travellers</option>
+          <option value="5 travellers">5 travellers</option>
+          <option value="6+ travellers">6+ travellers</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="days">DURATION (DAYS)</label>
+        <select id="days">
+          <option value="1 day">1 day</option><option value="2 days">2 days</option><option value="3 days" selected>3 days</option>
+          <option value="4 days">4 days</option><option value="5 days">5 days</option><option value="6 days">6 days</option><option value="7 days">7 days</option>
+        </select>
+      </div>
+      <div class="field"><label for="budget">TARGET BUDGET (₹) &middot; OPTIONAL</label><input id="budget" type="number" min="0" placeholder="Enter budget to track balance"></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="generateTripBtn" class="ai-generate-btn" onclick="generateAITripPlan()">Generate itinerary &rarr;</button>
+    </div>
+  </div>
+  <div id="generatedOutputsContainer" class="hidden" style="display:none">
+    <div id="itinerarySection" class="card airvago-card">
+      <div class="airvago-card-top">
+        <span class="eyebrow">Step 2 &middot; Day-wise itinerary</span>
+        <button type="button" class="secondary" style="min-height:34px;padding:4px 12px;font-size:12px" onclick="toggleSpotFinder()">+ Find Spots</button>
+      </div>
+      <h3>Interactive Day Itinerary</h3>
+      <div id="spotFinderBox" class="return-box hidden">
+        <div class="grid">
+          <div class="field">
+            <label for="tripExploreCategory">CATEGORY</label>
+            <select id="tripExploreCategory">
+              <option value="tourism.sights">Historical sights</option>
+              <option value="religion">Temples</option>
+              <option value="nature">Nature &amp; viewpoints</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end"><button type="button" onclick="searchTripAttractions()">Search Spots</button></div>
+        </div>
+        <div id="tripExploreResults" class="map-results"></div>
+      </div>
+      <div id="aiDayTabs" class="ai-day-tabs hidden"></div>
+      <div id="dayExplore" class="itinerary-card-grid hidden"></div>
+    </div>
+    <div id="travelFareCard" class="card airvago-card">
+      <div class="airvago-card-top"><span class="eyebrow">Step 3 &middot; Travel &amp; fares</span></div>
+      <h3>Outbound &amp; Return Travel</h3>
+      <div class="grid">
+        <div class="field"><label for="mode">OUTBOUND MODE</label><select id="mode" onchange="showTransportOptions()"><option value="Train" selected>Train</option><option value="Bus">Bus</option><option value="Own vehicle">Own vehicle</option><option value="Flight">Flight</option></select></div>
+        <div class="field"><label for="routeDistance">ROUTE DISTANCE (KM)</label><input id="routeDistance" type="number" min="1"></div>
+        <div class="field"><label for="actualFare">ONE-WAY FARE (₹)</label><input id="actualFare" type="number" min="0"><small class="amount-preview" id="outboundPreview"></small></div>
+      </div>
+      <div id="transportOptions" class="category-box hidden"></div>
+    </div>
+    <div id="hotelStayCard" class="card airvago-card">
+      <h3>Hotel &amp; Stay</h3>
+      <div class="grid">
+        <div class="field"><label for="selectedHotelName">SELECTED STAY</label><input id="selectedHotelName"></div>
+        <div class="field"><label for="hotelAmount">TOTAL STAY COST (₹)</label><input id="hotelAmount" type="number" min="0"></div>
+      </div>
+    </div>
+    <div id="summaryBudgetCard" class="card airvago-card estimate-sheet">
+      <div class="airvago-card-top"><span class="eyebrow">Step 5 &middot; Budget summary</span></div>
+      <div id="tripTitle" class="estimate-heading">Your Tour Budget</div>
+      <div id="expense-list"></div>
+      <div id="summaryRows"></div>
+      <div class="actions no-print">
+        <button type="button" id="saveTripBtn" onclick="saveCurrentTrip()">Save Trip</button>
+        <button type="button" class="secondary" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+</body>
+</html>
