@@ -104,19 +104,19 @@
   </div>
   <div class="destinations">
     <article class="dest" onclick="window.location.href='trip-planner.html?dest=Visakhapatnam';">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80" alt="Visakhapatnam RK Beach and hills">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80'" alt="Visakhapatnam RK Beach and hills">
       <div class="dest-info"><strong>Visakhapatnam</strong><small>Beaches, Araku hills &amp; temples</small></div>
     </article>
     <article class="dest" onclick="window.location.href='trip-planner.html?dest=Chennai';">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=700&q=80" alt="Chennai Kapaleeshwarar Temple">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1582510003544-4d00b7f46eea?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80'" alt="Chennai Kapaleeshwarar Temple">
       <div class="dest-info"><strong>Chennai</strong><small>Heritage temples &amp; Marina coast</small></div>
     </article>
     <article class="dest" onclick="window.location.href='trip-planner.html?dest=Hyderabad';">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=700&q=80" alt="Hyderabad Charminar">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1588416936097-41850ab3d86d?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80'" alt="Hyderabad Charminar">
       <div class="dest-info"><strong>Hyderabad</strong><small>Old city, forts &amp; culinary trails</small></div>
     </article>
     <article class="dest" onclick="window.location.href='trip-planner.html?dest=Goa';">
-      <img loading="lazy" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" alt="Goa palm coastline">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=700&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80'" alt="Goa palm coastline">
       <div class="dest-info"><strong>Goa</strong><small>Beaches, forts &amp; coastal stays</small></div>
     </article>
   </div>
@@ -135,20 +135,23 @@
 </main>
 </div>
 <nav class="bottom-nav no-print" aria-label="Primary sections">
-  <button type="button" class="tab active" onclick="window.location.href='index.html';"><span class="tab-label">Home</span></button>
-  <button type="button" class="tab" onclick="window.location.href='trip-planner.html';"><span class="tab-label">AI Planner</span></button>
-  <button type="button" class="tab" onclick="window.location.href='explore.html';"><span class="tab-label">Explore</span></button>
-  <button type="button" class="tab" onclick="window.location.href='saved-trips.html';"><span class="tab-label">Saved</span></button>
-  <button type="button" class="tab" onclick="window.location.href='profile.html';"><span class="tab-label">Profile</span></button>
+  <button type="button" class="tab active" data-screen="homeScreen" onclick="window.location.href='index.html';"><span class="tab-label">Home</span></button>
+  <button type="button" class="tab" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';"><span class="tab-label">AI Planner</span></button>
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="window.location.href='explore.html';"><span class="tab-label">Explore</span></button>
+  <button type="button" class="tab" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';"><span class="tab-label">Saved</span></button>
+  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';"><span class="tab-label">Profile</span></button>
 </nav>
 <script>
 function openMenu() {
   const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
+  if (!menu || !overlay || !toggle) return;
   menu.classList.add("open"); overlay.classList.add("open"); toggle.setAttribute("aria-expanded", "true"); document.body.style.overflow = "hidden";
 }
 function closeMenu() {
-  document.getElementById("sideMenu").classList.remove("open"); document.getElementById("menuOverlay").classList.remove("open");
-  document.getElementById("menuToggle").setAttribute("aria-expanded", "false"); document.body.style.overflow = "";
+  const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
+  if (!menu || !overlay || !toggle) return;
+  menu.classList.remove("open"); overlay.classList.remove("open");
+  toggle.setAttribute("aria-expanded", "false"); document.body.style.overflow = "";
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 </script>
