@@ -1,7 +1,7 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
    Gemini-First Explore + Geoapify Fallback, Zero Hardcoded Dummy Names,
-   Strict Deduping & Route/Pin Consistency
+   Strict Deduping, Multi-Page Routing & Route/Pin Consistency
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -161,7 +161,7 @@ Return ONLY valid JSON array:
 
     const cityCoords = await resolveAnyIndiaCityCoords(cleanCity);
     const seen = new Set();
-    const items = parsed.filter(item => {
+    const uniqueItems = parsed.filter(item => {
       const name = String(item?.name || '').trim();
       if (!name || isNumberedPlaceholderName(name)) return false;
       const key = normalizeSpotKey(name, cleanCity);
@@ -170,23 +170,21 @@ Return ONLY valid JSON array:
       return true;
     }).slice(0, 10);
 
-    const resolvedList = await Promise.all(
-      items.map(async item => {
-        const name = String(item.name).trim();
-        const resolved = await resolveExactSpotCoordsAsync(name, cleanCity).catch(() => null);
-        const lat = resolved ? resolved[0] : cityCoords?.[0];
-        const lon = resolved ? resolved[1] : cityCoords?.[1];
-        if (!isValidLatLon(lat, lon)) return null;
-        return {
-          name,
-          lat: Number(Number(lat).toFixed(5)),
-          lon: Number(Number(lon).toFixed(5)),
-          address: String(item?.address || cleanCity).trim(),
-          category: String(item?.category || categoryLabel || 'Popular').trim()
-        };
-      })
-    );
-    const places = resolvedList.filter(Boolean);
+    const resolvedPlaces = await Promise.all(uniqueItems.map(async item => {
+      const name = String(item.name).trim();
+      const resolved = await resolveExactSpotCoordsAsync(name, cleanCity).catch(() => null);
+      const lat = resolved ? resolved[0] : cityCoords?.[0];
+      const lon = resolved ? resolved[1] : cityCoords?.[1];
+      if (!isValidLatLon(lat, lon)) return null;
+      return {
+        name,
+        lat: Number(Number(lat).toFixed(5)),
+        lon: Number(Number(lon).toFixed(5)),
+        address: String(item?.address || cleanCity).trim(),
+        category: String(item?.category || categoryLabel || 'Popular').trim()
+      };
+    }));
+    const places = resolvedPlaces.filter(Boolean);
     return places.length ? { center: cityCoords || [places[0].lat, places[0].lon], places } : null;
   } catch (e) {
     console.warn('Gemini Explore fallback to Geoapify:', e);
@@ -650,8 +648,7 @@ async function generateAITripPlan(silent = false) {
     dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
   }
 
-  const c1 = await resolveAnyIndiaCityCoords(source);
-  const c2 = await resolveAnyIndiaCityCoords(dest);
+  const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(source), resolveAnyIndiaCityCoords(dest)]);
   const roadKm = await fetchRoadDistanceKm(c1, c2);
   const distKm = roadKm || estimatedDistanceKm || 220;
   estimatedDistanceKm = distKm;
@@ -770,7 +767,7 @@ async function autoCalculateRouteDistance() {
   const routeKey = `${from.toLowerCase()}|${to.toLowerCase()}`;
   if (routeKey === lastResolvedRouteKey && estimatedDistanceKm > 0) { updateAmountPreviews(); return; }
   try {
-    const c1 = await resolveAnyIndiaCityCoords(from), c2 = await resolveAnyIndiaCityCoords(to);
+    const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(from), resolveAnyIndiaCityCoords(to)]);
     if (c1 && c2) {
       const km = await fetchRoadDistanceKm(c1, c2);
       estimatedDistanceKm = km; lastResolvedRouteKey = routeKey;
@@ -842,35 +839,13 @@ function renderExploreCategories() {
   const catsHtml = categoriesFor(city || '').map(c =>
     `<button type="button" class="explore-category-card" onclick="openExploreCategory('${esc(c)}',this)"><span class="explore-category-name">${esc(c)}</span></button>`
   ).join('');
-  const actionHtml = `<button type="button" class="explore-category-card generate-cta" onclick="generateFromExplore()">Generate Itinerary</button>`;
-  target.innerHTML = catsHtml + actionHtml;
+  const genBtnHtml = `<button type="button" class="explore-category-card generate-cta" onclick="generateFromExplore()"><span class="explore-category-name">Generate Itinerary</span></button>`;
+  target.innerHTML = catsHtml + genBtnHtml;
 }
 function generateFromExplore() {
   const city = safeValue('exploreCity').trim();
   if (!city) { alert('First enter a city, town or village name.'); $('exploreCity')?.focus(); return; }
   window.location.href = 'trip-planner.html?dest=' + encodeURIComponent(city);
-}
-async function searchGeneralPlaces(city, lookup, label = 'Popular Places') {
-  const resultsEl = $('generalExploreResults');
-  if (resultsEl) resultsEl.innerHTML = '<div class="explore-loading">Loading places...</div>';
-  const gemini = await fetchGeminiExplorePlaces(city, label);
-  let places = gemini?.places || [];
-  let center = gemini?.center || (await resolveAnyIndiaCityCoords(city));
-  if (!places.length) {
-    const geo = await fetchGeoapifyPopularSpots(city, 12);
-    places = geo.map(g => ({ name: g.name, lat: g.lat, lon: g.lon, address: city, category: g.category || label }));
-  }
-  geoState.places.general = places;
-  if (window.L && $('exploreMap') && center) {
-    $('exploreMap').classList.remove('hidden');
-    ensureMap('general', 'exploreMap', center, 12);
-    if (typeof addMapMarkers === 'function') addMapMarkers('general', places);
-  }
-  if (resultsEl) {
-    resultsEl.innerHTML = places.length
-      ? places.map(p => `<div class="explore-place-card"><b>${esc(p.name)}</b><span>${esc(p.category || label)}</span><small>${esc(p.address || city)}</small></div>`).join('')
-      : '<div class="explore-empty">No places found right now.</div>';
-  }
 }
 function searchExploreCity() {
   const city = safeValue('exploreCity').trim();
@@ -1342,6 +1317,24 @@ function showFoodNearPlace(button) {
     .catch(err => { panel.innerHTML = `<div class="hint">${esc(err.message)}</div>`; });
 }
 
+async function searchGeneralPlaces(city, category, label) {
+  const status = $('exploreCategoryPanel');
+  if (status) status.innerHTML = `<p class="hint">Finding ${esc(label)} in ${esc(city)}…</p>`;
+  try {
+    let r = null;
+    if (hasGeminiKey()) r = await fetchGeminiExplorePlaces(city, label);
+    if (!r || !r.places?.length) r = await searchPlacesAround(city, category, 20);
+    geoState.places.general = r.places;
+    ensureMap('general', 'generalExploreMap', r.center, 14);
+    addMapMarkers('general', r.places);
+    if ($('generalExploreResults')) {
+      $('generalExploreResults').innerHTML = r.places.slice(0, 12).map((p, i) =>
+        `<article class="explore-place-card"><h4>${esc(p.name)}</h4><p class="muted">${esc(p.address)}</p><button type="button" onclick="addGeneralExplorePlace(${i},this)">+ Add to Trip</button></article>`
+      ).join('');
+    }
+    if (status) status.innerHTML = `<p class="hint">Found ${r.places.length} ${esc(label)} places in ${esc(city)}.</p>`;
+  } catch (e) { if (status) status.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+}
 function addGeneralExplorePlace(index, button) {
   const place = geoState.places.general[index];
   if (!place) return;
