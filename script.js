@@ -451,6 +451,7 @@ let lastAutoOutboundFare = null, lastAutoReturnFare = null;
 let userEditedOutboundFare = false, userEditedReturnFare = false;
 let clearedOutboundFare = false, clearedReturnFare = false;
 let aiPlanState = null, activeAIDay = 1, itineraryGenerated = false;
+let damtourSession = null, damtourRestoringTrip = false;
 
 const geoState = { maps: {}, markers: {}, places: { stay: [], trip: [], general: [], arrival: [] }, selectedDayPlaces: {} };
 const categoryData = {
@@ -485,7 +486,7 @@ function toggleSpotFinder() {
   const box = $('spotFinderBox');
   if (!box) return;
   box.classList.toggle('hidden');
-  if (!box.classList.contains('hidden')) setTimeout(() => resizeMap('trip'), 150);
+  if (!box.classList.contains('hidden')) setTimeout(() => window.resizeMap?.('trip'), 150);
 }
 function toggleSpotFinderForDay(dayNum) {
   if (!itineraryGenerated) return;
@@ -494,7 +495,7 @@ function toggleSpotFinderForDay(dayNum) {
   box.classList.remove('hidden');
   document.querySelectorAll('#spotFinderBox .choose-day').forEach(sel => { sel.value = String(dayNum); });
   box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  setTimeout(() => resizeMap('trip'), 150);
+  setTimeout(() => window.resizeMap?.('trip'), 150);
 }
 function damtourFormatName(rawName) {
   return String(rawName || '').trim().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -582,16 +583,16 @@ function showScreen(id) {
   $(id)?.classList.add('active');
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.screen === id));
   if (id === 'tripScreen' && !damtourRestoringTrip) {
-    syncGeneratedSectionsVisibility();
+    window.syncGeneratedSectionsVisibility?.();
     if (itineraryGenerated) {
-      renderDayExplore();
+      window.renderDayExplore?.();
       renderAIDayTabsAndMap();
-      updateLiveSummary();
+      window.updateLiveSummary?.();
     }
   }
   if (id === 'exploreScreen') renderExploreCategories();
-  if (id === 'profileScreen') loadProfile();
-  if (id === 'historyScreen' && damtourSession?.user) damtourLoadHistory();
+  if (id === 'profileScreen') window.loadProfile?.();
+  if (id === 'historyScreen' && damtourSession?.user) window.damtourLoadHistory?.();
 }
 
 function startFromHome() {
@@ -644,7 +645,7 @@ async function generateAITripPlan(silent = false) {
   clearedOutboundFare = clearedReturnFare = userEditedOutboundFare = userEditedReturnFare = false;
   itineraryGenerated = true;
   triggerGenerationBlur();
-  syncGeneratedSectionsVisibility();
+  window.syncGeneratedSectionsVisibility?.();
 
   let dayPlans = null;
   if (hasGeminiKey()) {
@@ -681,13 +682,13 @@ async function generateAITripPlan(silent = false) {
 
   if ($('dayExplore')) {
     delete $('dayExplore').dataset.renderedDays;
-    renderDayExplore();
+    window.renderDayExplore?.();
     dayPlans.forEach(dp => {
       const list = $('day-list-' + dp.day);
       if (!list) return;
       list.innerHTML = '';
       dp.stops.forEach(st => {
-        appendSavedPlace(dp.day, {
+        window.appendSavedPlace?.(dp.day, {
           name: st.name, lat: st.lat, lon: st.lon, formatted: dest,
           foodPerPerson: st.foodPerPerson, localTravelTotal: st.localTravelTotal || 100,
           showTransitByDefault: false, travelAdded: false
@@ -698,7 +699,7 @@ async function generateAITripPlan(silent = false) {
 
   activeAIDay = 1;
   renderAIDayTabsAndMap();
-  updateAmountPreviews();
+  window.updateAmountPreviews?.();
   updateDynamicSEO('trip', false);
 
   if (genBtn && !silent) { genBtn.disabled = false; genBtn.innerHTML = prevBtnText; }
@@ -755,7 +756,7 @@ async function renderAIRouteMap(dayNum) {
   }));
   const coords = stops.filter(s => isValidLatLon(s.lat, s.lon)).map(s => [s.lat, s.lon]);
   const center = coords[0] || (await resolveAnyIndiaCityCoords(dest)) || [20.5937, 78.9629];
-  const map = ensureMap('aiRoute', 'aiRouteMap', center, 13);
+  const map = window.ensureMap?.('aiRoute', 'aiRouteMap', center, 13);
   const layer = geoState.markers?.aiRoute;
   if (!map || !layer) return;
   coords.forEach((pt, idx) => { const stop = stops[idx]; L.marker(pt).addTo(layer).bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`); });
@@ -765,14 +766,14 @@ async function renderAIRouteMap(dayNum) {
     L.polyline(lineCoords, { color: '#1e3a34', weight: 4, dashArray: routed ? undefined : '6,6' }).addTo(layer);
     map.fitBounds(lineCoords, { padding: [28, 28] });
   } else if (coords.length === 1) { map.setView(coords[0], 14); }
-  setTimeout(() => resizeMap('aiRoute'), 100);
+  setTimeout(() => window.resizeMap?.('aiRoute'), 100);
 }
 
 async function autoCalculateRouteDistance() {
   const from = safeValue('from').trim(), to = safeValue('to').trim();
   if (!from || !to) return;
   const routeKey = `${from.toLowerCase()}|${to.toLowerCase()}`;
-  if (routeKey === lastResolvedRouteKey && estimatedDistanceKm > 0) { updateAmountPreviews(); return; }
+  if (routeKey === lastResolvedRouteKey && estimatedDistanceKm > 0) { window.updateAmountPreviews?.(); return; }
   try {
     const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(from), resolveAnyIndiaCityCoords(to)]);
     if (c1 && c2) {
@@ -780,7 +781,7 @@ async function autoCalculateRouteDistance() {
       estimatedDistanceKm = km; lastResolvedRouteKey = routeKey;
       if ($('routeDistance')) $('routeDistance').value = km;
       safeText('distanceBadge', `~${km} km`);
-      updateAmountPreviews();
+      window.updateAmountPreviews?.();
     }
   } catch (e) {}
 }
@@ -800,11 +801,11 @@ function tripDaysCount() { return Math.max(1, parseInt(safeValue('days')) || 3);
 function showTransportOptions() {
   const mode = safeValue('mode'), box = $('transportOptions');
   if (!box) return;
-  if (mode !== 'Own vehicle') { box.classList.add('hidden'); box.innerHTML = ''; updateAmountPreviews(); return; }
+  if (mode !== 'Own vehicle') { box.classList.add('hidden'); box.innerHTML = ''; window.updateAmountPreviews?.(); return; }
   box.classList.remove('hidden');
   const currentKm = getActiveDistanceKm();
   box.innerHTML = `<h4 style="margin:0 0 10px">Road trip fuel &amp; toll details</h4><div class="grid"><div class="field"><label for="distance">ONE-WAY DISTANCE (KM)</label><input id="distance" type="number" min="1" value="${currentKm || ''}"></div><div class="field"><label for="fuelType">FUEL TYPE</label><select id="fuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select></div><div class="field"><label for="mileage">MILEAGE (KM / UNIT)</label><input id="mileage" type="number" value="15" min="1"></div><div class="field"><label for="fuelPrice">FUEL PRICE (₹ / UNIT)</label><input id="fuelPrice" type="number" min="1" value="105"></div><div class="field full"><label for="toll">ROUND-TRIP TOLL (₹)</label><input id="toll" type="number" min="0" value="0"><small class="amount-preview" id="roadPreview"></small></div></div>`;
-  updateAmountPreviews();
+  window.updateAmountPreviews?.();
 }
 
 async function searchArrival(kind = 'map') {
@@ -819,8 +820,8 @@ async function searchArrival(kind = 'map') {
   const resolvedQuery = indiaSearchText(p, dest);
   if (kind === 'map') {
     try {
-      const loc = await geocode(resolvedQuery), center = [Number(loc.lat), Number(loc.lon)];
-      const map = ensureMap('arrival', 'arrivalMap', center, 15);
+      const loc = await window.geocode?.(resolvedQuery), center = [Number(loc.lat), Number(loc.lon)];
+      const map = window.ensureMap?.('arrival', 'arrivalMap', center, 15);
       if (!map) return;
       L.marker(center).addTo(geoState.markers.arrival).bindPopup(`<b>${esc(loc.name || p)}</b>`).openPopup();
       status.textContent = `Showing ${loc.name || p}.`;
@@ -829,11 +830,12 @@ async function searchArrival(kind = 'map') {
   }
   const category = kind === 'hotels' ? 'accommodation.hotel' : 'catering.restaurant';
   try {
-    const r = await searchPlacesAround(resolvedQuery, category, 20);
+    const r = await window.searchPlacesAround?.(resolvedQuery, category, 20);
+    if (!r) return;
     geoState.places.arrival = r.places;
-    ensureMap('arrival', 'arrivalMap', r.center, 14);
-    addMapMarkers('arrival', r.places);
-    renderPlaceCards('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
+    window.ensureMap?.('arrival', 'arrivalMap', r.center, 14);
+    window.addMapMarkers?.('arrival', r.places);
+    window.renderPlaceCards?.('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
     status.textContent = `Showing ${r.places.length} nearby ${kind === 'hotels' ? 'hotels' : 'places'}.`;
   } catch (e) { status.textContent = 'No nearby results available.'; }
 }
@@ -858,7 +860,7 @@ function searchExploreCity() {
   const city = safeValue('exploreCity').trim();
   if (!city) { alert('First enter a city, town or village name.'); $('exploreCity')?.focus(); return; }
   document.querySelectorAll('.explore-category-card').forEach(x => x.classList.remove('active'));
-  searchGeneralPlaces(city, 'tourism.attraction,tourism.sights,religion,commercial.shopping_mall,leisure.park,natural', 'Popular Places');
+  window.searchGeneralPlaces?.(city, 'tourism.attraction,tourism.sights,religion,commercial.shopping_mall,leisure.park,natural', 'Popular Places');
 }
 function openExploreCategory(cat, button) {
   const city = safeValue('exploreCity').trim();
@@ -869,7 +871,7 @@ function openExploreCategory(cat, button) {
     cat === 'Temples' ? 'religion' : cat === 'Parks' ? 'leisure.park' :
     cat === 'Malls' ? 'commercial.shopping_mall' : cat === 'Historical Places' ? 'tourism.sights' :
     cat === 'Nature & Waterfalls' ? 'natural' : cat === 'Beaches' ? 'beach' : 'entertainment';
-  searchGeneralPlaces(city, lookup, cat);
+  window.searchGeneralPlaces?.(city, lookup, cat);
 }
 function triggerGenerationBlur() {
   document.querySelectorAll('.preview-blur-target, #heroPreviewImg').forEach(img => {
@@ -878,6 +880,48 @@ function triggerGenerationBlur() {
     img.onerror = function() { this.style.display = 'none'; };
   });
 }
+
+Object.assign(window, {
+  hasGeminiKey, hasGeoKey, hasSupabaseConfig,
+  isCoastal, hasAmusement, hasMetroCity, hasAirportCity, hasRailwayStationCity,
+  categoriesFor, filterAllowedCategories, haversineRawKm, isValidLatLon,
+  normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName,
+  lookupFallbackCoords, isCoordsReasonableForCity, orderStopsGeographically,
+  isWrongCitySpot, lookupSpotExactCoords, resolveExactSpotCoordsAsync,
+  fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots, sanitizeDayPlans,
+  fetchGeminiItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
+  fetchMapboxSuggestions, fetchMapboxRouteCoords, fetchRoadDistanceKm,
+  resolveAnyIndiaCityCoords, haversineKm, esc, money, indiaSearchText,
+  safeValue, safeText, scrollToSection, toggleSpotFinder, toggleSpotFinderForDay,
+  damtourFormatName, damtourInitials, damtourSyncAvatar, getCurrentPageFile,
+  updateDynamicSEO, navigateTo, handleRouteFromURL, showScreen,
+  startFromHome, chooseCity, toggleAICategory, getSelectedAICategories,
+  hasMinimumCategoriesSelected, formatDayDate, getStayDaysCount,
+  pickAvailableMode, generateAITripPlan, renderAIDayTabsAndMap,
+  selectAIDay, getLiveDayStopsForMap, renderAIRouteMap,
+  autoCalculateRouteDistance, getActiveDistanceKm, calculateSlabFarePerPerson,
+  peopleCount, tripDaysCount, showTransportOptions, searchArrival,
+  renderPopularFallbackInExplore, renderExploreCategories,
+  generateFromExplore, searchExploreCity, openExploreCategory,
+  triggerGenerationBlur
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  handleRouteFromURL();
+  renderExploreCategories();
+  $('generateTripBtn')?.addEventListener('click', e => {
+    if (!e.defaultPrevented) generateAITripPlan(false);
+  });
+  $('exploreSearchBtn')?.addEventListener('click', e => {
+    if (!e.defaultPrevented) searchExploreCity();
+  });
+  $('from')?.addEventListener('change', autoCalculateRouteDistance);
+  $('to')?.addEventListener('change', autoCalculateRouteDistance);
+  $('mode')?.addEventListener('change', showTransportOptions);
+  $('exploreCity')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); searchExploreCity(); }
+  });
+});
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    No Dummy DB Fallbacks, Gemini-First Explore + Geoapify Fallback,
@@ -893,7 +937,7 @@ function showToast(message, type = 'info') {
   if (!host) {
     host = document.createElement('div');
     host.id = 'damtourToastHost';
-    host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:340px;pointer-events:none;';
+    host.style.cssText = 'position:fixed;right:16px;bottom:84px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:340px;pointer-events:none;';
     document.body.appendChild(host);
   }
   const el = document.createElement('div');
@@ -1382,7 +1426,7 @@ function initializePlannerListeners() {
   });
 }
 
-let damtourSupabase = null, damtourSession = null, damtourHistory = [], damtourEditingTripId = null, damtourRestoringTrip = false;
+let damtourSupabase = null, damtourHistory = [], damtourEditingTripId = null;
 
 function damtourGetClient() {
   if (damtourSupabase) return damtourSupabase;
@@ -1465,7 +1509,7 @@ async function signInWithGoogle() {
     const sb = damtourGetClient();
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin + '/index.html' }
+      options: { redirectTo: window.location.origin + '/profile.html' }
     });
     if (error) throw error;
   } catch (e) { showToast(e.message || 'Google sign-in failed.', 'error'); }
@@ -1648,6 +1692,21 @@ function consumePendingPlannerTransfers() {
   } catch (e) {}
 }
 
+Object.assign(window, {
+  showToast, attachMapboxAutocomplete, initializeMapboxInputs,
+  syncGeneratedSectionsVisibility, getUsedItineraryNames, isDuplicateItinerarySpot,
+  renderDayExplore, toggleCardTransitPanel, appendSavedPlace, applyLocalModeEstimate,
+  addExpense, calculateEstimate, getEffectiveOutboundCost, getEffectiveReturnCost,
+  updateAmountPreviews, updateLiveSummary, downloadTripPDF, saveProfile, loadProfile,
+  editProfile, geocode, ensureMap, resizeMap, addMapMarkers, searchPlacesAround,
+  replaceSelectedHotel, selectHotelFromPool, renderPlaceCards, searchStayPlaces,
+  searchTripAttractions, addGeoPlace, showFoodNearPlace, searchGeneralPlaces,
+  addGeneralExplorePlace, damtourGetClient, damtourCollectTrip, damtourRestoreTrip,
+  signInWithGoogle, signUpUser, signInUser, signOutUser, damtourUpdateAuthUI,
+  damtourLoadHistory, damtourRenderHistory, saveCurrentTrip, loadSavedTrip,
+  deleteSavedTrip, damtourInitAuth
+});
+
 function damtourInitializeApp() {
   itineraryGenerated = false;
   triggerGenerationBlur();
@@ -1662,6 +1721,11 @@ function damtourInitializeApp() {
   handleRouteFromURL();
   consumePendingPlannerTransfers();
   damtourInitAuth();
+
+  $('googleSignInBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) signInWithGoogle(); });
+  $('signInBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) signInUser(); });
+  $('signUpBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) signUpUser(); });
+  $('saveTripBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) saveCurrentTrip(); });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', damtourInitializeApp, { once: true });
