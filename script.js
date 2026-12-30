@@ -909,12 +909,6 @@ Object.assign(window, {
 document.addEventListener('DOMContentLoaded', () => {
   handleRouteFromURL();
   renderExploreCategories();
-  $('generateTripBtn')?.addEventListener('click', e => {
-    if (!e.defaultPrevented) generateAITripPlan(false);
-  });
-  $('exploreSearchBtn')?.addEventListener('click', e => {
-    if (!e.defaultPrevented) searchExploreCity();
-  });
   $('from')?.addEventListener('change', autoCalculateRouteDistance);
   $('to')?.addEventListener('change', autoCalculateRouteDistance);
   $('mode')?.addEventListener('change', showTransportOptions);
@@ -1721,11 +1715,6 @@ function damtourInitializeApp() {
   handleRouteFromURL();
   consumePendingPlannerTransfers();
   damtourInitAuth();
-
-  $('googleSignInBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) signInWithGoogle(); });
-  $('signInBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) signInUser(); });
-  $('signUpBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) signUpUser(); });
-  $('saveTripBtn')?.addEventListener('click', e => { if (!e.defaultPrevented) saveCurrentTrip(); });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', damtourInitializeApp, { once: true });
