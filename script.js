@@ -14,7 +14,14 @@ const MAPBOX_ROUTE_ENDPOINT = "/api/mapbox-route";
 let lastMapboxError = "";
 
 function hasGeminiKey() { return true; }
-function hasGeoKey() { return Boolean(GEOAPIFY_API_KEY && GEOAPIFY_API_KEY.trim()); }
+function hasGeoKey() { return Boolean(GEOAPIFY_API_KEY && GEOAPIFY_API_KEY.trim() && !GEOAPIFY_API_KEY.startsWith("YOUR_")); }
+function hasSupabaseConfig() {
+  return Boolean(
+    DAMTOUR_SUPABASE_URL && DAMTOUR_SUPABASE_PUBLISHABLE_KEY &&
+    !DAMTOUR_SUPABASE_URL.startsWith("YOUR_") &&
+    !DAMTOUR_SUPABASE_PUBLISHABLE_KEY.startsWith("YOUR_")
+  );
+}
 
 function isCoastal(c) {
   return /goa|vizag|visakhapatnam|chennai|mumbai|puri|kovalam|kochi|kerala|mangaluru|mangalore|pondicherry|puducherry|kakinada|machilipatnam|gokarna|diu|daman|rameswaram|kanyakumari|alappuzha|alleppey|varkala|udupi/i.test(c);
@@ -1380,8 +1387,10 @@ let damtourSupabase = null, damtourSession = null, damtourHistory = [], damtourE
 function damtourGetClient() {
   if (damtourSupabase) return damtourSupabase;
   if (!window.supabase?.createClient) throw new Error('Supabase library did not load.');
-  if (!DAMTOUR_SUPABASE_URL.trim() || !DAMTOUR_SUPABASE_PUBLISHABLE_KEY.trim()) throw new Error('Add your Supabase URL and Publishable key at the top of Part 1.');
-  damtourSupabase = window.supabase.createClient(DAMTOUR_SUPABASE_URL, DAMTOUR_SUPABASE_PUBLISHABLE_KEY);
+  if (!hasSupabaseConfig()) throw new Error('Add your Supabase URL and Publishable key at the top of Part 1.');
+  damtourSupabase = window.supabase.createClient(DAMTOUR_SUPABASE_URL, DAMTOUR_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
   return damtourSupabase;
 }
 
@@ -1454,7 +1463,10 @@ function damtourRestoreTrip(data) {
 async function signInWithGoogle() {
   try {
     const sb = damtourGetClient();
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } });
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + '/index.html' }
+    });
     if (error) throw error;
   } catch (e) { showToast(e.message || 'Google sign-in failed.', 'error'); }
 }
@@ -1595,7 +1607,7 @@ async function deleteSavedTrip(id) {
 }
 
 async function damtourInitAuth() {
-  if (!DAMTOUR_SUPABASE_URL.trim() || !DAMTOUR_SUPABASE_PUBLISHABLE_KEY.trim()) { damtourSession = null; damtourUpdateAuthUI(); return; }
+  if (!hasSupabaseConfig()) { damtourSession = null; damtourUpdateAuthUI(); return; }
   try {
     const sb = damtourGetClient();
     const { data } = await sb.auth.getSession();
