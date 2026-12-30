@@ -251,19 +251,14 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   );
   const baseCoords = lookupFallbackCoords(dest) || [20.5937, 78.9629];
   const usedKeys = new Set();
-  const mallDayIndices = [];
 
-  dayPlans.forEach((dp, dIdx) => {
+  dayPlans.forEach(dp => {
     (dp.stops || []).forEach(st => {
       const k = normalizeSpotKey(st?.name, dest);
       if (k) usedKeys.add(k);
-      if (/mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || ''))) {
-        mallDayIndices.push(dIdx);
-      }
     });
   });
 
-  // Deduplicate malls if two land on the same day when days >= 4
   const seenMallDays = new Set();
   dayPlans.forEach((dp, dIdx) => {
     if (!Array.isArray(dp.stops)) dp.stops = [];
@@ -313,15 +308,9 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
     };
   };
 
-  // Target distinct day indices for malls
-  const targetDays = [];
-  if (requiredMalls === 1) {
-    targetDays.push(dayPlans.length - 1);
-  } else {
-    const firstDay = Math.max(0, Math.min(dayPlans.length - 2, 1));
-    const secondDay = dayPlans.length - 1;
-    targetDays.push(firstDay, secondDay);
-  }
+  const targetDays = requiredMalls === 1
+    ? [dayPlans.length - 1]
+    : [Math.max(0, Math.min(dayPlans.length - 2, 1)), dayPlans.length - 1];
 
   for (const targetIdx of targetDays) {
     if (mallCount >= requiredMalls) break;
@@ -1130,6 +1119,11 @@ function syncGeneratedSectionsVisibility() {
   if (show) ensureHotelManagerUI();
 }
 
+function shortPlaceLabel(rawName, fallback = 'Place') {
+  const firstPart = String(rawName || '').split(',')[0].trim();
+  return firstPart || fallback;
+}
+
 function ensureHotelManagerUI() {
   if (!itineraryGenerated || getCurrentPageFile() !== 'trip-planner.html') return;
   let host = $('hotelManagerSection');
@@ -1140,21 +1134,21 @@ function ensureHotelManagerUI() {
     host.id = 'hotelManagerSection';
     host.className = 'card airvago-card hotel-manager-card';
     host.innerHTML = `
-      <div class="section-head">
-        <h3>Hotels, Arrival Location &amp; Nearby Food</h3>
-        <p class="muted">Search hotels for your destination, compare prices, and replace the default stay.</p>
+      <div class="saved-place-header">
+        <h3>Stays</h3>
+        <span class="badge" id="hotelManagerCurrentBadge">${esc(shortPlaceLabel(safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Default Stay', 'Stay'))}</span>
       </div>
-      <div class="hotel-search-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-        <input id="hotelSearchCityInput" type="text" placeholder="Enter city or arrival point" style="flex:1;min-width:180px;">
+      <div class="hotel-search-bar">
+        <input id="hotelSearchCityInput" type="text" placeholder="City or arrival point">
         <button type="button" id="findHotelsBtn" onclick="findHotelsForTrip()">Find Hotels</button>
       </div>
-      <div class="hotel-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-        <button type="button" class="secondary hotel-tab-btn active" data-hotel-tab="hotels" onclick="switchHotelManagerTab('hotels')">Nearby Hotels</button>
+      <div class="hotel-tabs" role="tablist">
+        <button type="button" class="secondary hotel-tab-btn active" data-hotel-tab="hotels" onclick="switchHotelManagerTab('hotels')">Hotels</button>
         <button type="button" class="secondary hotel-tab-btn" data-hotel-tab="food" onclick="switchHotelManagerTab('food')">Food</button>
-        <button type="button" class="secondary hotel-tab-btn" data-hotel-tab="arrival" onclick="switchHotelManagerTab('arrival')">Arrival Location</button>
+        <button type="button" class="secondary hotel-tab-btn" data-hotel-tab="arrival" onclick="switchHotelManagerTab('arrival')">Arrival</button>
       </div>
-      <div id="hotelManagerStatus" class="hint" style="margin-bottom:8px;">Default stay selected. Click Find Hotels to load options.</div>
-      <div id="hotelManagerMap" class="hotel-manager-map" style="height:240px;border-radius:12px;overflow:hidden;margin-bottom:12px;"></div>
+      <div id="hotelManagerStatus" class="hint">Tap Find Hotels to load stays.</div>
+      <div id="hotelManagerMap" class="hotel-manager-map"></div>
       <div id="hotelManagerTableWrap" class="table-responsive"></div>
     `;
     anchor.parentElement.insertBefore(host, anchor);
@@ -1163,6 +1157,7 @@ function ensureHotelManagerUI() {
   if ($('hotelSearchCityInput') && !safeValue('hotelSearchCityInput').trim() && dest) {
     $('hotelSearchCityInput').value = dest;
   }
+  safeText('hotelManagerCurrentBadge', shortPlaceLabel(safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Default Stay', 'Stay'));
   renderHotelManagerTabContent();
 }
 
@@ -1186,11 +1181,11 @@ function renderHotelManagerTabContent() {
   const status = $('hotelManagerStatus');
   if (!wrap) return;
   const city = safeValue('hotelSearchCityInput').trim() || safeValue('to').trim() || 'Destination';
-  const arrivalPoint = safeValue('arrivalPoint').trim() || `${city} Station / Terminal`;
+  const arrivalPoint = safeValue('arrivalPoint').trim() || `${city} Station`;
 
   if (activeHotelManagerTab === 'arrival') {
-    if (status) status.textContent = `Arrival location: ${arrivalPoint}`;
-    wrap.innerHTML = `<table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:8px;">Arrival Point</th><th style="text-align:left;padding:8px;">City</th><th style="text-align:left;padding:8px;">Action</th></tr></thead><tbody><tr><td style="padding:8px;">${esc(arrivalPoint)}</td><td style="padding:8px;">${esc(city)}</td><td style="padding:8px;"><button type="button" class="secondary" onclick="focusArrivalOnHotelMap()">Locate on Map</button></td></tr></tbody></table>`;
+    if (status) status.textContent = shortPlaceLabel(arrivalPoint, city);
+    wrap.innerHTML = `<div class="hotel-compact-list"><div class="hotel-compact-row"><strong>${esc(shortPlaceLabel(arrivalPoint, city))}</strong><button type="button" class="secondary" onclick="focusArrivalOnHotelMap()">Locate</button></div></div>`;
     focusArrivalOnHotelMap();
     return;
   }
@@ -1198,24 +1193,26 @@ function renderHotelManagerTabContent() {
   const bucket = activeHotelManagerTab === 'food' ? 'arrival' : 'stay';
   const list = (geoState.places[bucket]?.length ? geoState.places[bucket] : []).slice(0, 8);
   if (!list.length) {
-    wrap.innerHTML = `<p class="hint">Click <strong>Find Hotels</strong> to load ${activeHotelManagerTab === 'food' ? 'nearby restaurants' : 'hotels'} in ${esc(city)}.</p>`;
+    wrap.innerHTML = `<p class="hint">Tap Find Hotels.</p>`;
     return;
   }
 
   if (activeHotelManagerTab === 'food') {
-    if (status) status.textContent = `Showing ${list.length} food options near ${city}.`;
-    wrap.innerHTML = `<table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:8px;">Restaurant</th><th style="text-align:left;padding:8px;">Area</th><th style="text-align:left;padding:8px;">Est. / Person</th></tr></thead><tbody>${list.map((p, i) => `<tr><td style="padding:8px;"><strong>${esc(p.name)}</strong></td><td style="padding:8px;">${esc(p.address || city)}</td><td style="padding:8px;">${money(180 + (i % 4) * 70)}</td></tr>`).join('')}</tbody></table>`;
+    if (status) status.textContent = `${list.length} nearby`;
+    wrap.innerHTML = `<div class="hotel-compact-list">${list.map((p, i) => `<div class="hotel-compact-row"><strong>${esc(shortPlaceLabel(p.name, 'Restaurant'))}</strong><span class="badge">${money(180 + (i % 4) * 70)}</span></div>`).join('')}</div>`;
     const map = ensureMap('hotelMgr', 'hotelManagerMap', [list[0].lat, list[0].lon], 14);
     if (map) addMapMarkers('hotelMgr', list);
     return;
   }
 
-  if (status) status.textContent = `Showing ${list.length} hotels in ${city}. Current default: ${safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Default Stay'}.`;
-  wrap.innerHTML = `<table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:8px;">Hotel Name</th><th style="text-align:left;padding:8px;">Area</th><th style="text-align:left;padding:8px;">Stay Price</th><th style="text-align:left;padding:8px;">Action</th></tr></thead><tbody>${list.map((h, i) => {
+  const currentHotel = safeValue('selectedHotelName') || aiPlanState?.hotelName || '';
+  if (status) status.textContent = `${list.length} stays`;
+  wrap.innerHTML = `<div class="hotel-compact-list">${list.map((h, i) => {
     const price = estimateHotelStayPrice(i);
-    const isCurrent = (safeValue('selectedHotelName') || '') === h.name;
-    return `<tr><td style="padding:8px;"><strong>${esc(h.name)}</strong></td><td style="padding:8px;">${esc(h.address || city)}</td><td style="padding:8px;">${money(price)}</td><td style="padding:8px;"><button type="button" ${isCurrent ? 'disabled' : ''} onclick="replaceSelectedHotelWithPrice(${i}, '${bucket}')">${isCurrent ? 'Selected' : 'Replace'}</button></td></tr>`;
-  }).join('')}</tbody></table>`;
+    const label = shortPlaceLabel(h.name, 'Hotel');
+    const isCurrent = currentHotel === h.name || currentHotel === label;
+    return `<div class="hotel-compact-row"><div class="hotel-compact-meta"><strong>${esc(label)}</strong><span class="badge">${money(price)}</span></div><button type="button" ${isCurrent ? 'disabled' : ''} onclick="replaceSelectedHotelWithPrice(${i}, '${bucket}')">${isCurrent ? 'Selected' : '+ Replace'}</button></div>`;
+  }).join('')}</div>`;
 
   const center = isValidLatLon(list[0].lat, list[0].lon) ? [list[0].lat, list[0].lon] : [20.5937, 78.9629];
   const map = ensureMap('hotelMgr', 'hotelManagerMap', center, 14);
@@ -1242,7 +1239,7 @@ async function findHotelsForTrip() {
   const city = safeValue('hotelSearchCityInput').trim() || safeValue('to').trim();
   if (!city) { showToast('Enter a city to search hotels.', 'error'); return; }
   const status = $('hotelManagerStatus');
-  if (status) status.textContent = `Searching hotels & restaurants in ${city}...`;
+  if (status) status.textContent = `Searching ${city}...`;
   try {
     const [hotelsRes, foodRes] = await Promise.all([
       searchPlacesAround(city, 'accommodation.hotel', 12),
@@ -1253,7 +1250,7 @@ async function findHotelsForTrip() {
     if ($('stayArea')) $('stayArea').value = city;
     renderPlaceCards('stayResults', geoState.places.stay, 'stay');
     renderHotelManagerTabContent();
-    showToast(`Loaded ${geoState.places.stay.length} hotels for ${city}.`);
+    showToast(`Loaded ${geoState.places.stay.length} hotels.`);
   } catch (e) {
     if (status) status.textContent = e.message || 'Could not load hotels right now.';
   }
@@ -1264,11 +1261,12 @@ function replaceSelectedHotelWithPrice(index, bucket = 'stay') {
   const hotel = pool[index];
   if (!hotel) return;
   const price = estimateHotelStayPrice(index);
+  const label = shortPlaceLabel(hotel.name, 'Hotel');
   if ($('hotelAmount')) $('hotelAmount').value = String(price);
   if (aiPlanState) aiPlanState.stayTotal = price;
-  replaceSelectedHotel(hotel.name);
+  replaceSelectedHotel(label);
   renderHotelManagerTabContent();
-  showToast(`Replaced stay with ${hotel.name} (${money(price)}).`);
+  showToast(`Replaced stay with ${label} (${money(price)}).`);
 }
 
 function getUsedItineraryNames() {
@@ -1297,7 +1295,7 @@ function renderDayExplore() {
   const cats = categoriesFor(city || '');
   let out = '';
   for (let d = 1; d <= days; d++) {
-    out += `<div class="day-card-shell" id="day-card-${d}"><div class="day-heading"><h4>Day ${d}${city ? ' &ndash; ' + esc(city) : ''}</h4><span class="badge">Day ${d}</span></div><div id="day-list-${d}"></div><div class="place-form no-print"><button type="button" class="secondary" onclick="toggleSpotFinderForDay(${d})">+ Add Location</button><select id="time-${d}"><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option></select></div></div>`;
+    out += `<div class="day-card-shell" id="day-card-${d}"><div class="day-heading"><h4>Day ${d}${city ? ' &ndash; ' + esc(city) : ''}</h4><span class="badge">Day ${d}</span></div><div id="day-list-${d}"></div><div class="place-form no-print"><button type="button" class="secondary" onclick="toggleSpotFinderForDay(${d})">+ Add</button><select id="time-${d}"><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option></select></div></div>`;
   }
   container.innerHTML = out;
   container.dataset.renderedDays = String(days);
@@ -1319,7 +1317,7 @@ function toggleCardTransitPanel(btn) {
 function appendSavedPlace(day, place, time) {
   const list = $('day-list-' + day);
   if (!list) return;
-  const name = String(place.name || '').trim();
+  const name = shortPlaceLabel(place.name, '');
   if (!name || isNumberedPlaceholderName(name)) return;
   const prev = list.querySelectorAll('.saved-place'), card = document.createElement('div');
   const city = safeValue('to').trim(), metroAllowed = hasMetroCity(city);
@@ -1334,12 +1332,12 @@ function appendSavedPlace(day, place, time) {
   card.dataset.name = name; card.dataset.category = place.category || 'Historical Places'; card.dataset.time = time || 'Morning';
   card.dataset.lat = resolvedLat; card.dataset.lon = resolvedLon; card.dataset.travelAdded = isAdded ? 'true' : 'false';
 
-  card.innerHTML = `<div class="saved-place-header"><strong>${esc(name)}</strong><span class="badge">${esc(time || 'Morning')}</span></div><div class="place-links no-print"><button type="button" class="secondary" onclick="showFoodNearPlace(this)">Nearby Food</button>${prev.length ? `<button type="button" class="secondary" onclick="toggleCardTransitPanel(this)">${isAdded ? 'Hide Travel' : '+ Add Travel'}</button>` : ''}<button type="button" class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews();renderAIRouteMap(${day})">Remove</button></div><div class="meal-panel"><b>Food &amp; entry estimate per person (₹)</b><div class="meal-grid"><div><label>AMOUNT / PERSON (₹)</label><input class="food-input" type="number" min="0" value="${defaultFood}" placeholder="0" oninput="updateAmountPreviews()"><small class="amount-preview food-preview">Per-person &times; travellers = total</small></div></div></div>`;
+  card.innerHTML = `<div class="saved-place-header"><strong>${esc(name)}</strong><span class="badge">${esc(time || 'Morning')}</span></div><div class="place-links no-print"><button type="button" class="secondary" onclick="showFoodNearPlace(this)">Food</button>${prev.length ? `<button type="button" class="secondary" onclick="toggleCardTransitPanel(this)">${isAdded ? 'Hide Travel' : '+ Travel'}</button>` : ''}<button type="button" class="secondary" onclick="this.closest('.saved-place').remove();updateAmountPreviews();renderAIRouteMap(${day})">Remove</button></div><div class="meal-panel"><b>Food &amp; entry / person (₹)</b><div class="meal-grid"><div><input class="food-input" type="number" min="0" value="${defaultFood}" placeholder="0" oninput="updateAmountPreviews()"><small class="amount-preview food-preview"></small></div></div></div>`;
 
   if (prev.length) {
     const previous = prev[prev.length - 1], journey = document.createElement('div');
     journey.className = `journey-panel${isAdded ? '' : ' hidden'}`;
-    journey.innerHTML = `<b>Ride: ${esc(previous.dataset.name)} &rarr; ${esc(name)}</b><div class="journey-grid" style="margin-top:8px"><div><label>MODE</label><select class="local-mode" onchange="applyLocalModeEstimate(this)"><option value="Auto / Cab">Auto / Cab</option>${metroAllowed ? '<option value="Metro">Metro</option>' : ''}<option value="Local Bus">Local Bus</option><option value="Walking">Walking</option></select></div><div><label>FARE (₹)</label><input class="local-amount" type="number" min="0" value="${defaultLocalAmt}" oninput="updateAmountPreviews()"><small class="amount-preview local-preview">Total: ₹${defaultLocalAmt}</small></div><div><label>TYPE</label><select class="local-type" onchange="updateAmountPreviews()"><option value="ride">Total ride</option><option value="person">Per person</option></select></div></div>`;
+    journey.innerHTML = `<b>${esc(previous.dataset.name)} &rarr; ${esc(name)}</b><div class="journey-grid" style="margin-top:8px"><div><select class="local-mode" onchange="applyLocalModeEstimate(this)"><option value="Auto / Cab">Auto / Cab</option>${metroAllowed ? '<option value="Metro">Metro</option>' : ''}<option value="Local Bus">Local Bus</option><option value="Walking">Walking</option></select></div><div><input class="local-amount" type="number" min="0" value="${defaultLocalAmt}" oninput="updateAmountPreviews()"><small class="amount-preview local-preview"></small></div><div><select class="local-type" onchange="updateAmountPreviews()"><option value="ride">Ride</option><option value="person">Person</option></select></div></div>`;
     card.appendChild(journey);
   }
   list.appendChild(card);
@@ -1509,7 +1507,7 @@ function addMapMarkers(key, places) {
   if (!layer) return;
   layer.clearLayers();
   const bounds = [];
-  places.forEach(p => { if (!isValidLatLon(p.lat, p.lon)) return; bounds.push([p.lat, p.lon]); L.marker([p.lat, p.lon]).addTo(layer).bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.address || '')}`); });
+  places.forEach(p => { if (!isValidLatLon(p.lat, p.lon)) return; bounds.push([p.lat, p.lon]); L.marker([p.lat, p.lon]).addTo(layer).bindPopup(`<b>${esc(shortPlaceLabel(p.name, 'Place'))}</b>`); });
   if (map && bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
 }
 function cleanGeoapifyPlaceName(props, fallbackCity = '') {
@@ -1542,12 +1540,13 @@ async function searchPlacesAround(query, categories, limit = 20) {
 }
 
 function replaceSelectedHotel(hotelName) {
-  const cleanName = String(hotelName || '').trim();
+  const cleanName = shortPlaceLabel(hotelName, '');
   if (!cleanName) return;
   if ($('selectedHotelName')) $('selectedHotelName').value = cleanName;
   if (aiPlanState) aiPlanState.hotelName = cleanName;
   const labelEl = $('selectedHotelLabel') || $('hotelNameDisplay');
   if (labelEl) labelEl.textContent = cleanName;
+  safeText('hotelManagerCurrentBadge', cleanName);
   updateAmountPreviews();
 }
 function selectHotelFromPool(index, button, bucket = 'stay') {
@@ -1556,7 +1555,7 @@ function selectHotelFromPool(index, button, bucket = 'stay') {
   if (!hotel) return;
   if ($('hotelAmount')) $('hotelAmount').value = String(estimateHotelStayPrice(index));
   replaceSelectedHotel(hotel.name);
-  document.querySelectorAll('.select-hotel-btn').forEach(btn => { btn.textContent = '+ Select Hotel (Replace)'; btn.disabled = false; });
+  document.querySelectorAll('.select-hotel-btn').forEach(btn => { btn.textContent = '+ Replace'; btn.disabled = false; });
   if (button) { button.textContent = 'Selected'; button.disabled = true; }
   renderHotelManagerTabContent();
 }
@@ -1565,7 +1564,7 @@ function renderPlaceCards(targetId, places, kind) {
   if (!target) return;
   if (!places.length) { target.innerHTML = '<p class="hint">No matching places found.</p>'; return; }
   const bucket = targetId === 'arrivalResults' ? 'arrival' : (kind === 'stay' ? 'stay' : 'trip');
-  target.innerHTML = places.slice(0, 12).map((p, i) => `<article class="map-place"><strong>${esc(p.name)}</strong><p class="muted">${esc(p.address || '')}</p>${kind === 'trip' ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this,'trip')">+ Add to Card</button></div>` : (kind === 'stay' ? `<div class="day-choice"><button type="button" class="select-hotel-btn" onclick="selectHotelFromPool(${i},this,'${bucket}')">+ Select Hotel (Replace)</button></div>` : '')}</article>`).join('');
+  target.innerHTML = places.slice(0, 12).map((p, i) => `<article class="map-place"><div class="saved-place-header"><strong>${esc(shortPlaceLabel(p.name, 'Place'))}</strong>${kind === 'stay' ? `<span class="badge">${money(estimateHotelStayPrice(i))}</span>` : ''}</div>${kind === 'trip' ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this,'trip')">+ Add</button></div>` : (kind === 'stay' ? `<div class="day-choice"><button type="button" class="select-hotel-btn" onclick="selectHotelFromPool(${i},this,'${bucket}')">+ Replace</button></div>` : '')}</article>`).join('');
 }
 async function searchStayPlaces(category) {
   if (!itineraryGenerated) return;
@@ -1603,7 +1602,7 @@ function addGeoPlace(index, button, bucket = 'trip') {
   if (isDuplicateItinerarySpot(p.name, city)) { showToast('This place is already added to your itinerary.', 'error'); return; }
   appendSavedPlace(day, p, safeValue('time-' + day) || 'Morning');
   if (button) { button.textContent = 'Added'; button.disabled = true; }
-  showToast(`Added ${p.name} to Day ${day}.`);
+  showToast(`Added ${shortPlaceLabel(p.name, 'Place')} to Day ${day}.`);
   if (activeAIDay === day) setTimeout(() => renderAIRouteMap(day), 100);
 }
 function showFoodNearPlace(button) {
@@ -1613,16 +1612,16 @@ function showFoodNearPlace(button) {
   if (old) { old.remove(); return; }
   const panel = document.createElement('div');
   panel.className = 'food-near-panel';
-  panel.innerHTML = '<div class="hint">Searching restaurants...</div>';
+  panel.innerHTML = '<div class="hint">Searching...</div>';
   place.appendChild(panel);
   searchPlacesAround(indiaSearchText(place.dataset.name, safeValue('to').trim()), 'catering.restaurant', 6)
-    .then(r => { panel.innerHTML = r.places.map(p => `<div class="map-place"><strong>${esc(p.name)}</strong></div>`).join(''); })
+    .then(r => { panel.innerHTML = r.places.map(p => `<div class="map-place"><strong>${esc(shortPlaceLabel(p.name, 'Restaurant'))}</strong></div>`).join(''); })
     .catch(err => { panel.innerHTML = `<div class="hint">${esc(err.message)}</div>`; });
 }
 
 async function searchGeneralPlaces(city, category, label) {
   const status = $('exploreCategoryPanel');
-  if (status) status.innerHTML = `<p class="hint">Finding ${esc(label)} in ${esc(city)}…</p>`;
+  if (status) status.innerHTML = `<p class="hint">${esc(label)} · ${esc(city)}</p>`;
   try {
     let r = null;
     if (hasGeminiKey()) r = await fetchGeminiExplorePlaces(city, label);
@@ -1632,10 +1631,10 @@ async function searchGeneralPlaces(city, category, label) {
     addMapMarkers('general', r.places);
     if ($('generalExploreResults')) {
       $('generalExploreResults').innerHTML = r.places.slice(0, 12).map((p, i) =>
-        `<article class="explore-place-card"><h4>${esc(p.name)}</h4><p class="muted">${esc(p.address)}</p><button type="button" onclick="addGeneralExplorePlace(${i},this)">+ Add to Trip</button></article>`
+        `<article class="explore-place-card"><div class="saved-place-header"><h4>${esc(shortPlaceLabel(p.name, 'Place'))}</h4><span class="badge">${esc(label || 'Spot')}</span></div><button type="button" onclick="addGeneralExplorePlace(${i},this)">+ Add</button></article>`
       ).join('');
     }
-    if (status) status.innerHTML = `<p class="hint">Found ${r.places.length} ${esc(label)} places in ${esc(city)}.</p>`;
+    if (status) status.innerHTML = `<p class="hint">${r.places.length} places</p>`;
   } catch (e) { if (status) status.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
 function addGeneralExplorePlace(index, button) {
@@ -1647,8 +1646,8 @@ function addGeneralExplorePlace(index, button) {
     list.push(place);
     sessionStorage.setItem('damtour_pending_spots', JSON.stringify(list));
   } catch (e) {}
-  if (button) { button.textContent = 'Queued for Planner'; button.disabled = true; }
-  showToast(`Queued ${place.name} for Trip Planner.`);
+  if (button) { button.textContent = 'Added'; button.disabled = true; }
+  showToast(`Queued ${shortPlaceLabel(place.name, 'Place')} for Trip Planner.`);
 }
 
 function initializePlannerListeners() {
@@ -1946,19 +1945,20 @@ function consumePendingPlannerTransfers() {
 
 Object.assign(window, {
   showToast, attachMapboxAutocomplete, initializeMapboxInputs,
-  syncGeneratedSectionsVisibility, ensureHotelManagerUI, switchHotelManagerTab,
-  estimateHotelStayPrice, renderHotelManagerTabContent, focusArrivalOnHotelMap,
-  findHotelsForTrip, replaceSelectedHotelWithPrice, getUsedItineraryNames,
-  isDuplicateItinerarySpot, renderDayExplore, toggleCardTransitPanel, appendSavedPlace,
-  applyLocalModeEstimate, addExpense, calculateEstimate, getEffectiveOutboundCost,
-  getEffectiveReturnCost, updateAmountPreviews, updateLiveSummary, downloadTripPDF,
-  saveProfile, loadProfile, editProfile, geocode, ensureMap, resizeMap, addMapMarkers,
-  searchPlacesAround, replaceSelectedHotel, selectHotelFromPool, renderPlaceCards,
-  searchStayPlaces, searchTripAttractions, addGeoPlace, showFoodNearPlace,
-  searchGeneralPlaces, addGeneralExplorePlace, damtourGetClient, damtourCollectTrip,
-  damtourRestoreTrip, signInWithGoogle, signUpUser, signInUser, signOutUser,
-  damtourUpdateAuthUI, damtourLoadHistory, damtourRenderHistory, saveCurrentTrip,
-  loadSavedTrip, deleteSavedTrip, damtourInitAuth
+  syncGeneratedSectionsVisibility, shortPlaceLabel, ensureHotelManagerUI,
+  switchHotelManagerTab, estimateHotelStayPrice, renderHotelManagerTabContent,
+  focusArrivalOnHotelMap, findHotelsForTrip, replaceSelectedHotelWithPrice,
+  getUsedItineraryNames, isDuplicateItinerarySpot, renderDayExplore,
+  toggleCardTransitPanel, appendSavedPlace, applyLocalModeEstimate,
+  addExpense, calculateEstimate, getEffectiveOutboundCost, getEffectiveReturnCost,
+  updateAmountPreviews, updateLiveSummary, downloadTripPDF, saveProfile, loadProfile,
+  editProfile, geocode, ensureMap, resizeMap, addMapMarkers, searchPlacesAround,
+  replaceSelectedHotel, selectHotelFromPool, renderPlaceCards, searchStayPlaces,
+  searchTripAttractions, addGeoPlace, showFoodNearPlace, searchGeneralPlaces,
+  addGeneralExplorePlace, damtourGetClient, damtourCollectTrip, damtourRestoreTrip,
+  signInWithGoogle, signUpUser, signInUser, signOutUser, damtourUpdateAuthUI,
+  damtourLoadHistory, damtourRenderHistory, saveCurrentTrip, loadSavedTrip,
+  deleteSavedTrip, damtourInitAuth
 });
 
 function damtourInitializeApp() {
