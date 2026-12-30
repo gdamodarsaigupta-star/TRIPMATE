@@ -60,7 +60,10 @@
   <div class="card airvago-card">
     <div class="field" style="margin-bottom:0">
       <label for="exploreCity">ENTER CITY OR TOWN</label>
-      <div class="explore-search-input"><input id="exploreCity" placeholder="e.g. Visakhapatnam, Varanasi, Ooty" autocomplete="off"></div>
+      <div class="explore-search-input" style="display:flex;gap:8px;align-items:center">
+        <input id="exploreCity" placeholder="e.g. Visakhapatnam, Varanasi, Ooty" autocomplete="off" style="flex:1">
+        <button type="button" onclick="searchExploreCity()">Search</button>
+      </div>
     </div>
   </div>
   <div id="exploreCategories" class="explore-category-grid"></div>
@@ -71,11 +74,26 @@
 </main>
 </div>
 <nav class="bottom-nav no-print" aria-label="Primary sections">
-  <button type="button" class="tab" data-screen="homeScreen" onclick="window.location.href='index.html';"><span class="tab-label">Home</span></button>
-  <button type="button" class="tab" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';"><span class="tab-label">AI Planner</span></button>
-  <button type="button" class="tab active" data-screen="exploreScreen" onclick="window.location.href='explore.html';"><span class="tab-label">Explore</span></button>
-  <button type="button" class="tab" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';"><span class="tab-label">Saved</span></button>
-  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';"><span class="tab-label">Profile</span></button>
+  <button type="button" class="tab" data-screen="homeScreen" onclick="window.location.href='index.html';">
+    <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span class="tab-label">Home</span>
+  </button>
+  <button type="button" class="tab" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';">
+    <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span class="tab-label">AI Planner</span>
+  </button>
+  <button type="button" class="tab active" data-screen="exploreScreen" onclick="window.location.href='explore.html';">
+    <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon points="16.2 7.8 13.8 13.8 7.8 16.2 10.2 10.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span class="tab-label">Explore</span>
+  </button>
+  <button type="button" class="tab" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';">
+    <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span class="tab-label">Saved</span>
+  </button>
+  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';">
+    <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 20a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span class="tab-label">Profile</span>
+  </button>
 </nav>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
