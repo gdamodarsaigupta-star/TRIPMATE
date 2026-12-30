@@ -238,13 +238,115 @@ async function fetchGeoapifyPopularSpots(dest, limit = 18) {
   } catch (e) { return []; }
 }
 
+function getRequiredMallCount(days) {
+  const d = Math.max(1, Number(days) || 1);
+  return d >= 4 ? 2 : 1;
+}
+
+function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
+  if (!Array.isArray(dayPlans) || !dayPlans.length) return dayPlans;
+  const requiredMalls = getRequiredMallCount(dayPlans.length);
+  const mallCandidates = (Array.isArray(geoSpots) ? geoSpots : []).filter(s =>
+    /mall/i.test(String(s?.category || '')) || /\bmall\b/i.test(String(s?.name || ''))
+  );
+  const baseCoords = lookupFallbackCoords(dest) || [20.5937, 78.9629];
+  const usedKeys = new Set();
+  const mallDayIndices = [];
+
+  dayPlans.forEach((dp, dIdx) => {
+    (dp.stops || []).forEach(st => {
+      const k = normalizeSpotKey(st?.name, dest);
+      if (k) usedKeys.add(k);
+      if (/mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || ''))) {
+        mallDayIndices.push(dIdx);
+      }
+    });
+  });
+
+  // Deduplicate malls if two land on the same day when days >= 4
+  const seenMallDays = new Set();
+  dayPlans.forEach((dp, dIdx) => {
+    if (!Array.isArray(dp.stops)) dp.stops = [];
+    const hasMallHere = dp.stops.some(st => /mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || '')));
+    if (hasMallHere) {
+      if (seenMallDays.has(dIdx)) {
+        dp.stops = dp.stops.filter(st => !(/mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || ''))));
+      } else {
+        seenMallDays.add(dIdx);
+      }
+    }
+  });
+
+  let mallCount = seenMallDays.size;
+  let candIdx = 0;
+
+  const pickNextMall = (fallbackSlotIdx) => {
+    while (candIdx < mallCandidates.length) {
+      const c = mallCandidates[candIdx++];
+      const k = normalizeSpotKey(c.name, dest);
+      if (k && !usedKeys.has(k)) {
+        usedKeys.add(k);
+        return {
+          name: c.name,
+          category: 'Malls',
+          time: 'Evening',
+          lat: Number((isValidLatLon(c.lat, c.lon) ? c.lat : baseCoords[0]).toFixed(5)),
+          lon: Number((isValidLatLon(c.lat, c.lon) ? c.lon : baseCoords[1]).toFixed(5)),
+          hasExactCoords: isValidLatLon(c.lat, c.lon),
+          entryPerPerson: categoryData.Malls.cost,
+          foodPerPerson: 220,
+          localTravelTotal: 120
+        };
+      }
+    }
+    const label = fallbackSlotIdx === 1 ? `${dest} Central Mall` : `${dest} City Center Mall`;
+    return {
+      name: label,
+      category: 'Malls',
+      time: 'Evening',
+      lat: Number(baseCoords[0].toFixed(5)),
+      lon: Number(baseCoords[1].toFixed(5)),
+      hasExactCoords: false,
+      entryPerPerson: categoryData.Malls.cost,
+      foodPerPerson: 220,
+      localTravelTotal: 120
+    };
+  };
+
+  // Target distinct day indices for malls
+  const targetDays = [];
+  if (requiredMalls === 1) {
+    targetDays.push(dayPlans.length - 1);
+  } else {
+    const firstDay = Math.max(0, Math.min(dayPlans.length - 2, 1));
+    const secondDay = dayPlans.length - 1;
+    targetDays.push(firstDay, secondDay);
+  }
+
+  for (const targetIdx of targetDays) {
+    if (mallCount >= requiredMalls) break;
+    const dp = dayPlans[targetIdx];
+    if (!dp) continue;
+    const alreadyHas = (dp.stops || []).some(st => /mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || '')));
+    if (alreadyHas) continue;
+    const mallStop = pickNextMall(targetIdx);
+    if (!Array.isArray(dp.stops)) dp.stops = [];
+    if (dp.stops.length >= 3) dp.stops[dp.stops.length - 1] = mallStop;
+    else dp.stops.push(mallStop);
+    seenMallDays.add(targetIdx);
+    mallCount = seenMallDays.size;
+  }
+
+  return dayPlans.map(dp => ({ ...dp, stops: orderStopsGeographically(dp.stops || []) }));
+}
+
 function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = []) {
   const baseCoords = lookupFallbackCoords(dest) || [20.5937, 78.9629];
   const usedNames = new Set();
   const slots = ['Morning', 'Afternoon', 'Evening'];
   let poolIdx = 0;
 
-  return rawPlans.map((dp, dIdx) => {
+  const plans = rawPlans.map((dp, dIdx) => {
     const dayNum = dp.day || (dIdx + 1);
     const stops = [];
     (dp.stops || []).slice(0, 3).forEach((st, sIdx) => {
@@ -278,6 +380,8 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = []) {
     });
     return { day: dayNum, dateLabel: formatDayDate(startDateStr, dayNum), stops: orderStopsGeographically(stops) };
   });
+
+  return ensureMallRuleOnDayPlans(plans, dest, geoSpots);
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
@@ -285,9 +389,13 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
+  const mallRule = days >= 4
+    ? 'Include at least 2 famous shopping malls on DIFFERENT days.'
+    : 'Include at least 1 famous shopping mall.';
   const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 Pick ONLY real, famous, most visited places in and near ${dest}. Never invent or use placeholder names.
 No duplicate places across the entire trip.
+${mallRule}
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
@@ -310,7 +418,7 @@ Return ONLY valid JSON:
   try { parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]); } catch (e) { return null; }
   if (!Array.isArray(parsed) || !parsed.length) return null;
 
-  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(12, days * 4));
+  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(14, days * 4));
   const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, geoSpots);
   const seenKeys = new Set();
   for (const dp of sanitized) {
@@ -329,11 +437,11 @@ Return ONLY valid JSON:
     }));
     dp.stops = orderStopsGeographically(uniqueStops);
   }
-  return sanitized;
+  return ensureMallRuleOnDayPlans(sanitized, dest, geoSpots);
 }
 
 async function buildGeoapifyItinerary(dest, days, startDateStr) {
-  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(6, days * 3));
+  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(8, days * 4));
   const dayPlans = [], used = new Set();
   let idx = 0;
   for (let d = 1; d <= days; d++) {
@@ -350,7 +458,7 @@ async function buildGeoapifyItinerary(dest, days, startDateStr) {
     }
     dayPlans.push({ day: d, dateLabel: formatDayDate(startDateStr, d), stops: orderStopsGeographically(stops) });
   }
-  return dayPlans;
+  return ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots);
 }
 
 async function fetchCitySuggestions(query) {
@@ -655,6 +763,8 @@ async function generateAITripPlan(silent = false) {
   if (!dayPlans || !dayPlans.some(dp => dp.stops.length)) {
     dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
   }
+  const geoSpotsForMalls = await fetchGeoapifyPopularSpots(dest, Math.max(12, days * 4)).catch(() => []);
+  dayPlans = ensureMallRuleOnDayPlans(dayPlans, dest, geoSpotsForMalls);
 
   const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(source), resolveAnyIndiaCityCoords(dest)]);
   const roadKm = await fetchRoadDistanceKm(c1, c2);
@@ -888,7 +998,8 @@ Object.assign(window, {
   normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName,
   lookupFallbackCoords, isCoordsReasonableForCity, orderStopsGeographically,
   isWrongCitySpot, lookupSpotExactCoords, resolveExactSpotCoordsAsync,
-  fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots, sanitizeDayPlans,
+  fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots,
+  getRequiredMallCount, ensureMallRuleOnDayPlans, sanitizeDayPlans,
   fetchGeminiItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
   fetchMapboxSuggestions, fetchMapboxRouteCoords, fetchRoadDistanceKm,
   resolveAnyIndiaCityCoords, haversineKm, esc, money, indiaSearchText,
@@ -923,6 +1034,7 @@ document.addEventListener('DOMContentLoaded', () => {
 ========================================================= */
 
 const dayPickerState = {};
+let activeHotelManagerTab = 'hotels';
 
 function showToast(message, type = 'info') {
   const text = String(message || '').trim();
@@ -1006,7 +1118,7 @@ function initializeMapboxInputs() {
 
 function syncGeneratedSectionsVisibility() {
   const show = Boolean(itineraryGenerated);
-  ['generatedOutputsContainer', 'liveBudgetPill', 'jumpToCardsBtn', 'dayExplore', 'aiDayTabs', 'aiRouteMap', 'arrivalMap', 'stayMap', 'tripExploreMap', 'aiBudgetBanner'].forEach(id => {
+  ['generatedOutputsContainer', 'liveBudgetPill', 'jumpToCardsBtn', 'dayExplore', 'aiDayTabs', 'aiRouteMap', 'arrivalMap', 'stayMap', 'tripExploreMap', 'aiBudgetBanner', 'hotelManagerSection'].forEach(id => {
     const el = $(id);
     if (!el) return;
     if (id === 'generatedOutputsContainer' || id === 'liveBudgetPill' || id === 'jumpToCardsBtn') { el.classList.toggle('hidden', !show); el.style.display = show ? '' : 'none'; }
@@ -1015,6 +1127,148 @@ function syncGeneratedSectionsVisibility() {
     else { el.classList.toggle('hidden', !show); }
   });
   if (!show && $('spotFinderBox')) $('spotFinderBox').classList.add('hidden');
+  if (show) ensureHotelManagerUI();
+}
+
+function ensureHotelManagerUI() {
+  if (!itineraryGenerated || getCurrentPageFile() !== 'trip-planner.html') return;
+  let host = $('hotelManagerSection');
+  if (!host) {
+    const anchor = $('summaryRows')?.closest('.card') || $('arrivalMap')?.closest('.card') || $('generatedOutputsContainer');
+    if (!anchor || !anchor.parentElement) return;
+    host = document.createElement('section');
+    host.id = 'hotelManagerSection';
+    host.className = 'card airvago-card hotel-manager-card';
+    host.innerHTML = `
+      <div class="section-head">
+        <h3>Hotels, Arrival Location &amp; Nearby Food</h3>
+        <p class="muted">Search hotels for your destination, compare prices, and replace the default stay.</p>
+      </div>
+      <div class="hotel-search-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <input id="hotelSearchCityInput" type="text" placeholder="Enter city or arrival point" style="flex:1;min-width:180px;">
+        <button type="button" id="findHotelsBtn" onclick="findHotelsForTrip()">Find Hotels</button>
+      </div>
+      <div class="hotel-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <button type="button" class="secondary hotel-tab-btn active" data-hotel-tab="hotels" onclick="switchHotelManagerTab('hotels')">Nearby Hotels</button>
+        <button type="button" class="secondary hotel-tab-btn" data-hotel-tab="food" onclick="switchHotelManagerTab('food')">Food</button>
+        <button type="button" class="secondary hotel-tab-btn" data-hotel-tab="arrival" onclick="switchHotelManagerTab('arrival')">Arrival Location</button>
+      </div>
+      <div id="hotelManagerStatus" class="hint" style="margin-bottom:8px;">Default stay selected. Click Find Hotels to load options.</div>
+      <div id="hotelManagerMap" class="hotel-manager-map" style="height:240px;border-radius:12px;overflow:hidden;margin-bottom:12px;"></div>
+      <div id="hotelManagerTableWrap" class="table-responsive"></div>
+    `;
+    anchor.parentElement.insertBefore(host, anchor);
+  }
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  if ($('hotelSearchCityInput') && !safeValue('hotelSearchCityInput').trim() && dest) {
+    $('hotelSearchCityInput').value = dest;
+  }
+  renderHotelManagerTabContent();
+}
+
+function switchHotelManagerTab(tab) {
+  activeHotelManagerTab = tab || 'hotels';
+  document.querySelectorAll('#hotelManagerSection .hotel-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.hotelTab === activeHotelManagerTab);
+  });
+  renderHotelManagerTabContent();
+}
+
+function estimateHotelStayPrice(index = 0) {
+  const nights = getStayDaysCount();
+  const rooms = Math.max(1, Math.ceil(peopleCount() / 2));
+  const basePerNight = 1500 + (index % 5) * 450;
+  return basePerNight * nights * rooms;
+}
+
+function renderHotelManagerTabContent() {
+  const wrap = $('hotelManagerTableWrap');
+  const status = $('hotelManagerStatus');
+  if (!wrap) return;
+  const city = safeValue('hotelSearchCityInput').trim() || safeValue('to').trim() || 'Destination';
+  const arrivalPoint = safeValue('arrivalPoint').trim() || `${city} Station / Terminal`;
+
+  if (activeHotelManagerTab === 'arrival') {
+    if (status) status.textContent = `Arrival location: ${arrivalPoint}`;
+    wrap.innerHTML = `<table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:8px;">Arrival Point</th><th style="text-align:left;padding:8px;">City</th><th style="text-align:left;padding:8px;">Action</th></tr></thead><tbody><tr><td style="padding:8px;">${esc(arrivalPoint)}</td><td style="padding:8px;">${esc(city)}</td><td style="padding:8px;"><button type="button" class="secondary" onclick="focusArrivalOnHotelMap()">Locate on Map</button></td></tr></tbody></table>`;
+    focusArrivalOnHotelMap();
+    return;
+  }
+
+  const bucket = activeHotelManagerTab === 'food' ? 'arrival' : 'stay';
+  const list = (geoState.places[bucket]?.length ? geoState.places[bucket] : []).slice(0, 8);
+  if (!list.length) {
+    wrap.innerHTML = `<p class="hint">Click <strong>Find Hotels</strong> to load ${activeHotelManagerTab === 'food' ? 'nearby restaurants' : 'hotels'} in ${esc(city)}.</p>`;
+    return;
+  }
+
+  if (activeHotelManagerTab === 'food') {
+    if (status) status.textContent = `Showing ${list.length} food options near ${city}.`;
+    wrap.innerHTML = `<table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:8px;">Restaurant</th><th style="text-align:left;padding:8px;">Area</th><th style="text-align:left;padding:8px;">Est. / Person</th></tr></thead><tbody>${list.map((p, i) => `<tr><td style="padding:8px;"><strong>${esc(p.name)}</strong></td><td style="padding:8px;">${esc(p.address || city)}</td><td style="padding:8px;">${money(180 + (i % 4) * 70)}</td></tr>`).join('')}</tbody></table>`;
+    const map = ensureMap('hotelMgr', 'hotelManagerMap', [list[0].lat, list[0].lon], 14);
+    if (map) addMapMarkers('hotelMgr', list);
+    return;
+  }
+
+  if (status) status.textContent = `Showing ${list.length} hotels in ${city}. Current default: ${safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Default Stay'}.`;
+  wrap.innerHTML = `<table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:8px;">Hotel Name</th><th style="text-align:left;padding:8px;">Area</th><th style="text-align:left;padding:8px;">Stay Price</th><th style="text-align:left;padding:8px;">Action</th></tr></thead><tbody>${list.map((h, i) => {
+    const price = estimateHotelStayPrice(i);
+    const isCurrent = (safeValue('selectedHotelName') || '') === h.name;
+    return `<tr><td style="padding:8px;"><strong>${esc(h.name)}</strong></td><td style="padding:8px;">${esc(h.address || city)}</td><td style="padding:8px;">${money(price)}</td><td style="padding:8px;"><button type="button" ${isCurrent ? 'disabled' : ''} onclick="replaceSelectedHotelWithPrice(${i}, '${bucket}')">${isCurrent ? 'Selected' : 'Replace'}</button></td></tr>`;
+  }).join('')}</tbody></table>`;
+
+  const center = isValidLatLon(list[0].lat, list[0].lon) ? [list[0].lat, list[0].lon] : [20.5937, 78.9629];
+  const map = ensureMap('hotelMgr', 'hotelManagerMap', center, 14);
+  if (map) addMapMarkers('hotelMgr', list);
+}
+
+async function focusArrivalOnHotelMap() {
+  const city = safeValue('hotelSearchCityInput').trim() || safeValue('to').trim();
+  const point = safeValue('arrivalPoint').trim() || city;
+  if (!point) return;
+  try {
+    const loc = await geocode(indiaSearchText(point, city));
+    const center = [Number(loc.lat), Number(loc.lon)];
+    const map = ensureMap('hotelMgr', 'hotelManagerMap', center, 14);
+    if (map && geoState.markers.hotelMgr) {
+      L.marker(center).addTo(geoState.markers.hotelMgr).bindPopup(`<b>${esc(loc.name || point)}</b>`).openPopup();
+    }
+  } catch (e) {}
+}
+
+async function findHotelsForTrip() {
+  if (!itineraryGenerated) return;
+  ensureHotelManagerUI();
+  const city = safeValue('hotelSearchCityInput').trim() || safeValue('to').trim();
+  if (!city) { showToast('Enter a city to search hotels.', 'error'); return; }
+  const status = $('hotelManagerStatus');
+  if (status) status.textContent = `Searching hotels & restaurants in ${city}...`;
+  try {
+    const [hotelsRes, foodRes] = await Promise.all([
+      searchPlacesAround(city, 'accommodation.hotel', 12),
+      searchPlacesAround(city, 'catering.restaurant', 10).catch(() => ({ places: [] }))
+    ]);
+    geoState.places.stay = hotelsRes.places || [];
+    geoState.places.arrival = foodRes.places || [];
+    if ($('stayArea')) $('stayArea').value = city;
+    renderPlaceCards('stayResults', geoState.places.stay, 'stay');
+    renderHotelManagerTabContent();
+    showToast(`Loaded ${geoState.places.stay.length} hotels for ${city}.`);
+  } catch (e) {
+    if (status) status.textContent = e.message || 'Could not load hotels right now.';
+  }
+}
+
+function replaceSelectedHotelWithPrice(index, bucket = 'stay') {
+  const pool = geoState.places[bucket] || geoState.places.stay || [];
+  const hotel = pool[index];
+  if (!hotel) return;
+  const price = estimateHotelStayPrice(index);
+  if ($('hotelAmount')) $('hotelAmount').value = String(price);
+  if (aiPlanState) aiPlanState.stayTotal = price;
+  replaceSelectedHotel(hotel.name);
+  renderHotelManagerTabContent();
+  showToast(`Replaced stay with ${hotel.name} (${money(price)}).`);
 }
 
 function getUsedItineraryNames() {
@@ -1202,6 +1456,7 @@ function updateLiveSummary() {
   let html = rows.map(r => `<div class="summary-row"><span>${esc(r[0])}</span><b>${money(r[1])}</b></div>`).join('');
   html += `<div class="summary-row total"><span>Estimated total cost</span><b>${money(total)}</b></div>`;
   if ($('summaryRows')) $('summaryRows').innerHTML = html;
+  ensureHotelManagerUI();
 }
 
 function downloadTripPDF() { window.print(); }
@@ -1299,9 +1554,11 @@ function selectHotelFromPool(index, button, bucket = 'stay') {
   const pool = geoState.places[bucket]?.length ? geoState.places[bucket] : (geoState.places.stay || geoState.places.arrival || []);
   const hotel = pool[index];
   if (!hotel) return;
+  if ($('hotelAmount')) $('hotelAmount').value = String(estimateHotelStayPrice(index));
   replaceSelectedHotel(hotel.name);
   document.querySelectorAll('.select-hotel-btn').forEach(btn => { btn.textContent = '+ Select Hotel (Replace)'; btn.disabled = false; });
   if (button) { button.textContent = 'Selected'; button.disabled = true; }
+  renderHotelManagerTabContent();
 }
 function renderPlaceCards(targetId, places, kind) {
   const target = $(targetId);
@@ -1321,6 +1578,7 @@ async function searchStayPlaces(category) {
     addMapMarkers('stay', r.places);
     if (map && r.places.length) map.setView(r.center, 15);
     renderPlaceCards('stayResults', r.places, 'stay');
+    renderHotelManagerTabContent();
   } catch (e) { if ($('stayResults')) $('stayResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
 async function searchTripAttractions() {
@@ -1688,17 +1946,19 @@ function consumePendingPlannerTransfers() {
 
 Object.assign(window, {
   showToast, attachMapboxAutocomplete, initializeMapboxInputs,
-  syncGeneratedSectionsVisibility, getUsedItineraryNames, isDuplicateItinerarySpot,
-  renderDayExplore, toggleCardTransitPanel, appendSavedPlace, applyLocalModeEstimate,
-  addExpense, calculateEstimate, getEffectiveOutboundCost, getEffectiveReturnCost,
-  updateAmountPreviews, updateLiveSummary, downloadTripPDF, saveProfile, loadProfile,
-  editProfile, geocode, ensureMap, resizeMap, addMapMarkers, searchPlacesAround,
-  replaceSelectedHotel, selectHotelFromPool, renderPlaceCards, searchStayPlaces,
-  searchTripAttractions, addGeoPlace, showFoodNearPlace, searchGeneralPlaces,
-  addGeneralExplorePlace, damtourGetClient, damtourCollectTrip, damtourRestoreTrip,
-  signInWithGoogle, signUpUser, signInUser, signOutUser, damtourUpdateAuthUI,
-  damtourLoadHistory, damtourRenderHistory, saveCurrentTrip, loadSavedTrip,
-  deleteSavedTrip, damtourInitAuth
+  syncGeneratedSectionsVisibility, ensureHotelManagerUI, switchHotelManagerTab,
+  estimateHotelStayPrice, renderHotelManagerTabContent, focusArrivalOnHotelMap,
+  findHotelsForTrip, replaceSelectedHotelWithPrice, getUsedItineraryNames,
+  isDuplicateItinerarySpot, renderDayExplore, toggleCardTransitPanel, appendSavedPlace,
+  applyLocalModeEstimate, addExpense, calculateEstimate, getEffectiveOutboundCost,
+  getEffectiveReturnCost, updateAmountPreviews, updateLiveSummary, downloadTripPDF,
+  saveProfile, loadProfile, editProfile, geocode, ensureMap, resizeMap, addMapMarkers,
+  searchPlacesAround, replaceSelectedHotel, selectHotelFromPool, renderPlaceCards,
+  searchStayPlaces, searchTripAttractions, addGeoPlace, showFoodNearPlace,
+  searchGeneralPlaces, addGeneralExplorePlace, damtourGetClient, damtourCollectTrip,
+  damtourRestoreTrip, signInWithGoogle, signUpUser, signInUser, signOutUser,
+  damtourUpdateAuthUI, damtourLoadHistory, damtourRenderHistory, saveCurrentTrip,
+  loadSavedTrip, deleteSavedTrip, damtourInitAuth
 });
 
 function damtourInitializeApp() {
