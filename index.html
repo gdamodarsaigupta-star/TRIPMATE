@@ -135,12 +135,30 @@
 </main>
 </div>
 <nav class="bottom-nav no-print" aria-label="Primary sections">
-  <button type="button" class="tab active" data-screen="homeScreen" onclick="window.location.href='index.html';"><span class="tab-label">Home</span></button>
-  <button type="button" class="tab" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';"><span class="tab-label">AI Planner</span></button>
-  <button type="button" class="tab" data-screen="exploreScreen" onclick="window.location.href='explore.html';"><span class="tab-label">Explore</span></button>
-  <button type="button" class="tab" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';"><span class="tab-label">Saved</span></button>
-  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';"><span class="tab-label">Profile</span></button>
+  <button type="button" class="tab active" data-screen="homeScreen" onclick="window.location.href='index.html';">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+    <span class="tab-label">Home</span>
+  </button>
+  <button type="button" class="tab" data-screen="tripScreen" onclick="window.location.href='trip-planner.html';">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6-3 6 3v12l-6 3-6-3-6 3V9l6-3z"/><path d="M9 6v12M15 3v12"/></svg>
+    <span class="tab-label">AI Planner</span>
+  </button>
+  <button type="button" class="tab" data-screen="exploreScreen" onclick="window.location.href='explore.html';">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    <span class="tab-label">Explore</span>
+  </button>
+  <button type="button" class="tab" data-screen="historyScreen" onclick="window.location.href='saved-trips.html';">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    <span class="tab-label">Saved</span>
+  </button>
+  <button type="button" class="tab" data-screen="profileScreen" onclick="window.location.href='profile.html';">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>
+    <span class="tab-label">Profile</span>
+  </button>
 </nav>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="script.js?v=3"></script>
 <script>
 function openMenu() {
   const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
