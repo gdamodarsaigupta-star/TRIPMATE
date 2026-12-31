@@ -194,6 +194,57 @@ function closeMenu() {
   toggle.setAttribute("aria-expanded", "false"); document.body.style.overflow = "";
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+
+// URL పారామీటర్లను చదివి ఆటోమేటిక్‌గా ఇటినరీ జనరేట్ చేసే లాజిక్
+window.addEventListener("DOMContentLoaded", () => {
+  const params = new URLSearchParams(window.location.search);
+  const city = (params.get("city") || "").trim();
+  const source = (params.get("source") || "").trim();
+  const travellers = parseInt(params.get("travellers"), 10);
+  const days = parseInt(params.get("days"), 10);
+  const autostart = params.get("autostart");
+
+  if (!city && !source) return;
+
+  const fromInput = document.getElementById("from");
+  const toInput = document.getElementById("to");
+  const peopleSelect = document.getElementById("people");
+  const daysSelect = document.getElementById("days");
+
+  if (fromInput) fromInput.value = source || "Delhi";
+  if (toInput && city) toInput.value = city;
+
+  if (peopleSelect) {
+    if (!isNaN(travellers) && travellers >= 1) {
+      peopleSelect.value =
+        travellers === 1 ? "1 traveller" :
+        travellers >= 6 ? "6+ travellers" :
+        `${travellers} travellers`;
+    } else {
+      peopleSelect.value = "2 travellers";
+    }
+  }
+
+  if (daysSelect) {
+    if (!isNaN(days) && days >= 1) {
+      const clampedDays = Math.min(days, 7);
+      daysSelect.value = clampedDays === 1 ? "1 day" : `${clampedDays} days`;
+    } else {
+      daysSelect.value = "3 days";
+    }
+  }
+
+  if (city && autostart === "1") {
+    setTimeout(() => {
+      if (typeof generateAITripPlan === "function") {
+        generateAITripPlan();
+      } else {
+        const btn = document.getElementById("generateTripBtn");
+        if (btn) btn.click();
+      }
+    }, 300);
+  }
+});
 </script>
 </body>
 </html>
