@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="page-title">City Trip Planner | TripMate</title>
+  <meta id="meta-desc" name="description" content="Explore places, stays, and trip estimates by city." />
+  <link rel="icon" href="../dam-tour-favicon.png" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a href="../index.html">Home</a>
+    <a href="../explore.html">Explore</a>
+    <a href="../saved-trips.html">Saved Trips</a>
+    <a href="../profile.html">Profile</a>
+  </header>
+
+  <main class="container" data-page="city-detail">
+    <section class="city-hero">
+      <h1 id="city-heading">Loading city...</h1>
+      <p id="city-coords"></p>
+      <img id="city-map" alt="City map preview" loading="lazy" />
+    </section>
+
+    <section class="city-places">
+      <h2>Top Places &amp; Essentials</h2>
+      <div id="places-list" class="places-grid">Loading places...</div>
+    </section>
+  </main>
+
+  <script src="../script.js"></script>
+  <script>
+    const GEOAPIFY_KEY = "YOUR_GEOAPIFY_API_KEY";
+
+    function getCityFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      return (params.get("city") || "Tiruvannamalai").trim();
+    }
+
+    function setCanonical(city) {
+      let link = document.querySelector('link[rel="canonical"]');
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "canonical";
+        document.head.appendChild(link);
+      }
+      link.href = `${window.location.origin}/cities/page.html?city=${encodeURIComponent(city)}`;
+    }
+
+    async function loadCityPage() {
+      const city = getCityFromUrl();
+      const heading = document.getElementById("city-heading");
+      const coordsEl = document.getElementById("city-coords");
+      const mapImg = document.getElementById("city-map");
+      const placesEl = document.getElementById("places-list");
+
+      document.title = `${city} Trip Plan | TripMate`;
+      document.getElementById("meta-desc").setAttribute(
+        "content",
+        `Plan your trip to ${city} with places to visit, map view, and itinerary details.`
+      );
+      setCanonical(city);
+      heading.textContent = city;
+
+      if (!GEOAPIFY_KEY || GEOAPIFY_KEY === "YOUR_GEOAPIFY_API_KEY") {
+        placesEl.textContent = "Add your Geoapify API key in page.html to load live places.";
+        return;
+      }
+
+      try {
+        const geoRes = await fetch(
+          `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(city)}&limit=1&apiKey=${GEOAPIFY_KEY}`
+        );
+        const geoData = await geoRes.json();
+        const feature = geoData.features && geoData.features[0];
+        if (!feature) {
+          placesEl.textContent = "City not found.";
+          return;
+        }
+
+        const [lon, lat] = feature.geometry.coordinates;
+        coordsEl.textContent = `Coordinates: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+
+        mapImg.src =
+          `https://maps.geoapify.com/v1/staticmap?style=osm-bright&width=800&height=360&center=lonlat:${lon},${lat}&zoom=12&apiKey=${GEOAPIFY_KEY}`;
+
+        const placesRes = await fetch(
+          `https://api.geoapify.com/v2/places?categories=tourism.attraction,catering.restaurant,accommodation.hotel&filter=circle:${lon},${lat},8000&limit=12&apiKey=${GEOAPIFY_KEY}`
+        );
+        const placesData = await placesRes.json();
+        const items = placesData.features || [];
+
+        if (!items.length) {
+          placesEl.textContent = "No places found nearby.";
+          return;
+        }
+
+        placesEl.innerHTML = items
+          .map((p) => {
+            const name = p.properties.name || "Unnamed spot";
+            const address = p.properties.formatted || "";
+            return `<article class="place-card"><h3>${name}</h3><p>${address}</p></article>`;
+          })
+          .join("");
+      } catch (err) {
+        placesEl.textContent = "Could not load city data right now.";
+        console.error(err);
+      }
+    }
+
+    loadCityPage();
+  </script>
+</body>
+</html>
