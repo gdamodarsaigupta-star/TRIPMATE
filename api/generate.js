@@ -3,28 +3,37 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: "Missing GEMINI_API_KEY on Vercel" });
+    return res.status(500).json({ error: "Missing GROQ_API_KEY on Vercel" });
   }
 
   try {
-    const { prompt } = req.body || {};
+    const { prompt, systemPrompt, temperature = 0.7, maxTokens = 2048 } = req.body || {};
     if (!prompt || typeof prompt !== "string") {
       return res.status(400).json({ error: "Prompt is required" });
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+    const url = "https://api.groq.com/openai/v1/chat/completions";
+
+    const messages = [];
+    if (systemPrompt && typeof systemPrompt === "string") {
+      messages.push({ role: "system", content: systemPrompt });
+    }
+    messages.push({ role: "user", content: prompt });
 
     const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        model,
+        messages,
+        temperature,
+        max_tokens: maxTokens,
       }),
     });
 
@@ -33,8 +42,7 @@ export default async function handler(req, res) {
       return res.status(response.status).json({ error: data });
     }
 
-    const text =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const text = data?.choices?.[0]?.message?.content ?? "";
 
     return res.status(200).json({ text, raw: data });
   } catch (err) {
