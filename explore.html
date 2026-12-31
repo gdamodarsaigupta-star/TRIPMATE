@@ -3,14 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Explore Destinations &amp; Attractions | DAM Tour</title>
-<meta name="description" content="Explore popular cities, temples, beaches, historical places, and viewpoints in India with DAM Tour's interactive map search.">
+<title id="dynamicTitle">Explore Destinations &amp; Attractions | DAM Tour</title>
+<meta id="metaDescription" name="description" content="Explore popular cities, temples, beaches, historical places, and viewpoints in India with DAM Tour's interactive map search.">
 <meta name="keywords" content="explore India tourist places, temple locator, beach finder India, city sightseeing DAM Tour">
-<link rel="canonical" href="https://www.damtour.online/explore.html">
+<link id="canonicalLink" rel="canonical" href="https://www.damtour.online/explore.html">
 <meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DAM Tour">
+<meta id="ogTitle" property="og:title" content="Explore Destinations &amp; Attractions | DAM Tour">
+<meta id="ogDescription" property="og:description" content="Explore popular cities, temples, beaches, historical places, and viewpoints in India with DAM Tour's interactive map search.">
+<meta id="ogUrl" property="og:url" content="https://www.damtour.online/explore.html">
 <link rel="icon" type="image/png" sizes="256x256" href="/dam-tour-favicon.png">
 <link rel="stylesheet" href="style.css?v=3">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script id="exploreJsonLd" type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Explore Destinations & Attractions | DAM Tour",
+  "url": "https://www.damtour.online/explore.html",
+  "description": "Explore popular cities, temples, beaches, historical places, and viewpoints in India with DAM Tour's interactive map search."
+}
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -54,8 +68,8 @@
 <main id="mainContent">
 <section id="exploreScreen" class="screen active" aria-label="Explore Places">
   <div class="section-head">
-    <h2>Explore Indian Cities &amp; Spots</h2>
-    <p>Search destinations to discover verified locations, map them, and build routes.</p>
+    <h2 id="exploreHeading">Explore Indian Cities &amp; Spots</h2>
+    <p id="exploreSubhead">Search destinations to discover verified locations, map them, and build routes.</p>
   </div>
   <div class="card airvago-card">
     <div class="field" style="margin-bottom:0">
@@ -111,6 +125,79 @@ function closeMenu() {
   toggle.setAttribute("aria-expanded", "false"); document.body.style.overflow = "";
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+
+(function initExploreQueryParams() {
+  const params = new URLSearchParams(window.location.search);
+  const rawCity = (params.get("city") || "").trim();
+  const rawCategory = (params.get("category") || "").trim();
+
+  const formatLabel = (str) => str
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const city = rawCity ? formatLabel(rawCity) : "";
+  const category = rawCategory ? formatLabel(rawCategory) : "";
+
+  window.DAMTourExploreParams = { city, category };
+
+  if (city || category) {
+    const titleParts = [];
+    if (city && category) titleParts.push(`${city} ${category}`);
+    else if (city) titleParts.push(`${city} Famous Spots & Attractions`);
+    else titleParts.push(`${category} in India`);
+
+    const fullTitle = `${titleParts[0]} | DAM Tour`;
+    const desc = city
+      ? `Explore ${category ? category.toLowerCase() + " and " : ""}famous tourist spots in ${city} with DAM Tour interactive map search.`
+      : `Explore ${category.toLowerCase()} across India with DAM Tour interactive map search.`;
+
+    document.title = fullTitle;
+    const metaDesc = document.getElementById("metaDescription");
+    const ogTitle = document.getElementById("ogTitle");
+    const ogDesc = document.getElementById("ogDescription");
+    const ogUrl = document.getElementById("ogUrl");
+    const canonical = document.getElementById("canonicalLink");
+    const heading = document.getElementById("exploreHeading");
+    const subhead = document.getElementById("exploreSubhead");
+    const cityInput = document.getElementById("exploreCity");
+    const jsonLd = document.getElementById("exploreJsonLd");
+
+    const cleanUrl = new URL("https://www.damtour.online/explore.html");
+    if (rawCity) cleanUrl.searchParams.set("city", rawCity.toLowerCase());
+    if (rawCategory) cleanUrl.searchParams.set("category", rawCategory.toLowerCase());
+
+    if (metaDesc) metaDesc.setAttribute("content", desc);
+    if (ogTitle) ogTitle.setAttribute("content", fullTitle);
+    if (ogDesc) ogDesc.setAttribute("content", desc);
+    if (ogUrl) ogUrl.setAttribute("content", cleanUrl.toString());
+    if (canonical) canonical.setAttribute("href", "https://www.damtour.online/explore.html");
+
+    if (heading) heading.textContent = titleParts[0];
+    if (subhead) subhead.textContent = desc;
+    if (cityInput && city) cityInput.value = city;
+
+    if (jsonLd) {
+      jsonLd.textContent = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": fullTitle,
+        "url": cleanUrl.toString(),
+        "description": desc
+      });
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const cityInput = document.getElementById("exploreCity");
+    if (city && cityInput && typeof window.searchExploreCity === "function") {
+      setTimeout(() => {
+        cityInput.value = city;
+        window.searchExploreCity();
+      }, 150);
+    }
+  });
+})();
 </script>
 </body>
 </html>
