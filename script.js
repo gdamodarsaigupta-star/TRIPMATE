@@ -388,16 +388,19 @@ async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
-  const mallRule = days >= 4
-    ? 'Include at least 2 famous shopping malls on DIFFERENT days.'
-    : 'Include at least 1 famous shopping mall.';
-  const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
-Pick ONLY real, famous, most visited places in and near ${dest}. Never invent or use placeholder names.
-No duplicate places across the entire trip.
-${mallRule}
-Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
-Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
-Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
+  const minMalls = days >= 4 ? 2 : 1;
+  const preferredCats = Array.isArray(cats) && cats.length ? cats.join(', ') : 'Temples, Historical Places, Parks, Malls, Nature & Waterfalls';
+
+  const prompt = `Act as a family trip planner building a Trip Planner itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest} over ${days} days.
+STRICT RULES:
+1. Pick ONLY real, famous, popular tourist spots in and near ${dest} (at least 3 stops per day). NEVER use dummy, numbered, sample, or street-only names.
+2. NO duplicate places across the entire trip.
+3. NO category-per-day lock: DO NOT group all beaches on one day, all malls on one day, or all historical spots on one day. Mix categories naturally across days while preferring: ${preferredCats}.
+4. GEOGRAPHIC ROUND/CLUSTER ORDERING: Order each day's stops in a natural family-friendly proximity loop/route relative to arrival and neighboring spots (never put adjacent/nearby spots on opposite days without reason).
+5. MALL RULE: Include at least ${minMalls} famous shopping mall(s) on DIFFERENT days, and do NOT fill the itinerary with malls.
+6. Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
+7. Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
+8. Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
 Return ONLY valid JSON:
 [
   {
@@ -1968,9 +1971,17 @@ function consumePendingPlannerTransfers() {
       sessionStorage.removeItem('damtour_pending_spots');
       if (Array.isArray(spots) && spots.length) {
         itineraryGenerated = true; syncGeneratedSectionsVisibility(); delete $('dayExplore')?.dataset.renderedDays; renderDayExplore();
-        spots.forEach(sp => appendSavedPlace(1, sp, 'Morning'));
-        renderAIDayTabsAndMap();
-        updateLiveSummary();
+        const city = safeValue('to').trim();
+        let addedCount = 0;
+        spots.forEach(sp => {
+          if (isDuplicateItinerarySpot(sp?.name, city)) return;
+          appendSavedPlace(1, sp, 'Morning');
+          addedCount++;
+        });
+        if (addedCount > 0) {
+          renderAIDayTabsAndMap();
+          updateLiveSummary();
+        }
       }
     }
   } catch (e) {}
