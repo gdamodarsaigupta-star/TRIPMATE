@@ -18,7 +18,7 @@
   <header class="site-header">
     <a href="../index.html">Home</a>
     <a href="../explore.html">Explore</a>
-    <a href="../trip-planner.html">Trip Planner</a>
+    <a id="nav-trip-planner" href="../trip-planner.html">Trip Planner</a>
     <a href="../saved-trips.html">Saved Trips</a>
     <a href="../profile.html">Profile</a>
   </header>
@@ -27,6 +27,7 @@
     <section class="city-hero">
       <h1 id="city-heading">Loading city...</h1>
       <p id="city-coords"></p>
+      <a id="open-planner-btn" class="btn" href="../trip-planner.html">Plan in Trip Planner</a>
       <img id="city-map" alt="City map preview" loading="lazy" />
     </section>
 
@@ -53,6 +54,18 @@
       link.href = `${window.location.origin}/cities/page.html?city=${encodeURIComponent(city)}`;
     }
 
+    function updatePlannerLinks(city) {
+      const encoded = encodeURIComponent(city);
+      const plannerUrl = `../trip-planner.html?city=${encoded}`;
+      const navLink = document.getElementById("nav-trip-planner");
+      const heroBtn = document.getElementById("open-planner-btn");
+      if (navLink) navLink.href = plannerUrl;
+      if (heroBtn) {
+        heroBtn.href = plannerUrl;
+        heroBtn.textContent = `Plan ${city} in Trip Planner`;
+      }
+    }
+
     async function loadCityPage() {
       const city = getCityFromUrl();
       const heading = document.getElementById("city-heading");
@@ -66,6 +79,7 @@
         `Plan your trip to ${city} with places to visit, map view, and itinerary details.`
       );
       setCanonical(city);
+      updatePlannerLinks(city);
       heading.textContent = city;
 
       if (!GEOAPIFY_KEY || GEOAPIFY_KEY === "YOUR_GEOAPIFY_API_KEY") {
