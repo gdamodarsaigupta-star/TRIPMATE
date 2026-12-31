@@ -1,6 +1,6 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Gemini-First Explore + Geoapify Fallback, Zero Hardcoded Dummy Names,
+   Groq-First Explore + Geoapify Fallback, Zero Hardcoded Dummy Names,
    Strict Deduping, Multi-Page Routing & Route/Pin Consistency
 ========================================================= */
 
@@ -13,7 +13,8 @@ const MAPBOX_ROUTE_ENDPOINT = "/api/mapbox-route";
 
 let lastMapboxError = "";
 
-function hasGeminiKey() { return true; }
+function hasGroqKey() { return true; }
+function hasGeminiKey() { return hasGroqKey(); }
 function hasGeoKey() { return Boolean(GEOAPIFY_API_KEY && GEOAPIFY_API_KEY.trim() && !GEOAPIFY_API_KEY.startsWith("YOUR_")); }
 function hasSupabaseConfig() {
   return Boolean(
@@ -143,7 +144,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
   return cityCoords;
 }
 
-async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
+async function fetchGroqExplorePlaces(city, categoryLabel = '') {
   const cleanCity = String(city || '').trim();
   if (!cleanCity) return null;
   const cleanCat = String(categoryLabel || '').trim();
@@ -165,7 +166,7 @@ Return ONLY valid JSON array:
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const rawText = data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || '';
     const match = rawText.match(/\[[\s\S]*\]/);
     if (!match) return null;
     const parsed = JSON.parse(match[0]);
@@ -199,9 +200,13 @@ Return ONLY valid JSON array:
     const places = resolvedPlaces.filter(Boolean);
     return places.length ? { center: cityCoords || [places[0].lat, places[0].lon], places } : null;
   } catch (e) {
-    console.warn('Gemini Explore fallback to Geoapify:', e);
+    console.warn('Groq Explore fallback to Geoapify:', e);
     return null;
   }
+}
+
+async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
+  return fetchGroqExplorePlaces(city, categoryLabel);
 }
 
 async function fetchGeoapifyPopularSpots(dest, limit = 18) {
@@ -378,7 +383,7 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = []) {
   return ensureMallRuleOnDayPlans(plans, dest, geoSpots);
 }
 
-async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
+async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
   const destCoords = await resolveAnyIndiaCityCoords(dest);
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
@@ -407,7 +412,7 @@ Return ONLY valid JSON:
   });
   if (!res.ok) return null;
   const data = await res.json();
-  const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const rawText = data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || '';
   let parsed = null;
   try { parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]); } catch (e) { return null; }
   if (!Array.isArray(parsed) || !parsed.length) return null;
@@ -432,6 +437,10 @@ Return ONLY valid JSON:
     dp.stops = orderStopsGeographically(uniqueStops);
   }
   return ensureMallRuleOnDayPlans(sanitized, dest, geoSpots);
+}
+
+async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
+  return fetchGroqItinerary(source, dest, days, pax, cats, startDateStr);
 }
 
 async function buildGeoapifyItinerary(dest, days, startDateStr) {
@@ -750,9 +759,9 @@ async function generateAITripPlan(silent = false) {
   window.syncGeneratedSectionsVisibility?.();
 
   let dayPlans = null;
-  if (hasGeminiKey()) {
-    try { dayPlans = await fetchGeminiItinerary(source, dest, days, pax, demoCats, startDate); }
-    catch (err) { console.warn('Gemini fallback to Geoapify:', err); }
+  if (hasGroqKey()) {
+    try { dayPlans = await fetchGroqItinerary(source, dest, days, pax, demoCats, startDate); }
+    catch (err) { console.warn('Groq fallback to Geoapify:', err); }
   }
   if (!dayPlans || !dayPlans.some(dp => dp.stops.length)) {
     dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
@@ -986,15 +995,15 @@ function triggerGenerationBlur() {
 }
 
 Object.assign(window, {
-  hasGeminiKey, hasGeoKey, hasSupabaseConfig,
+  hasGroqKey, hasGeminiKey, hasGeoKey, hasSupabaseConfig,
   isCoastal, hasAmusement, hasMetroCity, hasAirportCity, hasRailwayStationCity,
   categoriesFor, filterAllowedCategories, haversineRawKm, isValidLatLon,
   normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName,
   lookupFallbackCoords, isCoordsReasonableForCity, orderStopsGeographically,
   isWrongCitySpot, lookupSpotExactCoords, resolveExactSpotCoordsAsync,
-  fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots,
+  fetchGroqExplorePlaces, fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots,
   getRequiredMallCount, ensureMallRuleOnDayPlans, sanitizeDayPlans,
-  fetchGeminiItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
+  fetchGroqItinerary, fetchGeminiItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
   fetchMapboxSuggestions, fetchMapboxRouteCoords, fetchRoadDistanceKm,
   resolveAnyIndiaCityCoords, haversineKm, esc, money, indiaSearchText,
   safeValue, safeText, scrollToSection, toggleSpotFinder, toggleSpotFinderForDay,
@@ -1023,7 +1032,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
-   No Dummy DB Fallbacks, Gemini-First Explore + Geoapify Fallback,
+   No Dummy DB Fallbacks, Groq-First Explore + Geoapify Fallback,
    Normalized Duplicate Guard, Live Map Sync, Menu Auth & Toast
 ========================================================= */
 
@@ -1650,7 +1659,7 @@ async function searchGeneralPlaces(city, category, label) {
   if (status) status.innerHTML = `<p class="hint">${esc(label)} · ${esc(city)}</p>`;
   try {
     let r = null;
-    if (hasGeminiKey()) r = await fetchGeminiExplorePlaces(city, label);
+    if (hasGroqKey()) r = await fetchGroqExplorePlaces(city, label);
     if (!r || !r.places?.length) r = await searchPlacesAround(city, category, 20);
     geoState.places.general = r.places || [];
     ensureMap('general', 'generalExploreMap', r.center, 14);
