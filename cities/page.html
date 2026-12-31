@@ -12,6 +12,9 @@
     // GEOAPIFY API KEY (ఎన్ని అప్‌డేట్లు చేసినా ఇక్కడే ఉంటుంది)
     // ==========================================
     const GEOAPIFY_KEY = "9b27725a26c642fb9693487e1b184b7c";
+    const DEFAULT_SOURCE_CITY = "Delhi";
+    const DEFAULT_TRAVELLERS = 2;
+    const DEFAULT_DAYS = 3;
   </script>
 </head>
 <body>
@@ -54,9 +57,19 @@
       link.href = `${window.location.origin}/cities/page.html?city=${encodeURIComponent(city)}`;
     }
 
+    function buildPlannerUrl(city) {
+      const params = new URLSearchParams({
+        city,
+        source: DEFAULT_SOURCE_CITY,
+        travellers: String(DEFAULT_TRAVELLERS),
+        days: String(DEFAULT_DAYS),
+        autostart: "1"
+      });
+      return `../trip-planner.html?${params.toString()}`;
+    }
+
     function updatePlannerLinks(city) {
-      const encoded = encodeURIComponent(city);
-      const plannerUrl = `../trip-planner.html?city=${encoded}`;
+      const plannerUrl = buildPlannerUrl(city);
       const navLink = document.getElementById("nav-trip-planner");
       const heroBtn = document.getElementById("open-planner-btn");
       if (navLink) navLink.href = plannerUrl;
