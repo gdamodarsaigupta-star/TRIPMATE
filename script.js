@@ -72,8 +72,9 @@ function normalizeSpotKey(name, dest = '') {
 function isNumberedPlaceholderName(name) {
   const s = String(name || '').trim();
   return !s
-    || /^\s*\d+(\.\d+)?(\s|$)/.test(s)
-    || /\b(stop|spot|place|temple|mall|day|part|option|version|dummy|sample|fallback)\s*[v]?\s*\d*(\.\d+)?\b/i.test(s);
+    || /^\d/.test(s)
+    || /^(stop|spot|place|temple|mall|day|part|option|version|sample)\s*v?\s*\d+$/i.test(s)
+    || /\b(dummy|fallback|placeholder)\b/i.test(s);
 }
 
 const CITY_COORDS_CACHE = {};
@@ -145,6 +146,7 @@ async function fetchGroqExplorePlaces(city, categoryLabel = '') {
 List real, famous, well-known places belonging strictly to ${cleanCity}, India for "${cleanCat || 'Popular Places'}".
 Do NOT include places from other cities or towns.
 No default/dummy/placeholder names, no duplicates.
+Return only famous tourist attractions, never streets, roads or localities.
 Return ONLY valid JSON array:
 [
   { "name": "Exact Place Name", "address": "Area/locality in ${cleanCity}", "category": "${cleanCat || 'Popular Places'}" }
@@ -153,7 +155,11 @@ Return ONLY valid JSON array:
     const res = await fetch('/api/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error('Groq Explore /api/generate failed:', res.status, errText);
+      return null;
+    }
     const data = await res.json();
     const rawText = data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || '';
     const match = rawText.match(/\[[\s\S]*\]/);
@@ -216,7 +222,7 @@ async function fetchGeoapifyPopularSpots(dest, limit = 18) {
     const seen = new Set(), spots = [];
     for (const f of features) {
       const p = f?.properties || {};
-      const name = String(p.name || p.address_line1 || '').trim();
+      const name = String(p.name || '').trim();
       const sLat = Number(p.lat ?? f?.geometry?.coordinates?.[1]);
       const sLon = Number(p.lon ?? f?.geometry?.coordinates?.[0]);
       if (!name || isNumberedPlaceholderName(name) || !isValidLatLon(sLat, sLon)) continue;
@@ -384,6 +390,7 @@ Include ONLY the top popular places in and near ${dest} so all major popular loc
 Mix top attractions naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}and shopping malls) without forcing a rigid route/circle order.
 Include at least ${minMalls} shopping mall(s) placed in the middle/afternoon of the trip (on different days if >= 4 days).
 No duplicate places across the trip, no dummy/placeholder/numbered names.
+Return only famous tourist attractions, never streets, roads or localities.
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
@@ -399,7 +406,11 @@ Return ONLY valid JSON:
   const res = await fetch('/api/generate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    console.error('Groq Itinerary /api/generate failed:', res.status, errText);
+    return null;
+  }
   const data = await res.json();
   const rawText = data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || '';
   let parsed = null;
@@ -1534,30 +1545,38 @@ function addMapMarkers(key, places) {
 function cleanGeoapifyPlaceName(props, fallbackCity = '') {
   const rawName = String(props?.name || '').trim();
   if (rawName && !isNumberedPlaceholderName(rawName)) return rawName;
-  const line1 = String(props?.address_line1 || '').trim();
-  if (line1 && !isNumberedPlaceholderName(line1)) return line1;
-  const formattedFirst = String(props?.formatted || '').split(',')[0].trim();
-  if (formattedFirst && !isNumberedPlaceholderName(formattedFirst)) return formattedFirst;
-  return fallbackCity ? `${fallbackCity}` : '';
+  return '';
 }
 
 async function searchPlacesAround(query, categories, limit = 20) {
   const cityLabel = String(safeValue('to') || query || '').trim();
   const loc = await geocode(indiaSearchText(query, cityLabel));
   const lat = Number(loc.lat), lon = Number(loc.lon);
+  const seen = new Set();
+  const mapFeatures = (features = []) => features
+    .map(f => ({
+      name: cleanGeoapifyPlaceName(f.properties, cityLabel),
+      lat: Number(f.properties?.lat ?? f?.geometry?.coordinates?.[1]),
+      lon: Number(f.properties?.lon ?? f?.geometry?.coordinates?.[0]),
+      address: f.properties?.formatted || ''
+    }))
+    .filter(p => {
+      if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false;
+      const k = normalizeSpotKey(p.name, cityLabel);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
   if (!hasGeoKey()) {
     const res = await fetch(`${GEOAPIFY_PLACES_PROXY_ENDPOINT}?city=${encodeURIComponent(cityLabel)}&lat=${lat}&lon=${lon}&categories=${encodeURIComponent(categories)}&limit=${Math.min(limit, 20)}`);
     if (!res.ok) return { center: [lat, lon], places: [], location: loc };
-    const data = await res.json(), seen = new Set();
-    const places = (data.features || []).map(f => ({ name: cleanGeoapifyPlaceName(f.properties, cityLabel), lat: Number(f.properties?.lat), lon: Number(f.properties?.lon), address: f.properties?.formatted || '' }))
-      .filter(p => { if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false; const k = normalizeSpotKey(p.name, cityLabel); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-    return { center: [lat, lon], places, location: loc };
+    const data = await res.json();
+    return { center: [lat, lon], places: mapFeatures(data.features || []), location: loc };
   }
   const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) + '&filter=circle:' + lon + ',' + lat + ',10000&bias=proximity:' + lon + ',' + lat + '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
-  const data = await geoRequest(url), seen = new Set();
-  const places = (data.features || []).map(f => ({ name: cleanGeoapifyPlaceName(f.properties, cityLabel), lat: Number(f.properties?.lat), lon: Number(f.properties?.lon), address: f.properties?.formatted || '' }))
-    .filter(p => { if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false; const k = normalizeSpotKey(p.name, cityLabel); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-  return { center: [lat, lon], places, location: loc };
+  const data = await geoRequest(url);
+  return { center: [lat, lon], places: mapFeatures(data.features || []), location: loc };
 }
 
 function replaceSelectedHotel(hotelName) {
@@ -1607,7 +1626,10 @@ async function searchTripAttractions() {
   const city = safeValue('to').trim();
   if (!city) return;
   try {
-    const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
+    const cat = safeValue('tripExploreCategory');
+    let r = null;
+    if (hasGroqKey()) r = await fetchGroqExplorePlaces(city, cat);
+    if (!r || !r.places?.length) r = await searchPlacesAround(city, cat, 20);
     geoState.places.trip = r.places;
     if ($('tripExploreMap')) $('tripExploreMap').classList.remove('hidden');
     const map = ensureMap('trip', 'tripExploreMap', r.center, 14);
@@ -1665,8 +1687,12 @@ function addGeneralExplorePlace(index, button) {
   try {
     const raw = sessionStorage.getItem('damtour_pending_spots');
     const list = raw ? JSON.parse(raw) : [];
-    list.push(place);
-    sessionStorage.setItem('damtour_pending_spots', JSON.stringify(list));
+    const city = safeValue('to').trim() || safeValue('exploreCity').trim();
+    const key = normalizeSpotKey(place.name, city);
+    if (!list.some(item => normalizeSpotKey(item?.name, city) === key)) {
+      list.push(place);
+      sessionStorage.setItem('damtour_pending_spots', JSON.stringify(list));
+    }
   } catch (e) {}
   if (button) { button.textContent = 'Added'; button.disabled = true; }
   showToast(`Queued ${shortPlaceLabel(place.name, 'Place')} for Trip Planner.`);
