@@ -7,11 +7,18 @@
   <meta id="meta-desc" name="description" content="Explore places, stays, and trip estimates by city." />
   <link rel="icon" href="../dam-tour-favicon.png" />
   <link rel="stylesheet" href="../style.css" />
+  <script>
+    // ==========================================
+    // GEOAPIFY API KEY (ఎన్ని అప్‌డేట్లు చేసినా ఇక్కడే ఉంటుంది)
+    // ==========================================
+    const GEOAPIFY_KEY = "9b27725a26c642fb9693487e1b184b7c";
+  </script>
 </head>
 <body>
   <header class="site-header">
     <a href="../index.html">Home</a>
     <a href="../explore.html">Explore</a>
+    <a href="../trip-planner.html">Trip Planner</a>
     <a href="../saved-trips.html">Saved Trips</a>
     <a href="../profile.html">Profile</a>
   </header>
@@ -31,8 +38,6 @@
 
   <script src="../script.js"></script>
   <script>
-    const GEOAPIFY_KEY = "YOUR_GEOAPIFY_API_KEY";
-
     function getCityFromUrl() {
       const params = new URLSearchParams(window.location.search);
       return (params.get("city") || "Tiruvannamalai").trim();
