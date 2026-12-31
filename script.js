@@ -90,22 +90,11 @@ function isCoordsReasonableForCity(lat, lon, cityName, maxKm = 120) {
   return haversineRawKm(base[0], base[1], Number(lat), Number(lon)) <= maxKm;
 }
 function orderStopsGeographically(stops = []) {
-  if (stops.length <= 2) return stops.slice();
-  const remaining = stops.slice();
-  const ordered = [remaining.shift()];
-  while (remaining.length) {
-    const prev = ordered[ordered.length - 1];
-    let bestIdx = 0, bestDist = Infinity;
-    for (let i = 0; i < remaining.length; i++) {
-      const cur = remaining[i];
-      const d = (isValidLatLon(prev.lat, prev.lon) && isValidLatLon(cur.lat, cur.lon))
-        ? haversineRawKm(prev.lat, prev.lon, cur.lat, cur.lon) : i;
-      if (d < bestDist) { bestDist = d; bestIdx = i; }
-    }
-    ordered.push(remaining.splice(bestIdx, 1)[0]);
-  }
   const slots = ['Morning', 'Afternoon', 'Evening'];
-  return ordered.map((st, idx) => ({ ...st, time: slots[idx] || st.time || 'Evening' }));
+  return (Array.isArray(stops) ? stops : []).map((st, idx) => ({
+    ...st,
+    time: st?.time || slots[idx] || 'Evening'
+  }));
 }
 function isWrongCitySpot() { return false; }
 function lookupSpotExactCoords(spotName, cityName) {
@@ -294,7 +283,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
         return {
           name: c.name,
           category: 'Malls',
-          time: 'Evening',
+          time: 'Afternoon',
           lat: Number((isValidLatLon(c.lat, c.lon) ? c.lat : baseCoords[0]).toFixed(5)),
           lon: Number((isValidLatLon(c.lat, c.lon) ? c.lon : baseCoords[1]).toFixed(5)),
           hasExactCoords: isValidLatLon(c.lat, c.lon),
@@ -308,7 +297,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
     return {
       name: label,
       category: 'Malls',
-      time: 'Evening',
+      time: 'Afternoon',
       lat: Number(baseCoords[0].toFixed(5)),
       lon: Number(baseCoords[1].toFixed(5)),
       hasExactCoords: false,
@@ -319,7 +308,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   };
 
   const targetDays = requiredMalls === 1
-    ? [dayPlans.length - 1]
+    ? [Math.floor(dayPlans.length / 2)]
     : [Math.max(0, Math.min(dayPlans.length - 2, 1)), dayPlans.length - 1];
 
   for (const targetIdx of targetDays) {
@@ -330,7 +319,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
     if (alreadyHas) continue;
     const mallStop = pickNextMall(targetIdx);
     if (!Array.isArray(dp.stops)) dp.stops = [];
-    if (dp.stops.length >= 3) dp.stops[dp.stops.length - 1] = mallStop;
+    if (dp.stops.length >= 3) dp.stops[1] = mallStop;
     else dp.stops.push(mallStop);
     seenMallDays.add(targetIdx);
     mallCount = seenMallDays.size;
@@ -389,18 +378,15 @@ async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
   const minMalls = days >= 4 ? 2 : 1;
-  const preferredCats = Array.isArray(cats) && cats.length ? cats.join(', ') : 'Temples, Historical Places, Parks, Malls, Nature & Waterfalls';
 
-  const prompt = `Act as a family trip planner building a Trip Planner itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest} over ${days} days.
-STRICT RULES:
-1. Pick ONLY real, famous, popular tourist spots in and near ${dest} (at least 3 stops per day). NEVER use dummy, numbered, sample, or street-only names.
-2. NO duplicate places across the entire trip.
-3. NO category-per-day lock: DO NOT group all beaches on one day, all malls on one day, or all historical spots on one day. Mix categories naturally across days while preferring: ${preferredCats}.
-4. GEOGRAPHIC ROUND/CLUSTER ORDERING: Order each day's stops in a natural family-friendly proximity loop/route relative to arrival and neighboring spots (never put adjacent/nearby spots on opposite days without reason).
-5. MALL RULE: Include at least ${minMalls} famous shopping mall(s) on DIFFERENT days, and do NOT fill the itinerary with malls.
-6. Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
-7. Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
-8. Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
+  const prompt = `Plan a ${days}-day tourist itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
+Include ONLY the top popular places in and near ${dest} so all major popular locations are covered.
+Mix top attractions naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}and shopping malls) without forcing a rigid route/circle order.
+Include at least ${minMalls} shopping mall(s) placed in the middle/afternoon of the trip (on different days if >= 4 days).
+No duplicate places across the trip, no dummy/placeholder/numbered names.
+Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
+Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
+Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
 Return ONLY valid JSON:
 [
   {
