@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Trip Planner | Day-Wise Route &amp; Budget Estimator</title>
-<meta name="description" content="Use the AI Trip Planner to build India travel routes, estimate bus, train, flight, or road fuel fares, add day-wise cards, and track budgets in rupees.">
+<title id="pageTitle">AI Trip Planner | Day-Wise Route &amp; Budget Estimator</title>
+<meta id="metaDesc" name="description" content="Use the AI Trip Planner to build India travel routes, estimate bus, train, flight, or road fuel fares, add day-wise cards, and track budgets in rupees.">
 <meta name="keywords" content="AI trip planner India, road trip budget calculator, day wise itinerary planner, train bus flight trip cost">
 <link rel="canonical" href="https://www.damtour.online/trip-planner.html">
 <meta name="robots" content="index, follow">
@@ -182,6 +182,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js?v=3"></script>
 <script>
+const DEFAULT_SOURCE_CITY = "Delhi";
+const DEFAULT_TRAVELLERS = 2;
+const DEFAULT_DAYS = 3;
+const PER_PERSON_PER_DAY_INR = 2500;
+
 function openMenu() {
   const menu = document.getElementById("sideMenu"), overlay = document.getElementById("menuOverlay"), toggle = document.getElementById("menuToggle");
   if (!menu || !overlay || !toggle) return;
@@ -195,54 +200,114 @@ function closeMenu() {
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 
-// URL పారామీటర్లను చదివి ఆటోమేటిక్‌గా ఇటినరీ జనరేట్ చేసే లాజిక్
-window.addEventListener("DOMContentLoaded", () => {
-  const params = new URLSearchParams(window.location.search);
-  const city = (params.get("city") || "").trim();
-  const source = (params.get("source") || "").trim();
-  const travellers = parseInt(params.get("travellers"), 10);
-  const days = parseInt(params.get("days"), 10);
-  const autostart = params.get("autostart");
+function parsePositiveInt(val, fallback) {
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 
-  if (!city && !source) return;
+function parseTripUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  const rawQuery = (params.get("q") || "").trim();
+
+  let city = (params.get("city") || "").trim();
+  let source = (params.get("source") || "").trim();
+
+  if (!city && rawQuery) {
+    const toMatch = rawQuery.match(/(.+?)\s+to\s+([a-zA-Z\s]+?)(?:\s+\d|\s+trip|\s+tour|\s+cost|\s+budget|$)/i);
+    if (toMatch) {
+      source = source || toMatch[1].trim();
+      city = toMatch[2].trim();
+    } else {
+      const cityMatch = rawQuery.match(/([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/);
+      if (cityMatch) city = cityMatch[1].trim();
+    }
+  }
+
+  const daysMatch = rawQuery.match(/(\d+)\s*(?:day|days|రోజులు)/i);
+  const travMatch = rawQuery.match(/(\d+)\s*(?:traveller|travellers|traveler|travelers|people|persons)/i);
+  const budgetMatch = rawQuery.match(/(?:budget|₹|inr|rs\.?)\s*[:=]?\s*(\d[\d,]*)/i);
+
+  const days = params.has("days")
+    ? parsePositiveInt(params.get("days"), DEFAULT_DAYS)
+    : (daysMatch ? parsePositiveInt(daysMatch[1], DEFAULT_DAYS) : DEFAULT_DAYS);
+
+  const travellers = params.has("travellers")
+    ? parsePositiveInt(params.get("travellers"), DEFAULT_TRAVELLERS)
+    : (travMatch ? parsePositiveInt(travMatch[1], DEFAULT_TRAVELLERS) : DEFAULT_TRAVELLERS);
+
+  const budget = params.get("budget")
+    ? parsePositiveInt(params.get("budget").replace(/,/g, ""), null)
+    : (budgetMatch ? parsePositiveInt(budgetMatch[1].replace(/,/g, ""), null) : null);
+
+  const date = (params.get("date") || "").trim();
+  const autostart = params.get("autostart");
+  const wantsCost = /\b(cost|price|budget|how much|ఖర్చు)\b/i.test(rawQuery) || params.get("cost") === "1";
+
+  return { city, source, travellers, days, budget, date, autostart, wantsCost };
+}
+
+function updatePlannerSEO(cfg) {
+  if (!cfg.city) return;
+  const src = cfg.source || DEFAULT_SOURCE_CITY;
+  const estBudget = cfg.budget || (cfg.days * cfg.travellers * PER_PERSON_PER_DAY_INR);
+  const formattedBudget = `₹${Number(estBudget).toLocaleString("en-IN")}`;
+
+  document.title = `${src} to ${cfg.city} ${cfg.days}-Day Trip Plan & Budget | DAM Tour`;
+
+  const metaDesc = document.getElementById("metaDesc");
+  if (metaDesc) {
+    const costPart = (cfg.budget || cfg.wantsCost)
+      ? ` Estimated budget: ${formattedBudget}.`
+      : ` Est. cost from ${formattedBudget}.`;
+    metaDesc.setAttribute(
+      "content",
+      `Plan a ${cfg.days}-day trip from ${src} to ${cfg.city} for ${cfg.travellers} travellers.${costPart} Get day-wise itinerary, fares, and stays on DAM Tour.`
+    );
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  const cfg = parseTripUrlParams();
+  if (!cfg.city && !cfg.source && !cfg.budget && !cfg.date) return;
 
   const fromInput = document.getElementById("from");
   const toInput = document.getElementById("to");
+  const dateInput = document.getElementById("aiStartDate");
   const peopleSelect = document.getElementById("people");
   const daysSelect = document.getElementById("days");
+  const budgetInput = document.getElementById("budget");
+  const generateBtn = document.getElementById("generateTripBtn");
 
-  if (fromInput) fromInput.value = source || "Delhi";
-  if (toInput && city) toInput.value = city;
+  if (fromInput) fromInput.value = cfg.source || DEFAULT_SOURCE_CITY;
+  if (toInput && cfg.city) toInput.value = cfg.city;
+  if (dateInput && cfg.date) dateInput.value = cfg.date;
+  if (budgetInput && cfg.budget) budgetInput.value = String(cfg.budget);
 
   if (peopleSelect) {
-    if (!isNaN(travellers) && travellers >= 1) {
-      peopleSelect.value =
-        travellers === 1 ? "1 traveller" :
-        travellers >= 6 ? "6+ travellers" :
-        `${travellers} travellers`;
-    } else {
-      peopleSelect.value = "2 travellers";
-    }
+    peopleSelect.value =
+      cfg.travellers === 1 ? "1 traveller" :
+      cfg.travellers >= 6 ? "6+ travellers" :
+      `${cfg.travellers} travellers`;
   }
 
   if (daysSelect) {
-    if (!isNaN(days) && days >= 1) {
-      const clampedDays = Math.min(days, 7);
-      daysSelect.value = clampedDays === 1 ? "1 day" : `${clampedDays} days`;
-    } else {
-      daysSelect.value = "3 days";
-    }
+    const clampedDays = Math.min(cfg.days, 7);
+    daysSelect.value = clampedDays === 1 ? "1 day" : `${clampedDays} days`;
   }
 
-  if (city && autostart === "1") {
+  updatePlannerSEO(cfg);
+
+  if (cfg.city && cfg.autostart === "1") {
+    if (generateBtn) {
+      generateBtn.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
     setTimeout(() => {
       if (typeof generateAITripPlan === "function") {
         generateAITripPlan();
-      } else {
-        const btn = document.getElementById("generateTripBtn");
-        if (btn) btn.click();
+      } else if (generateBtn) {
+        generateBtn.click();
       }
-    }, 300);
+    }, 350);
   }
 });
 </script>
