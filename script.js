@@ -146,13 +146,18 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
 async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
   const cleanCity = String(city || '').trim();
   if (!cleanCity) return null;
-  const filterText = categoryLabel && categoryLabel !== 'Popular Places'
-    ? `specifically in the category "${categoryLabel}"` : `covering the most famous and popular tourist attractions`;
-  const prompt = `List 10 real, famous, most visited places in and near ${cleanCity}, India ${filterText}.
-Never invent or use placeholder names. No duplicates.
+  const cleanCat = String(categoryLabel || '').trim();
+  const queryPhrase = cleanCat && cleanCat !== 'Popular Places'
+    ? `${cleanCat} ${cleanCity}`
+    : `${cleanCity}`;
+
+  const prompt = `Search query: "${queryPhrase}, India".
+List real, famous, well-known places belonging strictly to ${cleanCity}, India for "${cleanCat || 'Popular Places'}".
+Do NOT include places from other cities or towns.
+No default/dummy/placeholder names, no duplicates.
 Return ONLY valid JSON array:
 [
-  { "name": "Exact Place Name", "address": "Short area/landmark in ${cleanCity}", "category": "${categoryLabel || 'Popular'}" }
+  { "name": "Exact Place Name", "address": "Area/locality in ${cleanCity}", "category": "${cleanCat || 'Popular Places'}" }
 ]`;
   try {
     const res = await fetch('/api/generate', {
@@ -175,7 +180,7 @@ Return ONLY valid JSON array:
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).slice(0, 10);
+    }).slice(0, 20);
 
     const resolvedPlaces = await Promise.all(uniqueItems.map(async item => {
       const name = String(item.name).trim();
@@ -188,7 +193,7 @@ Return ONLY valid JSON array:
         lat: Number(Number(lat).toFixed(5)),
         lon: Number(Number(lon).toFixed(5)),
         address: String(item?.address || cleanCity).trim(),
-        category: String(item?.category || categoryLabel || 'Popular').trim()
+        category: String(item?.category || cleanCat || 'Popular Places').trim()
       };
     }));
     const places = resolvedPlaces.filter(Boolean);
@@ -1025,6 +1030,22 @@ document.addEventListener('DOMContentLoaded', () => {
 const dayPickerState = {};
 let activeHotelManagerTab = 'hotels';
 
+function ensureDamCleanCardStyles() {
+  if (document.getElementById('damCleanCardStyles')) return;
+  const style = document.createElement('style');
+  style.id = 'damCleanCardStyles';
+  style.textContent = `
+    .dam-clean-shell { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+    .dam-clean-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; background:#fff; border:1px solid #e5e7eb; border-radius:12px; }
+    .dam-clean-item.is-active { border-color:#1e3a34; background:#f3f7f6; }
+    .dam-clean-meta { display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .dam-clean-title { font-size:14px; font-weight:600; color:#111827; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dam-clean-sub { font-size:12px; color:#6b7280; }
+    .dam-clean-action { flex-shrink:0; padding:6px 12px; font-size:12px; font-weight:600; border-radius:8px; }
+  `;
+  document.head.appendChild(style);
+}
+
 function showToast(message, type = 'info') {
   const text = String(message || '').trim();
   if (!text) return;
@@ -1126,17 +1147,18 @@ function shortPlaceLabel(rawName, fallback = 'Place') {
 
 function ensureHotelManagerUI() {
   if (!itineraryGenerated || getCurrentPageFile() !== 'trip-planner.html') return;
+  ensureDamCleanCardStyles();
   let host = $('hotelManagerSection');
   if (!host) {
     const anchor = $('summaryRows')?.closest('.card') || $('arrivalMap')?.closest('.card') || $('generatedOutputsContainer');
     if (!anchor || !anchor.parentElement) return;
     host = document.createElement('section');
     host.id = 'hotelManagerSection';
-    host.className = 'card airvago-card hotel-manager-card';
+    host.className = 'day-card-shell hotel-manager-card';
     host.innerHTML = `
-      <div class="saved-place-header">
+      <div class="day-heading">
         <h3>Stays</h3>
-        <span class="badge" id="hotelManagerCurrentBadge">${esc(shortPlaceLabel(safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Default Stay', 'Stay'))}</span>
+        <span class="badge" id="hotelManagerCurrentBadge">${esc(shortPlaceLabel(safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Stay', 'Stay'))}</span>
       </div>
       <div class="hotel-search-bar">
         <input id="hotelSearchCityInput" type="text" placeholder="City or arrival point">
@@ -1157,7 +1179,7 @@ function ensureHotelManagerUI() {
   if ($('hotelSearchCityInput') && !safeValue('hotelSearchCityInput').trim() && dest) {
     $('hotelSearchCityInput').value = dest;
   }
-  safeText('hotelManagerCurrentBadge', shortPlaceLabel(safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Default Stay', 'Stay'));
+  safeText('hotelManagerCurrentBadge', shortPlaceLabel(safeValue('selectedHotelName') || aiPlanState?.hotelName || 'Stay', 'Stay'));
   renderHotelManagerTabContent();
 }
 
@@ -1177,6 +1199,7 @@ function estimateHotelStayPrice(index = 0) {
 }
 
 function renderHotelManagerTabContent() {
+  ensureDamCleanCardStyles();
   const wrap = $('hotelManagerTableWrap');
   const status = $('hotelManagerStatus');
   if (!wrap) return;
@@ -1185,33 +1208,33 @@ function renderHotelManagerTabContent() {
 
   if (activeHotelManagerTab === 'arrival') {
     if (status) status.textContent = shortPlaceLabel(arrivalPoint, city);
-    wrap.innerHTML = `<div class="hotel-compact-list"><div class="hotel-compact-row"><strong>${esc(shortPlaceLabel(arrivalPoint, city))}</strong><button type="button" class="secondary" onclick="focusArrivalOnHotelMap()">Locate</button></div></div>`;
+    wrap.innerHTML = `<div class="dam-clean-shell"><div class="dam-clean-item"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(shortPlaceLabel(arrivalPoint, city))}</strong><span class="dam-clean-sub">Arrival Point</span></div><button type="button" class="secondary dam-clean-action" onclick="focusArrivalOnHotelMap()">Locate</button></div></div>`;
     focusArrivalOnHotelMap();
     return;
   }
 
   const bucket = activeHotelManagerTab === 'food' ? 'arrival' : 'stay';
-  const list = (geoState.places[bucket]?.length ? geoState.places[bucket] : []).slice(0, 8);
+  const list = (geoState.places[bucket]?.length ? geoState.places[bucket] : []).slice(0, 10);
   if (!list.length) {
-    wrap.innerHTML = `<p class="hint">Tap Find Hotels.</p>`;
+    wrap.innerHTML = `<p class="hint">Tap Find Hotels to load options in ${esc(city)}.</p>`;
     return;
   }
 
   if (activeHotelManagerTab === 'food') {
-    if (status) status.textContent = `${list.length} nearby`;
-    wrap.innerHTML = `<div class="hotel-compact-list">${list.map((p, i) => `<div class="hotel-compact-row"><strong>${esc(shortPlaceLabel(p.name, 'Restaurant'))}</strong><span class="badge">${money(180 + (i % 4) * 70)}</span></div>`).join('')}</div>`;
+    if (status) status.textContent = `${list.length} nearby places`;
+    wrap.innerHTML = `<div class="dam-clean-shell">${list.map((p, i) => `<div class="dam-clean-item"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(shortPlaceLabel(p.name, city))}</strong><span class="dam-clean-sub">${esc(shortPlaceLabel(p.address, city))}</span></div><span class="badge">${money(180 + (i % 4) * 70)}</span></div>`).join('')}</div>`;
     const map = ensureMap('hotelMgr', 'hotelManagerMap', [list[0].lat, list[0].lon], 14);
     if (map) addMapMarkers('hotelMgr', list);
     return;
   }
 
   const currentHotel = safeValue('selectedHotelName') || aiPlanState?.hotelName || '';
-  if (status) status.textContent = `${list.length} stays`;
-  wrap.innerHTML = `<div class="hotel-compact-list">${list.map((h, i) => {
+  if (status) status.textContent = `${list.length} stays in ${city}`;
+  wrap.innerHTML = `<div class="dam-clean-shell">${list.map((h, i) => {
     const price = estimateHotelStayPrice(i);
-    const label = shortPlaceLabel(h.name, 'Hotel');
+    const label = shortPlaceLabel(h.name, city);
     const isCurrent = currentHotel === h.name || currentHotel === label;
-    return `<div class="hotel-compact-row"><div class="hotel-compact-meta"><strong>${esc(label)}</strong><span class="badge">${money(price)}</span></div><button type="button" ${isCurrent ? 'disabled' : ''} onclick="replaceSelectedHotelWithPrice(${i}, '${bucket}')">${isCurrent ? 'Selected' : '+ Replace'}</button></div>`;
+    return `<div class="dam-clean-item ${isCurrent ? 'is-active' : ''}"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(label)}</strong><span class="dam-clean-sub">${money(price)}</span></div><button type="button" class="dam-clean-action" ${isCurrent ? 'disabled' : ''} onclick="replaceSelectedHotelWithPrice(${i}, '${bucket}')">${isCurrent ? 'Selected' : '+ Replace'}</button></div>`;
   }).join('')}</div>`;
 
   const center = isValidLatLon(list[0].lat, list[0].lon) ? [list[0].lat, list[0].lon] : [20.5937, 78.9629];
@@ -1560,11 +1583,12 @@ function selectHotelFromPool(index, button, bucket = 'stay') {
   renderHotelManagerTabContent();
 }
 function renderPlaceCards(targetId, places, kind) {
+  ensureDamCleanCardStyles();
   const target = $(targetId);
   if (!target) return;
   if (!places.length) { target.innerHTML = '<p class="hint">No matching places found.</p>'; return; }
   const bucket = targetId === 'arrivalResults' ? 'arrival' : (kind === 'stay' ? 'stay' : 'trip');
-  target.innerHTML = places.slice(0, 12).map((p, i) => `<article class="map-place"><div class="saved-place-header"><strong>${esc(shortPlaceLabel(p.name, 'Place'))}</strong>${kind === 'stay' ? `<span class="badge">${money(estimateHotelStayPrice(i))}</span>` : ''}</div>${kind === 'trip' ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" onclick="addGeoPlace(${i},this,'trip')">+ Add</button></div>` : (kind === 'stay' ? `<div class="day-choice"><button type="button" class="select-hotel-btn" onclick="selectHotelFromPool(${i},this,'${bucket}')">+ Replace</button></div>` : '')}</article>`).join('');
+  target.innerHTML = `<div class="dam-clean-shell">${places.slice(0, 12).map((p, i) => `<div class="dam-clean-item"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(shortPlaceLabel(p.name, 'Place'))}</strong>${kind === 'stay' ? `<span class="dam-clean-sub">${money(estimateHotelStayPrice(i))}</span>` : ''}</div>${kind === 'trip' ? `<div class="day-choice"><select class="choose-day">${Array.from({ length: tripDaysCount() }, (_, d) => `<option value="${d + 1}">Day ${d + 1}</option>`).join('')}</select><button type="button" class="dam-clean-action" onclick="addGeoPlace(${i},this,'trip')">+ Add</button></div>` : (kind === 'stay' ? `<button type="button" class="dam-clean-action select-hotel-btn" onclick="selectHotelFromPool(${i},this,'${bucket}')">+ Replace</button>` : '')}</div>`).join('')}</div>`;
 }
 async function searchStayPlaces(category) {
   if (!itineraryGenerated) return;
@@ -1598,7 +1622,7 @@ function addGeoPlace(index, button, bucket = 'trip') {
   const pool = geoState.places[bucket]?.length ? geoState.places[bucket] : (geoState.places.trip || []);
   const p = pool[index];
   if (!p) return;
-  const city = safeValue('to').trim(), day = Number(button?.closest('.map-place')?.querySelector('.choose-day')?.value) || activeAIDay || 1;
+  const city = safeValue('to').trim(), day = Number(button?.closest('.dam-clean-item, .map-place')?.querySelector('.choose-day')?.value) || activeAIDay || 1;
   if (isDuplicateItinerarySpot(p.name, city)) { showToast('This place is already added to your itinerary.', 'error'); return; }
   appendSavedPlace(day, p, safeValue('time-' + day) || 'Morning');
   if (button) { button.textContent = 'Added'; button.disabled = true; }
@@ -1615,26 +1639,26 @@ function showFoodNearPlace(button) {
   panel.innerHTML = '<div class="hint">Searching...</div>';
   place.appendChild(panel);
   searchPlacesAround(indiaSearchText(place.dataset.name, safeValue('to').trim()), 'catering.restaurant', 6)
-    .then(r => { panel.innerHTML = r.places.map(p => `<div class="map-place"><strong>${esc(shortPlaceLabel(p.name, 'Restaurant'))}</strong></div>`).join(''); })
+    .then(r => { panel.innerHTML = r.places.map(p => `<div class="dam-clean-item"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(shortPlaceLabel(p.name, 'Restaurant'))}</strong></div></div>`).join(''); })
     .catch(err => { panel.innerHTML = `<div class="hint">${esc(err.message)}</div>`; });
 }
 
 async function searchGeneralPlaces(city, category, label) {
+  ensureDamCleanCardStyles();
   const status = $('exploreCategoryPanel');
+  const resultsEl = $('generalExploreResults');
   if (status) status.innerHTML = `<p class="hint">${esc(label)} · ${esc(city)}</p>`;
   try {
     let r = null;
     if (hasGeminiKey()) r = await fetchGeminiExplorePlaces(city, label);
     if (!r || !r.places?.length) r = await searchPlacesAround(city, category, 20);
-    geoState.places.general = r.places;
+    geoState.places.general = r.places || [];
     ensureMap('general', 'generalExploreMap', r.center, 14);
-    addMapMarkers('general', r.places);
-    if ($('generalExploreResults')) {
-      $('generalExploreResults').innerHTML = r.places.slice(0, 12).map((p, i) =>
-        `<article class="explore-place-card"><div class="saved-place-header"><h4>${esc(shortPlaceLabel(p.name, 'Place'))}</h4><span class="badge">${esc(label || 'Spot')}</span></div><button type="button" onclick="addGeneralExplorePlace(${i},this)">+ Add</button></article>`
-      ).join('');
+    addMapMarkers('general', geoState.places.general);
+    if (resultsEl) {
+      resultsEl.innerHTML = `<div class="day-card-shell"><div class="day-heading"><h4>${esc(label || 'Places')} &ndash; ${esc(city)}</h4><span class="badge">${geoState.places.general.length}</span></div><div class="dam-clean-shell">${geoState.places.general.slice(0, 20).map((p, i) => `<div class="dam-clean-item"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(shortPlaceLabel(p.name, city))}</strong><span class="dam-clean-sub">${esc(p.address || city)}</span></div><button type="button" class="dam-clean-action" onclick="addGeneralExplorePlace(${i},this)">+ Add</button></div>`).join('')}</div></div>`;
     }
-    if (status) status.innerHTML = `<p class="hint">${r.places.length} places</p>`;
+    if (status) status.innerHTML = `<p class="hint">${geoState.places.general.length} places</p>`;
   } catch (e) { if (status) status.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
 function addGeneralExplorePlace(index, button) {
