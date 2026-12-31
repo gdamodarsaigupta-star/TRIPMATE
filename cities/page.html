@@ -15,6 +15,7 @@
     const DEFAULT_SOURCE_CITY = "Delhi";
     const DEFAULT_TRAVELLERS = 2;
     const DEFAULT_DAYS = 3;
+    const PER_PERSON_PER_DAY_INR = 2500;
   </script>
 </head>
 <body>
@@ -30,6 +31,7 @@
     <section class="city-hero">
       <h1 id="city-heading">Loading city...</h1>
       <p id="city-coords"></p>
+      <p id="trip-summary"></p>
       <a id="open-planner-btn" class="btn" href="../trip-planner.html">Plan in Trip Planner</a>
       <img id="city-map" alt="City map preview" loading="lazy" />
     </section>
@@ -42,9 +44,58 @@
 
   <script src="../script.js"></script>
   <script>
-    function getCityFromUrl() {
+    function parsePositiveInt(val, fallback) {
+      const n = parseInt(val, 10);
+      return Number.isFinite(n) && n > 0 ? n : fallback;
+    }
+
+    function parseQueryParams() {
       const params = new URLSearchParams(window.location.search);
-      return (params.get("city") || "Tiruvannamalai").trim();
+      const rawQuery = (params.get("q") || "").trim();
+
+      let city = (params.get("city") || "").trim();
+      let source = (params.get("source") || "").trim();
+
+      if (!city && rawQuery) {
+        const toMatch = rawQuery.match(/(.+?)\s+to\s+([a-zA-Z\s]+?)(?:\s+\d|\s+trip|\s+tour|\s+cost|\s+budget|$)/i);
+        if (toMatch) {
+          source = source || toMatch[1].trim();
+          city = toMatch[2].trim();
+        } else {
+          const cityMatch = rawQuery.match(/([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/);
+          if (cityMatch) city = cityMatch[1].trim();
+        }
+      }
+      if (!city) city = "Tiruvannamalai";
+      if (!source) source = DEFAULT_SOURCE_CITY;
+
+      const daysMatch = rawQuery.match(/(\d+)\s*(?:day|days|రోజులు)/i);
+      const travMatch = rawQuery.match(/(\d+)\s*(?:traveller|travellers|traveler|travelers|people|persons)/i);
+      const budgetMatch = rawQuery.match(/(?:budget|₹|inr|rs\.?)\s*[:=]?\s*(\d[\d,]*)/i);
+
+      const days = params.has("days")
+        ? parsePositiveInt(params.get("days"), DEFAULT_DAYS)
+        : (daysMatch ? parsePositiveInt(daysMatch[1], DEFAULT_DAYS) : DEFAULT_DAYS);
+
+      const travellers = params.has("travellers")
+        ? parsePositiveInt(params.get("travellers"), DEFAULT_TRAVELLERS)
+        : (travMatch ? parsePositiveInt(travMatch[1], DEFAULT_TRAVELLERS) : DEFAULT_TRAVELLERS);
+
+      const explicitBudget = params.get("budget")
+        ? parsePositiveInt(params.get("budget").replace(/,/g, ""), null)
+        : (budgetMatch ? parsePositiveInt(budgetMatch[1].replace(/,/g, ""), null) : null);
+
+      const wantsCost = /\b(cost|price|budget|how much|ఖర్చు)\b/i.test(rawQuery) || params.get("cost") === "1";
+
+      return { city, source, travellers, days, explicitBudget, wantsCost, rawQuery };
+    }
+
+    function estimateBudgetInr(days, travellers) {
+      return days * travellers * PER_PERSON_PER_DAY_INR;
+    }
+
+    function formatInr(amount) {
+      return `₹${Number(amount).toLocaleString("en-IN")}`;
     }
 
     function setCanonical(city) {
@@ -57,43 +108,61 @@
       link.href = `${window.location.origin}/cities/page.html?city=${encodeURIComponent(city)}`;
     }
 
-    function buildPlannerUrl(city) {
+    function buildPlannerUrl(cfg) {
       const params = new URLSearchParams({
-        city,
-        source: DEFAULT_SOURCE_CITY,
-        travellers: String(DEFAULT_TRAVELLERS),
-        days: String(DEFAULT_DAYS),
+        city: cfg.city,
+        source: cfg.source,
+        travellers: String(cfg.travellers),
+        days: String(cfg.days),
         autostart: "1"
       });
+      if (cfg.explicitBudget) {
+        params.set("budget", String(cfg.explicitBudget));
+      }
       return `../trip-planner.html?${params.toString()}`;
     }
 
-    function updatePlannerLinks(city) {
-      const plannerUrl = buildPlannerUrl(city);
+    function updatePlannerLinks(cfg) {
+      const plannerUrl = buildPlannerUrl(cfg);
       const navLink = document.getElementById("nav-trip-planner");
       const heroBtn = document.getElementById("open-planner-btn");
       if (navLink) navLink.href = plannerUrl;
       if (heroBtn) {
         heroBtn.href = plannerUrl;
-        heroBtn.textContent = `Plan ${city} in Trip Planner`;
+        heroBtn.textContent = `Plan ${cfg.city} in Trip Planner`;
       }
     }
 
+    function updateMetaDescription(cfg, topSpots) {
+      const spotsPart = topSpots.length ? `Top spots: ${topSpots.slice(0, 4).join(", ")}. ` : "";
+      const budgetValue = cfg.explicitBudget || (cfg.wantsCost ? estimateBudgetInr(cfg.days, cfg.travellers) : null);
+      const budgetPart = budgetValue
+        ? `Estimated budget: ${formatInr(budgetValue)} (${cfg.days} days, ${cfg.travellers} travellers, from ${cfg.source}). `
+        : `${cfg.days} days, ${cfg.travellers} travellers from ${cfg.source}. `;
+
+      const desc = `${cfg.city} trip plan: ${spotsPart}${budgetPart}Check map & itinerary on TripMate.`;
+      document.getElementById("meta-desc").setAttribute("content", desc);
+    }
+
     async function loadCityPage() {
-      const city = getCityFromUrl();
+      const cfg = parseQueryParams();
       const heading = document.getElementById("city-heading");
       const coordsEl = document.getElementById("city-coords");
+      const summaryEl = document.getElementById("trip-summary");
       const mapImg = document.getElementById("city-map");
       const placesEl = document.getElementById("places-list");
 
-      document.title = `${city} Trip Plan | TripMate`;
-      document.getElementById("meta-desc").setAttribute(
-        "content",
-        `Plan your trip to ${city} with places to visit, map view, and itinerary details.`
-      );
-      setCanonical(city);
-      updatePlannerLinks(city);
-      heading.textContent = city;
+      document.title = `${cfg.city} ${cfg.days}-Day Trip Plan | TripMate`;
+      setCanonical(cfg.city);
+      updatePlannerLinks(cfg);
+      heading.textContent = cfg.city;
+
+      const shownBudget = cfg.explicitBudget || (cfg.wantsCost ? estimateBudgetInr(cfg.days, cfg.travellers) : null);
+      summaryEl.textContent = shownBudget
+        ? `From ${cfg.source} • ${cfg.days} days • ${cfg.travellers} travellers • Est. ${formatInr(shownBudget)}`
+        : `From ${cfg.source} • ${cfg.days} days • ${cfg.travellers} travellers`;
+
+      updateMetaDescription(cfg, []);
 
       if (!GEOAPIFY_KEY || GEOAPIFY_KEY === "YOUR_GEOAPIFY_API_KEY") {
         placesEl.textContent = "Add your Geoapify API key in page.html to load live places.";
@@ -102,7 +171,7 @@
 
       try {
         const geoRes = await fetch(
-          `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(city)}&limit=1&apiKey=${GEOAPIFY_KEY}`
+          `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(cfg.city)}&limit=1&apiKey=${GEOAPIFY_KEY}`
         );
         const geoData = await geoRes.json();
         const feature = geoData.features && geoData.features[0];
@@ -127,6 +196,9 @@
           placesEl.textContent = "No places found nearby.";
           return;
         }
+
+        const spotNames = items.map((p) => p.properties.name).filter(Boolean);
+        updateMetaDescription(cfg, spotNames);
 
         placesEl.innerHTML = items
           .map((p) => {
