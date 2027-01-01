@@ -9,13 +9,31 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { prompt } = req.body || {};
+    const { prompt, city, days, style, budget } = req.body || {};
     if (!prompt || typeof prompt !== "string") {
       return res.status(400).json({ error: "Prompt is required" });
     }
 
     const model = process.env.GEMINI_MODEL || "gemini-1.5-flash";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+    const systemInstruction = `
+You are an itinerary planner for Indian and global travel apps.
+Follow these rules strictly:
+1. Never produce a temple-only or single-category itinerary. Balance every day across diverse categories: famous landmarks, shopping malls or markets, beaches/promenades/waterfronts (when coastal), parks/gardens/viewpoints, museums/heritage, and food/cafes.
+2. Prioritize well-known, recognizable tourist attractions and real venues over obscure side streets or dummy placeholders.
+3. Do NOT ban street names outright—if a genuinely famous tourist spot is located on or known by a street/road (for example, a historic bazaar or promenade), include it naturally with its landmark name and context.
+4. Keep place names clean, specific, and geocoder-friendly (such as Geoapify) so coordinates can be resolved accurately.
+5. Structure each day clearly with category tags (e.g., Landmark, Mall, Beach, Park, Culture, Food).
+`.trim();
+
+    const contextLines = [
+      city ? `Target City: ${city}` : null,
+      days ? `Duration: ${days} days` : null,
+      style ? `Travel Style: ${style}` : null,
+      budget ? `Budget: ${budget}` : null,
+      prompt.trim(),
+    ].filter(Boolean);
 
     const response = await fetch(url, {
       method: "POST",
@@ -24,7 +42,17 @@ export default async function handler(req, res) {
         "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        systemInstruction: {
+          parts: [{ text: systemInstruction }],
+        },
+        contents: [
+          {
+            parts: [{ text: contextLines.join("\n") }],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.6,
+        },
       }),
     });
 
