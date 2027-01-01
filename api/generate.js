@@ -9,55 +9,23 @@ export default async function handler(req, res) {
   }
 
   try {
-    const {
-      prompt,
-      systemPrompt,
-      temperature = 0.6,
-      maxTokens = 2048,
-    } = req.body || {};
-
+    const { prompt } = req.body || {};
     if (!prompt || typeof prompt !== "string") {
       return res.status(400).json({ error: "Prompt is required" });
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const defaultQualityRules = [
-      "Return concise, high-quality travel itineraries using only real, well-known tourist spots (no dummy or placeholder names).",
-      "Plan exactly 3 spots per day.",
-      "Mix categories across each day (e.g., temples, nature, cultural/heritage, viewpoints) instead of putting only beaches in a single day.",
-      "If a spot is blocked, closed, or impractical, swap it with an appropriate real alternative.",
-    ].join(" ");
-
-    const finalSystemInstruction = systemPrompt
-      ? `${systemPrompt}\n\n${defaultQualityRules}`
-      : defaultQualityRules;
-
-    const payload = {
-      systemInstruction: {
-        parts: [{ text: finalSystemInstruction }],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: prompt }],
-        },
-      ],
-      generationConfig: {
-        temperature,
-        maxOutputTokens: maxTokens,
-      },
-    };
+    const model = process.env.GEMINI_MODEL || "gemini-1.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+      }),
     });
 
     const data = await response.json();
@@ -65,8 +33,8 @@ export default async function handler(req, res) {
       return res.status(response.status).json({ error: data });
     }
 
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map((p) => p?.text || "").join("");
+    const text =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 
     return res.status(200).json({ text, raw: data });
   } catch (err) {
