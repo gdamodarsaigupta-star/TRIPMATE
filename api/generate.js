@@ -22,10 +22,10 @@ export default async function handler(req, res) {
 You are an itinerary planner for Indian and global travel apps.
 Follow these rules strictly:
 1. Never produce a temple-only or single-category itinerary. Balance every day across diverse categories: famous landmarks, shopping malls or markets, beaches/promenades/waterfronts (when coastal), parks/gardens/viewpoints, museums/heritage, and food/cafes.
-2. Prioritize well-known, recognizable tourist attractions and real venues over obscure side streets, numbered stops, or dummy/default/placeholder names.
-3. Do NOT ban street names outright—if a genuinely famous tourist spot is located on or known by a street/road (for example, a historic bazaar or promenade), include it naturally with its landmark name and context.
+2. Geographic spread is mandatory: do NOT cluster all spots in one neighborhood or road. Distribute spots across distinct zones/areas of the target city across different days (for example, in Bengaluru, mix Central/MG Road, South/Lalbagh-JP Nagar, East/Indiranagar-Whitefield, West/Malleshwaram-Rajajinagar, North/Hebbal-Yelahanka).
+3. Prioritize well-known, recognizable tourist attractions and real venues over obscure side streets, road-name-only entries, numbered stops, or dummy/placeholder names.
 4. Keep place names clean, specific, and geocoder-friendly (such as Geoapify) so coordinates can be resolved accurately.
-5. When asked for a multi-day itinerary, return ALL ${dayCount} requested days with distinct, non-duplicate real places.
+5. When asked for a multi-day itinerary, return ALL ${dayCount} requested days (day 1 through ${dayCount}) with distinct, non-duplicate real places across the entire trip.
 6. Output ONLY valid JSON matching the requested schema.
 `.trim();
 
@@ -53,7 +53,7 @@ Follow these rules strictly:
           },
         ],
         generationConfig: {
-          temperature: 0.4,
+          temperature: 0.55,
           maxOutputTokens: 4096,
           responseMimeType: "application/json",
           responseSchema: {
@@ -69,16 +69,20 @@ Follow these rules strictly:
                   properties: {
                     day: { type: "INTEGER" },
                     title: { type: "STRING" },
+                    zone: { type: "STRING" },
                     spots: {
                       type: "ARRAY",
-                      minItems: 3,
                       items: {
                         type: "OBJECT",
                         required: ["name", "category"],
                         properties: {
                           name: { type: "STRING" },
+                          area: { type: "STRING" },
                           category: { type: "STRING" },
                           timeSlot: { type: "STRING" },
+                          entryPerPerson: { type: "INTEGER" },
+                          foodPerPerson: { type: "INTEGER" },
+                          localTravelTotal: { type: "INTEGER" },
                           notes: { type: "STRING" },
                         },
                       },
@@ -108,7 +112,7 @@ Follow these rules strictly:
       const cleaned = rawText
         .replace(/^```json\s*/i, "")
         .replace(/^```\s*/i, "")
-        .replace(/```$/i, "")
+        .replace(/```[\s\r\n]*$/i, "")
         .trim();
       itinerary = JSON.parse(cleaned);
     } catch {
