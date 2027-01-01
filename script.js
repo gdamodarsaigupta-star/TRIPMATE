@@ -3,6 +3,8 @@
    Geoapify-First Search-then-Plan + Groq Itinerary,
    Zero Hardcoded Dummy Names, Strict Deduping,
    Mall Rule Enforcement, Multi-Page Routing & Map Sync
+   (Fully Updated — No Dummy Malls, No Duplicate Geoapify Calls,
+    Safer Sanitizing & Exact Spot Coordinate Sync)
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -127,7 +129,10 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
         const feat = data?.features?.[0];
         const lon = Number(feat?.geometry?.coordinates?.[0]);
         const lat = Number(feat?.geometry?.coordinates?.[1]);
-        if (isValidLatLon(lat, lon)) { spotGeocodeCache[cacheKey] = [lat, lon]; return [lat, lon]; }
+        if (isValidLatLon(lat, lon)) {
+          spotGeocodeCache[cacheKey] = [lat, lon];
+          return [lat, lon];
+        }
       }
     } catch (e) {}
   }
@@ -261,7 +266,7 @@ async function fetchGeoapifyPopularSpots(dest, limit = 40) {
       else if (/natural/i.test(catList)) category = 'Nature & Waterfalls';
 
       const meta = categoryData[category] || { cost: 150 };
-      spots.push({
+      const spotObj = {
         name,
         category,
         lat: Number(sLat.toFixed(5)),
@@ -270,7 +275,9 @@ async function fetchGeoapifyPopularSpots(dest, limit = 40) {
         entryPerPerson: meta.cost,
         foodPerPerson: 150,
         localTravelTotal: 100
-      });
+      };
+      spotGeocodeCache[`${name.toLowerCase()}|${normalizeCityKey(dest)}`] = [spotObj.lat, spotObj.lon];
+      spots.push(spotObj);
       if (spots.length >= safeLimit) break;
     }
     return spots;
@@ -286,11 +293,14 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   if (!Array.isArray(dayPlans) || !dayPlans.length) return dayPlans;
   const requiredMalls = getRequiredMallCount(dayPlans.length);
   const mallCandidates = (Array.isArray(geoSpots) ? geoSpots : []).filter(s =>
-    /mall/i.test(String(s?.category || '')) || /\bmall\b/i.test(String(s?.name || ''))
+    (/mall/i.test(String(s?.category || '')) || /\bmall\b/i.test(String(s?.name || ''))) &&
+    isValidLatLon(s?.lat, s?.lon)
   );
-  const baseCoords = lookupFallbackCoords(dest) || [20.5937, 78.9629];
-  const usedKeys = new Set();
+  if (!mallCandidates.length) {
+    return dayPlans.map(dp => ({ ...dp, stops: orderStopsGeographically(dp.stops || []) }));
+  }
 
+  const usedKeys = new Set();
   dayPlans.forEach(dp => {
     (dp.stops || []).forEach(st => {
       const k = normalizeSpotKey(st?.name, dest);
@@ -314,39 +324,6 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   let mallCount = seenMallDays.size;
   let candIdx = 0;
 
-  const pickNextMall = (fallbackSlotIdx) => {
-    while (candIdx < mallCandidates.length) {
-      const c = mallCandidates[candIdx++];
-      const k = normalizeSpotKey(c.name, dest);
-      if (k && !usedKeys.has(k)) {
-        usedKeys.add(k);
-        return {
-          name: c.name,
-          category: 'Malls',
-          time: 'Afternoon',
-          lat: Number((isValidLatLon(c.lat, c.lon) ? c.lat : baseCoords[0]).toFixed(5)),
-          lon: Number((isValidLatLon(c.lat, c.lon) ? c.lon : baseCoords[1]).toFixed(5)),
-          hasExactCoords: isValidLatLon(c.lat, c.lon),
-          entryPerPerson: categoryData.Malls.cost,
-          foodPerPerson: 220,
-          localTravelTotal: 120
-        };
-      }
-    }
-    const label = fallbackSlotIdx === 1 ? `${dest} Central Mall` : `${dest} City Center Mall`;
-    return {
-      name: label,
-      category: 'Malls',
-      time: 'Afternoon',
-      lat: Number(baseCoords[0].toFixed(5)),
-      lon: Number(baseCoords[1].toFixed(5)),
-      hasExactCoords: false,
-      entryPerPerson: categoryData.Malls.cost,
-      foodPerPerson: 220,
-      localTravelTotal: 120
-    };
-  };
-
   const targetDays = requiredMalls === 1
     ? [Math.floor(dayPlans.length / 2)]
     : [Math.max(0, Math.min(dayPlans.length - 2, 1)), dayPlans.length - 1];
@@ -354,15 +331,32 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   for (const targetIdx of targetDays) {
     if (mallCount >= requiredMalls) break;
     const dp = dayPlans[targetIdx];
-    if (!dp) continue;
-    const alreadyHas = (dp.stops || []).some(st => /mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || '')));
-    if (alreadyHas) continue;
-    const mallStop = pickNextMall(targetIdx);
-    if (!Array.isArray(dp.stops)) dp.stops = [];
-    if (dp.stops.length >= 3) dp.stops[1] = mallStop;
-    else dp.stops.push(mallStop);
-    seenMallDays.add(targetIdx);
-    mallCount = seenMallDays.size;
+    if (!dp || seenMallDays.has(targetIdx)) continue;
+
+    while (candIdx < mallCandidates.length) {
+      const c = mallCandidates[candIdx++];
+      const k = normalizeSpotKey(c.name, dest);
+      if (k && !usedKeys.has(k)) {
+        usedKeys.add(k);
+        const mallStop = {
+          name: c.name,
+          category: 'Malls',
+          time: 'Afternoon',
+          lat: Number(Number(c.lat).toFixed(5)),
+          lon: Number(Number(c.lon).toFixed(5)),
+          hasExactCoords: true,
+          entryPerPerson: categoryData.Malls.cost,
+          foodPerPerson: 220,
+          localTravelTotal: 120
+        };
+        if (!Array.isArray(dp.stops)) dp.stops = [];
+        if (dp.stops.length >= 3) dp.stops[1] = mallStop;
+        else dp.stops.push(mallStop);
+        seenMallDays.add(targetIdx);
+        mallCount = seenMallDays.size;
+        break;
+      }
+    }
   }
 
   return dayPlans.map(dp => ({ ...dp, stops: orderStopsGeographically(dp.stops || []) }));
@@ -377,35 +371,63 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = []) {
   const plans = rawPlans.map((dp, dIdx) => {
     const dayNum = dp.day || (dIdx + 1);
     const stops = [];
-    (dp.stops || []).slice(0, 3).forEach((st, sIdx) => {
+    const rawStops = Array.isArray(dp.stops) ? dp.stops.slice(0, 3) : [];
+    const targetCount = Math.max(rawStops.length, geoSpots.length ? 3 : rawStops.length);
+
+    for (let sIdx = 0; sIdx < targetCount; sIdx++) {
+      const st = rawStops[sIdx] || {};
       let rawName = String(st?.name || '').trim();
       let normKey = normalizeSpotKey(rawName, dest);
       let cat = String(st?.category || 'Historical Places').trim();
       let stLat = Number(st?.lat), stLon = Number(st?.lon);
       let hasExactCoords = isCoordsReasonableForCity(stLat, stLon, dest);
+
+      const matchedGeo = normKey
+        ? geoSpots.find(g => normalizeSpotKey(g.name, dest) === normKey)
+        : null;
+      if (matchedGeo && isValidLatLon(matchedGeo.lat, matchedGeo.lon)) {
+        stLat = matchedGeo.lat;
+        stLon = matchedGeo.lon;
+        hasExactCoords = true;
+        cat = matchedGeo.category || cat;
+      }
+
       const invalidOrDup = !rawName || isNumberedPlaceholderName(rawName) || isStreetOrRoadName(rawName) || !normKey || usedNames.has(normKey);
       if (invalidOrDup) {
+        let picked = null;
         while (poolIdx < geoSpots.length) {
           const candidate = geoSpots[poolIdx++];
           const cKey = normalizeSpotKey(candidate.name, dest);
           if (cKey && !usedNames.has(cKey)) {
-            rawName = candidate.name; normKey = cKey; cat = candidate.category || cat;
-            stLat = candidate.lat; stLon = candidate.lon; hasExactCoords = true; break;
+            picked = candidate;
+            break;
           }
         }
+        if (picked) {
+          rawName = picked.name;
+          normKey = normalizeSpotKey(picked.name, dest);
+          cat = picked.category || cat;
+          stLat = picked.lat;
+          stLon = picked.lon;
+          hasExactCoords = true;
+        }
       }
-      if (!rawName || isNumberedPlaceholderName(rawName) || !normKey || usedNames.has(normKey)) return;
+
+      if (!rawName || isNumberedPlaceholderName(rawName) || !normKey || usedNames.has(normKey)) continue;
       usedNames.add(normKey);
       const meta = categoryData[cat] || { cost: 150 };
       stops.push({
-        name: rawName, category: cat, time: st?.time || slots[sIdx] || 'Morning',
+        name: rawName,
+        category: cat,
+        time: st?.time || slots[sIdx] || 'Morning',
         lat: Number((hasExactCoords ? stLat : baseCoords[0]).toFixed(5)),
         lon: Number((hasExactCoords ? stLon : baseCoords[1]).toFixed(5)),
-        hasExactCoords, entryPerPerson: Number(st?.entryPerPerson) || meta.cost,
+        hasExactCoords,
+        entryPerPerson: Number(st?.entryPerPerson) || meta.cost,
         foodPerPerson: Number(st?.foodPerPerson) || (sIdx === 1 ? 180 : 120),
         localTravelTotal: Number(st?.localTravelTotal) || (sIdx === 0 ? 0 : 100)
       });
-    });
+    }
     return { day: dayNum, dateLabel: formatDayDate(startDateStr, dayNum), stops: orderStopsGeographically(stops) };
   });
 
@@ -423,7 +445,7 @@ async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
   const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(30, days * 8));
   const spotsContext = geoSpots.length
     ? geoSpots.map(s => `- ${s.name} (${s.category})`).join('\n')
-    : `No pre-fetched list available. Use only the most famous tourist attractions in ${dest}, India.`;
+    : `Pre-fetched list is empty. You MUST use only the most famous, real tourist attractions in ${dest}, India (iconic beaches, temples, hills, parks, museums, and real shopping malls).`;
 
   // Step 2: Pipe Geoapify spots to Groq to assemble balanced daily itinerary
   const prompt = `Plan a ${days}-day tourist itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
@@ -432,7 +454,7 @@ VERIFIED POPULAR PLACES FROM GEOAPIFY:
 ${spotsContext}
 
 STRICT RULES:
-1. Use ONLY popular tourist attractions from the verified list above (never invent streets, roads, colonies, or localities).
+1. Use ONLY popular tourist attractions from the verified list above whenever available (never invent streets, roads, colonies, or localities).
 2. Include AT LEAST 3 popular stops per day (Morning, Afternoon, Evening).
 3. Mix categories naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}amusement parks, and shopping malls).
 4. MALL RULE: Include at least ${minMalls} shopping mall(s)${days >= 4 ? ' on DIFFERENT days' : ''}, preferably in the Afternoon/Evening slot.
@@ -480,7 +502,11 @@ Return ONLY valid JSON:
           st.lat = matched.lat; st.lon = matched.lon; st.hasExactCoords = true;
         } else {
           const resolved = await resolveExactSpotCoordsAsync(st.name, dest).catch(() => null);
-          if (resolved) { st.lat = Number(resolved[0].toFixed(5)); st.lon = Number(resolved[1].toFixed(5)); st.hasExactCoords = true; }
+          if (resolved) {
+            st.lat = Number(resolved[0].toFixed(5));
+            st.lon = Number(resolved[1].toFixed(5));
+            st.hasExactCoords = true;
+          }
         }
       }
     }));
@@ -816,8 +842,6 @@ async function generateAITripPlan(silent = false) {
   if (!dayPlans || !dayPlans.some(dp => dp.stops.length)) {
     dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
   }
-  const geoSpotsForMalls = await fetchGeoapifyPopularSpots(dest, Math.max(20, days * 5)).catch(() => []);
-  dayPlans = ensureMallRuleOnDayPlans(dayPlans, dest, geoSpotsForMalls);
 
   const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(source), resolveAnyIndiaCityCoords(dest)]);
   const roadKm = await fetchRoadDistanceKm(c1, c2);
@@ -851,6 +875,9 @@ async function generateAITripPlan(silent = false) {
       if (!list) return;
       list.innerHTML = '';
       dp.stops.forEach(st => {
+        if (isValidLatLon(st.lat, st.lon)) {
+          spotGeocodeCache[`${String(st.name || '').trim().toLowerCase()}|${normalizeCityKey(dest)}`] = [Number(st.lat), Number(st.lon)];
+        }
         window.appendSavedPlace?.(dp.day, {
           name: st.name, lat: st.lat, lon: st.lon, formatted: dest,
           foodPerPerson: st.foodPerPerson, localTravelTotal: st.localTravelTotal || 100,
@@ -922,6 +949,7 @@ async function renderAIRouteMap(dayNum) {
   const map = window.ensureMap?.('aiRoute', 'aiRouteMap', center, 13);
   const layer = geoState.markers?.aiRoute;
   if (!map || !layer) return;
+  layer.clearLayers?.();
   coords.forEach((pt, idx) => { const stop = stops[idx]; L.marker(pt).addTo(layer).bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`); });
   if (coords.length > 1) {
     const routed = await fetchMapboxRouteCoords(coords);
@@ -1084,6 +1112,7 @@ document.addEventListener('DOMContentLoaded', () => {
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    No Dummy DB Fallbacks, Geoapify + Groq Explore Sync,
    Normalized Duplicate Guard, Live Map Sync, Menu Auth & Toast
+   (Fully Updated — Synced with Part 1 Spot Coords & Clean Map Layers)
 ========================================================= */
 
 const dayPickerState = {};
@@ -1405,6 +1434,9 @@ function appendSavedPlace(day, place, time) {
   const city = safeValue('to').trim(), metroAllowed = hasMetroCity(city);
   const exactCoords = lookupSpotExactCoords(name, city), fallbackCoords = lookupFallbackCoords(city);
   const candidateLat = Number(place.lat), candidateLon = Number(place.lon), coordsOk = isValidLatLon(candidateLat, candidateLon);
+  if (coordsOk && typeof spotGeocodeCache === 'object') {
+    spotGeocodeCache[`${name.toLowerCase()}|${normalizeCityKey(city)}`] = [candidateLat, candidateLon];
+  }
   const resolvedLat = exactCoords ? exactCoords[0] : (coordsOk ? candidateLat : (fallbackCoords?.[0] ?? ''));
   const resolvedLon = exactCoords ? exactCoords[1] : (coordsOk ? candidateLon : (fallbackCoords?.[1] ?? ''));
   const defaultFood = place.foodPerPerson ?? '', defaultLocalAmt = place.localTravelTotal ?? 100;
@@ -1589,7 +1621,11 @@ function addMapMarkers(key, places) {
   if (!layer) return;
   layer.clearLayers();
   const bounds = [];
-  places.forEach(p => { if (!isValidLatLon(p.lat, p.lon)) return; bounds.push([p.lat, p.lon]); L.marker([p.lat, p.lon]).addTo(layer).bindPopup(`<b>${esc(shortPlaceLabel(p.name, 'Place'))}</b>`); });
+  places.forEach(p => {
+    if (!isValidLatLon(p.lat, p.lon)) return;
+    bounds.push([p.lat, p.lon]);
+    L.marker([p.lat, p.lon]).addTo(layer).bindPopup(`<b>${esc(shortPlaceLabel(p.name, 'Place'))}</b>`);
+  });
   if (map && bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
 }
 function cleanGeoapifyPlaceName(props, fallbackCity = '') {
@@ -1678,14 +1714,14 @@ async function searchTripAttractions() {
   try {
     const cat = safeValue('tripExploreCategory');
     let r = null;
-    if (hasGroqKey()) r = await fetchGroqExplorePlaces(city, cat);
+    if (hasGroqKey()) r = await fetchGroqExplorePlaces(city, cat).catch(() => null);
     if (!r || !r.places?.length) r = await searchPlacesAround(city, cat, 20);
-    geoState.places.trip = r.places;
+    geoState.places.trip = r.places || [];
     if ($('tripExploreMap')) $('tripExploreMap').classList.remove('hidden');
     const map = ensureMap('trip', 'tripExploreMap', r.center, 14);
-    addMapMarkers('trip', r.places);
-    if (map && r.places.length) map.setView(r.center, 14);
-    renderPlaceCards('tripExploreResults', r.places, 'trip');
+    addMapMarkers('trip', geoState.places.trip);
+    if (map && geoState.places.trip.length) map.setView(r.center, 14);
+    renderPlaceCards('tripExploreResults', geoState.places.trip, 'trip');
   } catch (e) { if ($('tripExploreResults')) $('tripExploreResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
 function addGeoPlace(index, button, bucket = 'trip') {
@@ -1720,7 +1756,7 @@ async function searchGeneralPlaces(city, category, label) {
   if (status) status.innerHTML = `<p class="hint">${esc(label)} · ${esc(city)}</p>`;
   try {
     let r = null;
-    if (hasGroqKey()) r = await fetchGroqExplorePlaces(city, label);
+    if (hasGroqKey()) r = await fetchGroqExplorePlaces(city, label).catch(() => null);
     if (!r || !r.places?.length) r = await searchPlacesAround(city, category, 20);
     geoState.places.general = r.places || [];
     ensureMap('general', 'generalExploreMap', r.center, 14);
