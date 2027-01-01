@@ -90,6 +90,33 @@ function extractJsonArraySafe(rawText) {
   }
 }
 
+function normalizeItineraryPayload(data, dest, startDateStr, expectedDays) {
+  // 1) New generate.js schema: { itinerary: { days: [{ day, spots: [...] }] } }
+  const schemaDays = data?.itinerary?.days;
+  if (Array.isArray(schemaDays) && schemaDays.length) {
+    return schemaDays.map((d, idx) => ({
+      day: Number(d?.day) || idx + 1,
+      dateLabel: formatDayDate(startDateStr, Number(d?.day) || idx + 1),
+      stops: (Array.isArray(d?.spots) ? d.spots : []).map((sp, sIdx) => ({
+        name: String(sp?.name || '').trim(),
+        category: String(sp?.category || 'Historical Places').trim(),
+        time: String(sp?.timeSlot || sp?.time || ['Morning', 'Afternoon', 'Evening'][sIdx] || 'Morning'),
+        entryPerPerson: Number(sp?.entryPerPerson) || 120,
+        foodPerPerson: Number(sp?.foodPerPerson) || 150,
+        localTravelTotal: Number(sp?.localTravelTotal) || 100
+      }))
+    }));
+  }
+
+  // 2) Legacy array format in data.text
+  const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const parsed = extractJsonArraySafe(rawText);
+  if (Array.isArray(parsed) && parsed.length) {
+    return parsed.slice(0, expectedDays);
+  }
+  return null;
+}
+
 const CITY_COORDS_CACHE = {};
 const spotGeocodeCache = {};
 
@@ -136,7 +163,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
   if (hasGeoKey()) {
     try {
       const bias = cityCoords ? `&bias=proximity:${cityCoords[1]},${cityCoords[0]}` : '';
-      const url = `[https://api.geoapify.com/v1/geocode/search?text=$](https://api.geoapify.com/v1/geocode/search?text=$){encodeURIComponent(queryText)}&filter=countrycode:in${bias}&limit=1&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
+      const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(queryText)}&filter=countrycode:in${bias}&limit=1&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -165,13 +192,11 @@ async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
   const cleanCity = String(city || '').trim();
   if (!cleanCity) return null;
   const cleanCat = String(categoryLabel || '').trim();
-  const queryPhrase = cleanCat && cleanCat !== 'Popular Places'
-    ? `${cleanCat} ${cleanCity}`
-    : `${cleanCity}`;
+  const queryPhrase = cleanCat && cleanCat !== 'Popular Places' ? `${cleanCat} ${cleanCity}` : `${cleanCity}`;
 
   const prompt = `Search query: "${queryPhrase}, India".
 List real, famous, well-known tourist attractions belonging strictly to ${cleanCity}, India for "${cleanCat || 'Popular Places'}".
-Avoid obscure side streets, small mosques/churches unless globally famous, dummy/placeholder names, or duplicates.
+Avoid obscure side streets, dummy/placeholder names, or duplicates.
 Return ONLY valid JSON array:
 [
   { "name": "Exact Place Name", "address": "Area/locality in ${cleanCity}", "category": "${cleanCat || 'Popular Places'}" }
@@ -229,7 +254,7 @@ async function fetchGeoapifyPopularSpots(dest, limit = 18) {
   try {
     let features = [];
     if (hasGeoKey()) {
-      const url = `[https://api.geoapify.com/v2/places?categories=$](https://api.geoapify.com/v2/places?categories=$){encodeURIComponent(categories)}&filter=circle:${lon},${lat},18000&bias=proximity:${lon},${lat}&limit=${Math.min(limit, 30)}&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
+      const url = `https://api.geoapify.com/v2/places?categories=${encodeURIComponent(categories)}&filter=circle:${lon},${lat},18000&bias=proximity:${lon},${lat}&limit=${Math.min(limit, 30)}&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
       const res = await fetch(url);
       if (res.ok) { const data = await res.json(); features = Array.isArray(data?.features) ? data.features : []; }
     } else {
@@ -396,7 +421,6 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = [], expectedD
       });
     });
 
-    // Guarantee at least 2-3 stops per day so Day 2 / Day 3 are never blank
     while (stops.length < 2 && poolIdx < geoSpots.length) {
       const candidate = geoSpots[poolIdx++];
       const cKey = normalizeSpotKey(candidate.name, dest);
@@ -427,16 +451,8 @@ Never invent or use placeholder names. No duplicate places across the entire tri
 ${mallRule}
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
-Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
-Return ONLY valid JSON:
-[
-  {
-    "day": 1,
-    "stops": [
-      { "name": "Exact Place Name", "category": "Category", "time": "Morning", "entryPerPerson": 100, "foodPerPerson": 150, "localTravelTotal": 120 }
-    ]
-  }
-]`;
+Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.`;
+
   const res = await fetch('/api/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -444,12 +460,11 @@ Return ONLY valid JSON:
   });
   if (!res.ok) return null;
   const data = await res.json();
-  const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const parsed = extractJsonArraySafe(rawText);
-  if (!parsed || !parsed.length) return null;
+  const normalizedDays = normalizeItineraryPayload(data, dest, startDateStr, days);
+  if (!normalizedDays || !normalizedDays.length) return null;
 
   const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(18, days * 5));
-  const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, geoSpots, days);
+  const sanitized = sanitizeDayPlans(normalizedDays, dest, startDateStr, geoSpots, days);
   const seenKeys = new Set();
   for (const dp of sanitized) {
     const uniqueStops = [];
@@ -558,7 +573,7 @@ async function resolveAnyIndiaCityCoords(cityName) {
   if (hasGeoKey()) {
     try {
       const q = encodeURIComponent(`${clean}, India`);
-      const res = await fetch(`[https://api.geoapify.com/v1/geocode/search?text=$](https://api.geoapify.com/v1/geocode/search?text=$){q}&filter=countrycode:in&limit=1&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`);
+      const res = await fetch(`https://api.geoapify.com/v1/geocode/search?text=${q}&filter=countrycode:in&limit=1&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`);
       if (res.ok) {
         const data = await res.json();
         const feat = data?.features?.[0];
@@ -657,13 +672,6 @@ const PAGE_TO_SCREEN = {
   'explore.html': 'exploreScreen',
   'saved-trips.html': 'historyScreen',
   'profile.html': 'profileScreen'
-};
-const ROUTE_MAP = {
-  home: 'homeScreen', trip: 'tripScreen', ai: 'tripScreen',
-  explore: 'exploreScreen', history: 'historyScreen', saved: 'historyScreen', profile: 'profileScreen'
-};
-const SCREEN_TO_ROUTE = {
-  homeScreen: 'home', tripScreen: 'trip', exploreScreen: 'explore', historyScreen: 'saved', profileScreen: 'profile'
 };
 
 function getCurrentPageFile() {
@@ -1356,6 +1364,7 @@ function renderDayExplore() {
     return;
   }
   container.classList.remove('hidden');
+  syncGeneratedSectionsVisibility();
   const hasAllLists = Array.from({ length: days }, (_, i) => $('day-list-' + (i + 1))).every(Boolean);
   if (container.dataset.renderedDays === String(days) && hasAllLists) {
     updateAmountPreviews();
@@ -2008,6 +2017,7 @@ function consumePendingPlannerTransfers() {
         itineraryGenerated = true; syncGeneratedSectionsVisibility(); delete $('dayExplore')?.dataset.renderedDays; renderDayExplore();
         spots.forEach(sp => appendSavedPlace(1, sp, 'Morning'));
         renderAIDayTabsAndMap();
+        updateAmountPreviews();
         updateLiveSummary();
       }
     }
