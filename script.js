@@ -1,7 +1,8 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Groq-First Explore + Geoapify Fallback, Zero Hardcoded Dummy Names,
-   Strict Deduping, Multi-Page Routing & Route/Pin Consistency
+   Geoapify-First Search-then-Plan + Groq Itinerary,
+   Zero Hardcoded Dummy Names, Strict Deduping,
+   Mall Rule Enforcement, Multi-Page Routing & Map Sync
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -75,6 +76,13 @@ function isNumberedPlaceholderName(name) {
     || /^\d/.test(s)
     || /^(stop|spot|place|temple|mall|day|part|option|version|sample)\s*v?\s*\d+$/i.test(s)
     || /\b(dummy|fallback|placeholder)\b/i.test(s);
+}
+function isStreetOrRoadName(name) {
+  const s = String(name || '').trim();
+  if (!s) return false;
+  const streetRe = /\b(road|rd|street|st|lane|colony|nagar|sector|cross|junction|circle|marg|highway|nh|bypass|avenue|ave)\b/i;
+  const landmarkRe = /\b(mall|temple|mandir|masjid|church|fort|palace|beach|park|garden|zoo|museum|lake|falls|waterfall|dam|bridge|stadium|tower|monument|aquarium|planetarium)\b/i;
+  return streetRe.test(s) && !landmarkRe.test(s);
 }
 
 const CITY_COORDS_CACHE = {};
@@ -171,7 +179,7 @@ Return ONLY valid JSON array:
     const seen = new Set();
     const uniqueItems = parsed.filter(item => {
       const name = String(item?.name || '').trim();
-      if (!name || isNumberedPlaceholderName(name)) return false;
+      if (!name || isNumberedPlaceholderName(name) || isStreetOrRoadName(name)) return false;
       const key = normalizeSpotKey(name, cleanCity);
       if (!key || seen.has(key)) return false;
       seen.add(key);
@@ -204,19 +212,32 @@ async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
   return fetchGroqExplorePlaces(city, categoryLabel);
 }
 
-async function fetchGeoapifyPopularSpots(dest, limit = 18) {
+async function fetchGeoapifyPopularSpots(dest, limit = 40) {
   const cityCoords = await resolveAnyIndiaCityCoords(dest);
   if (!cityCoords) return [];
   const [lat, lon] = cityCoords;
-  const categories = 'tourism.attraction,tourism.sights,religion,commercial.shopping_mall,leisure.park,natural';
+  const categories = [
+    'tourism.attraction',
+    'tourism.sights',
+    'heritage',
+    'religion',
+    'commercial.shopping_mall',
+    'leisure.park',
+    'entertainment.amusement_park',
+    'entertainment.theme_park',
+    'natural',
+    'beach'
+  ].join(',');
+  const safeLimit = Math.min(Math.max(limit, 25), 50);
+
   try {
     let features = [];
     if (hasGeoKey()) {
-      const url = `https://api.geoapify.com/v2/places?categories=${encodeURIComponent(categories)}&filter=circle:${lon},${lat},15000&bias=proximity:${lon},${lat}&limit=${Math.min(limit, 30)}&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
+      const url = `https://api.geoapify.com/v2/places?categories=${encodeURIComponent(categories)}&filter=circle:${lon},${lat},20000&bias=proximity:${lon},${lat}&limit=${safeLimit}&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
       const res = await fetch(url);
       if (res.ok) { const data = await res.json(); features = Array.isArray(data?.features) ? data.features : []; }
     } else {
-      const res = await fetch(`${GEOAPIFY_PLACES_PROXY_ENDPOINT}?city=${encodeURIComponent(dest)}&lat=${lat}&lon=${lon}&limit=${Math.min(limit, 30)}`);
+      const res = await fetch(`${GEOAPIFY_PLACES_PROXY_ENDPOINT}?city=${encodeURIComponent(dest)}&lat=${lat}&lon=${lon}&categories=${encodeURIComponent(categories)}&limit=${safeLimit}`);
       if (res.ok) { const data = await res.json(); features = Array.isArray(data?.features) ? data.features : []; }
     }
     const seen = new Set(), spots = [];
@@ -225,19 +246,32 @@ async function fetchGeoapifyPopularSpots(dest, limit = 18) {
       const name = String(p.name || '').trim();
       const sLat = Number(p.lat ?? f?.geometry?.coordinates?.[1]);
       const sLon = Number(p.lon ?? f?.geometry?.coordinates?.[0]);
-      if (!name || isNumberedPlaceholderName(name) || !isValidLatLon(sLat, sLon)) continue;
+      if (!name || isNumberedPlaceholderName(name) || isStreetOrRoadName(name) || !isValidLatLon(sLat, sLon)) continue;
       const key = normalizeSpotKey(name, dest);
       if (!key || seen.has(key)) continue;
       seen.add(key);
+
       const catList = Array.isArray(p.categories) ? p.categories.join(',') : '';
       let category = 'Historical Places';
-      if (/shopping_mall/i.test(catList)) category = 'Malls';
+      if (/shopping_mall/i.test(catList) || /\bmall\b/i.test(name)) category = 'Malls';
+      else if (/amusement_park|theme_park/i.test(catList)) category = 'Amusement & Water Parks';
       else if (/park/i.test(catList)) category = 'Parks';
       else if (/religion/i.test(catList)) category = 'Temples';
-      else if (/natural|beach/i.test(catList)) category = /beach/i.test(catList) ? 'Beaches' : 'Nature & Waterfalls';
+      else if (/beach/i.test(catList)) category = 'Beaches';
+      else if (/natural/i.test(catList)) category = 'Nature & Waterfalls';
+
       const meta = categoryData[category] || { cost: 150 };
-      spots.push({ name, category, lat: Number(sLat.toFixed(5)), lon: Number(sLon.toFixed(5)), hasExactCoords: true, entryPerPerson: meta.cost, foodPerPerson: 150, localTravelTotal: 100 });
-      if (spots.length >= limit) break;
+      spots.push({
+        name,
+        category,
+        lat: Number(sLat.toFixed(5)),
+        lon: Number(sLon.toFixed(5)),
+        hasExactCoords: true,
+        entryPerPerson: meta.cost,
+        foodPerPerson: 150,
+        localTravelTotal: 100
+      });
+      if (spots.length >= safeLimit) break;
     }
     return spots;
   } catch (e) { return []; }
@@ -349,7 +383,7 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = []) {
       let cat = String(st?.category || 'Historical Places').trim();
       let stLat = Number(st?.lat), stLon = Number(st?.lon);
       let hasExactCoords = isCoordsReasonableForCity(stLat, stLon, dest);
-      const invalidOrDup = !rawName || isNumberedPlaceholderName(rawName) || !normKey || usedNames.has(normKey);
+      const invalidOrDup = !rawName || isNumberedPlaceholderName(rawName) || isStreetOrRoadName(rawName) || !normKey || usedNames.has(normKey);
       if (invalidOrDup) {
         while (poolIdx < geoSpots.length) {
           const candidate = geoSpots[poolIdx++];
@@ -383,14 +417,26 @@ async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
-  const minMalls = days >= 4 ? 2 : 1;
+  const minMalls = getRequiredMallCount(days);
 
+  // Step 1: Fetch verified popular spots from Geoapify first
+  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(30, days * 8));
+  const spotsContext = geoSpots.length
+    ? geoSpots.map(s => `- ${s.name} (${s.category})`).join('\n')
+    : `No pre-fetched list available. Use only the most famous tourist attractions in ${dest}, India.`;
+
+  // Step 2: Pipe Geoapify spots to Groq to assemble balanced daily itinerary
   const prompt = `Plan a ${days}-day tourist itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
-Include ONLY the top popular places in and near ${dest} so all major popular locations are covered.
-Mix top attractions naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}and shopping malls) without forcing a rigid route/circle order.
-Include at least ${minMalls} shopping mall(s) placed in the middle/afternoon of the trip (on different days if >= 4 days).
-No duplicate places across the trip, no dummy/placeholder/numbered names.
-Return only famous tourist attractions, never streets, roads or localities.
+
+VERIFIED POPULAR PLACES FROM GEOAPIFY:
+${spotsContext}
+
+STRICT RULES:
+1. Use ONLY popular tourist attractions from the verified list above (never invent streets, roads, colonies, or localities).
+2. Include AT LEAST 3 popular stops per day (Morning, Afternoon, Evening).
+3. Mix categories naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}amusement parks, and shopping malls).
+4. MALL RULE: Include at least ${minMalls} shopping mall(s)${days >= 4 ? ' on DIFFERENT days' : ''}, preferably in the Afternoon/Evening slot.
+5. No duplicate places across the trip, no dummy/placeholder/numbered names.
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
@@ -417,7 +463,6 @@ Return ONLY valid JSON:
   try { parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]); } catch (e) { return null; }
   if (!Array.isArray(parsed) || !parsed.length) return null;
 
-  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(14, days * 4));
   const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, geoSpots);
   const seenKeys = new Set();
   for (const dp of sanitized) {
@@ -430,8 +475,13 @@ Return ONLY valid JSON:
     }
     await Promise.all(uniqueStops.map(async st => {
       if (!st.hasExactCoords) {
-        const resolved = await resolveExactSpotCoordsAsync(st.name, dest).catch(() => null);
-        if (resolved) { st.lat = Number(resolved[0].toFixed(5)); st.lon = Number(resolved[1].toFixed(5)); st.hasExactCoords = true; }
+        const matched = geoSpots.find(g => normalizeSpotKey(g.name, dest) === normalizeSpotKey(st.name, dest));
+        if (matched && isValidLatLon(matched.lat, matched.lon)) {
+          st.lat = matched.lat; st.lon = matched.lon; st.hasExactCoords = true;
+        } else {
+          const resolved = await resolveExactSpotCoordsAsync(st.name, dest).catch(() => null);
+          if (resolved) { st.lat = Number(resolved[0].toFixed(5)); st.lon = Number(resolved[1].toFixed(5)); st.hasExactCoords = true; }
+        }
       }
     }));
     dp.stops = orderStopsGeographically(uniqueStops);
@@ -444,7 +494,7 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
 }
 
 async function buildGeoapifyItinerary(dest, days, startDateStr) {
-  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(8, days * 4));
+  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(12, days * 4));
   const dayPlans = [], used = new Set();
   let idx = 0;
   for (let d = 1; d <= days; d++) {
@@ -766,7 +816,7 @@ async function generateAITripPlan(silent = false) {
   if (!dayPlans || !dayPlans.some(dp => dp.stops.length)) {
     dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
   }
-  const geoSpotsForMalls = await fetchGeoapifyPopularSpots(dest, Math.max(12, days * 4)).catch(() => []);
+  const geoSpotsForMalls = await fetchGeoapifyPopularSpots(dest, Math.max(20, days * 5)).catch(() => []);
   dayPlans = ensureMallRuleOnDayPlans(dayPlans, dest, geoSpotsForMalls);
 
   const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(source), resolveAnyIndiaCityCoords(dest)]);
@@ -998,7 +1048,7 @@ Object.assign(window, {
   hasGroqKey, hasGeminiKey, hasGeoKey, hasSupabaseConfig,
   isCoastal, hasAmusement, hasMetroCity, hasAirportCity, hasRailwayStationCity,
   categoriesFor, filterAllowedCategories, haversineRawKm, isValidLatLon,
-  normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName,
+  normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName, isStreetOrRoadName,
   lookupFallbackCoords, isCoordsReasonableForCity, orderStopsGeographically,
   isWrongCitySpot, lookupSpotExactCoords, resolveExactSpotCoordsAsync,
   fetchGroqExplorePlaces, fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots,
@@ -1032,7 +1082,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
-   No Dummy DB Fallbacks, Groq-First Explore + Geoapify Fallback,
+   No Dummy DB Fallbacks, Geoapify + Groq Explore Sync,
    Normalized Duplicate Guard, Live Map Sync, Menu Auth & Toast
 ========================================================= */
 
