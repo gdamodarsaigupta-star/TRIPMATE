@@ -174,8 +174,11 @@ Return ONLY valid JSON array:
       return null;
     }
     const data = await res.json();
-    const rawText = data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || '';
-    const match = rawText.match(/\[[\s\S]*\]/);
+    const rawText = String(
+      data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || ''
+    ).trim();
+    const cleaned = rawText.replace(/^```(?:json)?\s*|\s*```$/gi, '');
+    const match = cleaned.match(/\[[\s\S]*\]/);
     if (!match) return null;
     const parsed = JSON.parse(match[0]);
     if (!Array.isArray(parsed) || !parsed.length) return null;
@@ -447,6 +450,8 @@ async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
     ? geoSpots.map(s => `- ${s.name} (${s.category})`).join('\n')
     : `Pre-fetched list is empty. You MUST use only the most famous, real tourist attractions in ${dest}, India (iconic beaches, temples, hills, parks, museums, and real shopping malls).`;
 
+  const selectedCats = Array.isArray(cats) && cats.length ? cats.join(', ') : 'mixed';
+
   // Step 2: Pipe Geoapify spots to Groq to assemble balanced daily itinerary
   const prompt = `Plan a ${days}-day tourist itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 
@@ -456,13 +461,13 @@ ${spotsContext}
 STRICT RULES:
 1. Use ONLY popular tourist attractions from the verified list above whenever available (never invent streets, roads, colonies, or localities).
 2. Include AT LEAST 3 popular stops per day (Morning, Afternoon, Evening).
-3. Mix categories naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}amusement parks, and shopping malls).
+3. Preferred categories: ${selectedCats} (also mix categories naturally across days: historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}amusement parks, and shopping malls).
 4. MALL RULE: Include at least ${minMalls} shopping mall(s)${days >= 4 ? ' on DIFFERENT days' : ''}, preferably in the Afternoon/Evening slot.
 5. No duplicate places across the trip, no dummy/placeholder/numbered names.
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
-Return ONLY valid JSON:
+Return ONLY valid JSON array (no markdown):
 [
   {
     "day": 1,
@@ -471,18 +476,41 @@ Return ONLY valid JSON:
     ]
   }
 ]`;
-  const res = await fetch('/api/generate', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
-  });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.error('Groq Itinerary /api/generate failed:', res.status, errText);
-    return null;
-  }
-  const data = await res.json();
-  const rawText = data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || '';
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 20000);
+
   let parsed = null;
-  try { parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]); } catch (e) { return null; }
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error('Groq Itinerary /api/generate failed:', res.status, errText);
+      return null;
+    }
+    const data = await res.json();
+    const rawText = String(
+      data?.text || data?.choices?.[0]?.message?.content || data?.raw?.choices?.[0]?.message?.content || ''
+    ).trim();
+    const cleaned = rawText.replace(/^```(?:json)?\s*|\s*```$/gi, '');
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    if (!match) {
+      console.error('Groq Itinerary JSON array not found:', rawText);
+      return null;
+    }
+    parsed = JSON.parse(match[0]);
+  } catch (e) {
+    console.error('Groq Itinerary parse/fetch failed:', e);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
   if (!Array.isArray(parsed) || !parsed.length) return null;
 
   const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, geoSpots);
