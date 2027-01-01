@@ -1,6 +1,7 @@
 /* =========================================================
    DAM TOUR 2.0 – UNIFIED AI + INTERACTIVE CARD STUDIO (PART 1)
-   Fixed: City-wide spread, anti-cluster guard, cleaner geocoding
+   Gemini-First Explore + Geoapify Secondary Enricher,
+   Strict Deduping, Exact 3-Spots/Day Guarantee & Route/Pin Consistency
 ========================================================= */
 
 const GEOAPIFY_API_KEY = "9b27725a26c642fb9693487e1b184b7c";
@@ -118,20 +119,14 @@ function normalizeItineraryPayload(data, dest, startDateStr, expectedDays) {
   return null;
 }
 
-const CITY_COORDS_CACHE = {
-  hyderabad: [17.385, 78.4867],
-  goa: [15.2993, 74.124],
-  visakhapatnam: [17.6868, 83.2185],
-  chennai: [13.0827, 80.2707],
-  bengaluru: [12.9716, 77.5946]
-};
+const CITY_COORDS_CACHE = {};
 const spotGeocodeCache = {};
 
 function lookupFallbackCoords(cityName) {
   const key = normalizeCityKey(cityName);
   return key && CITY_COORDS_CACHE[key] ? CITY_COORDS_CACHE[key] : null;
 }
-function isCoordsReasonableForCity(lat, lon, cityName, maxKm = 65) {
+function isCoordsReasonableForCity(lat, lon, cityName, maxKm = 120) {
   if (!isValidLatLon(lat, lon)) return false;
   const base = lookupFallbackCoords(cityName);
   if (!base) return true;
@@ -180,7 +175,7 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
         const feat = data?.features?.[0];
         const lon = Number(feat?.geometry?.coordinates?.[0]);
         const lat = Number(feat?.geometry?.coordinates?.[1]);
-        if (isValidLatLon(lat, lon) && isCoordsReasonableForCity(lat, lon, cityName, 60)) {
+        if (isValidLatLon(lat, lon) && isCoordsReasonableForCity(lat, lon, cityName, 80)) {
           spotGeocodeCache[cacheKey] = [lat, lon];
           return [lat, lon];
         }
@@ -189,13 +184,13 @@ async function resolveExactSpotCoordsAsync(spotName, cityName) {
   }
 
   const hits = await fetchMapboxSuggestions(queryText, cityCoords ? `${cityCoords[1]},${cityCoords[0]}` : '');
-  const first = hits.find(h => isValidLatLon(h.lat, h.lon) && isCoordsReasonableForCity(h.lat, h.lon, cityName, 60));
+  const first = hits.find(h => isValidLatLon(h.lat, h.lon) && isCoordsReasonableForCity(h.lat, h.lon, cityName, 80));
   if (first) {
     const pair = [Number(first.lat), Number(first.lon)];
     spotGeocodeCache[cacheKey] = pair;
     return pair;
   }
-  return null;
+  return cityCoords;
 }
 
 async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
@@ -205,9 +200,8 @@ async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
   const queryPhrase = cleanCat && cleanCat !== 'Popular Places' ? `${cleanCat} ${cleanCity}` : `${cleanCity}`;
 
   const prompt = `Search query: "${queryPhrase}, India".
-List 12 to 18 real, iconic, famous tourist spots belonging strictly to ${cleanCity}, India for "${cleanCat || 'Popular Places'}".
-IMPORTANT: Spread them across ALL major zones/localities of ${cleanCity} (do NOT cluster them in only one old/single neighborhood).
-Never return wards, polling booths, random street names, or duplicates.
+List real, famous, well-known tourist attractions belonging strictly to ${cleanCity}, India for "${cleanCat || 'Popular Places'}".
+Avoid obscure side streets, dummy/placeholder names, or duplicates.
 Return ONLY valid JSON array:
 [
   { "name": "Exact Place Name", "address": "Area/locality in ${cleanCity}", "category": "${cleanCat || 'Popular Places'}" }
@@ -233,16 +227,18 @@ Return ONLY valid JSON array:
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).slice(0, 18);
+    }).slice(0, 20);
 
     const resolvedPlaces = await Promise.all(uniqueItems.map(async item => {
       const name = String(item.name).trim();
       const resolved = await resolveExactSpotCoordsAsync(name, cleanCity).catch(() => null);
-      if (!resolved || !isValidLatLon(resolved[0], resolved[1])) return null;
+      const lat = resolved ? resolved[0] : cityCoords?.[0];
+      const lon = resolved ? resolved[1] : cityCoords?.[1];
+      if (!isValidLatLon(lat, lon)) return null;
       return {
         name,
-        lat: Number(Number(resolved[0]).toFixed(5)),
-        lon: Number(Number(resolved[1]).toFixed(5)),
+        lat: Number(Number(lat).toFixed(5)),
+        lon: Number(Number(lon).toFixed(5)),
         address: String(item?.address || cleanCity).trim(),
         category: String(item?.category || cleanCat || 'Popular Places').trim()
       };
@@ -263,7 +259,7 @@ async function fetchGeoapifyPopularSpots(dest, limit = 24) {
   try {
     let features = [];
     if (hasGeoKey()) {
-      const url = `https://api.geoapify.com/v2/places?categories=${encodeURIComponent(categories)}&filter=circle:${lon},${lat},25000&bias=proximity:${lon},${lat}&limit=${Math.min(limit, 30)}&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
+      const url = `https://api.geoapify.com/v2/places?categories=${encodeURIComponent(categories)}&filter=circle:${lon},${lat},22000&bias=proximity:${lon},${lat}&limit=${Math.min(limit, 30)}&apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
       const res = await fetch(url);
       if (res.ok) { const data = await res.json(); features = Array.isArray(data?.features) ? data.features : []; }
     } else {
@@ -307,17 +303,30 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   );
   const baseCoords = lookupFallbackCoords(dest) || [20.5937, 78.9629];
   const usedKeys = new Set();
-  dayPlans.forEach(dp => (dp.stops || []).forEach(st => { const k = normalizeSpotKey(st?.name, dest); if (k) usedKeys.add(k); }));
+
+  dayPlans.forEach(dp => {
+    (dp.stops || []).forEach(st => {
+      const k = normalizeSpotKey(st?.name, dest);
+      if (k) usedKeys.add(k);
+    });
+  });
+
   const seenMallDays = new Set();
   dayPlans.forEach((dp, dIdx) => {
     if (!Array.isArray(dp.stops)) dp.stops = [];
     const hasMallHere = dp.stops.some(st => /mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || '')));
     if (hasMallHere) {
-      if (seenMallDays.has(dIdx)) dp.stops = dp.stops.filter(st => !(/mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || ''))));
-      else seenMallDays.add(dIdx);
+      if (seenMallDays.has(dIdx)) {
+        dp.stops = dp.stops.filter(st => !(/mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || ''))));
+      } else {
+        seenMallDays.add(dIdx);
+      }
     }
   });
-  let mallCount = seenMallDays.size, candIdx = 0;
+
+  let mallCount = seenMallDays.size;
+  let candIdx = 0;
+
   const pickNextMall = () => {
     while (candIdx < mallCandidates.length) {
       const c = mallCandidates[candIdx++];
@@ -325,22 +334,31 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
       if (k && !usedKeys.has(k)) {
         usedKeys.add(k);
         return {
-          name: c.name, category: 'Malls', time: 'Evening',
+          name: c.name,
+          category: 'Malls',
+          time: 'Evening',
           lat: Number((isValidLatLon(c.lat, c.lon) ? c.lat : baseCoords[0]).toFixed(5)),
           lon: Number((isValidLatLon(c.lat, c.lon) ? c.lon : baseCoords[1]).toFixed(5)),
           hasExactCoords: isValidLatLon(c.lat, c.lon),
-          entryPerPerson: categoryData.Malls.cost, foodPerPerson: 220, localTravelTotal: 120
+          entryPerPerson: categoryData.Malls.cost,
+          foodPerPerson: 220,
+          localTravelTotal: 120
         };
       }
     }
     return null;
   };
-  const targetDays = requiredMalls === 1 ? [dayPlans.length - 1] : [Math.max(0, Math.min(dayPlans.length - 2, 1)), dayPlans.length - 1];
+
+  const targetDays = requiredMalls === 1
+    ? [dayPlans.length - 1]
+    : [Math.max(0, Math.min(dayPlans.length - 2, 1)), dayPlans.length - 1];
+
   for (const targetIdx of targetDays) {
     if (mallCount >= requiredMalls) break;
     const dp = dayPlans[targetIdx];
     if (!dp) continue;
-    if ((dp.stops || []).some(st => /mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || '')))) continue;
+    const alreadyHas = (dp.stops || []).some(st => /mall/i.test(String(st?.category || '')) || /\bmall\b/i.test(String(st?.name || '')));
+    if (alreadyHas) continue;
     const mallStop = pickNextMall();
     if (!mallStop) break;
     if (!Array.isArray(dp.stops)) dp.stops = [];
@@ -349,6 +367,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
     seenMallDays.add(targetIdx);
     mallCount = seenMallDays.size;
   }
+
   return dayPlans.map(dp => ({ ...dp, stops: orderStopsGeographically((dp.stops || []).slice(0, 3)) }));
 }
 
@@ -367,6 +386,7 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = [], expectedD
   const plans = normalizedInput.map((dp, dIdx) => {
     const dayNum = dIdx + 1;
     const stops = [];
+
     dp.stops.slice(0, 3).forEach((st, sIdx) => {
       let rawName = String(st?.name || '').trim();
       let normKey = normalizeSpotKey(rawName, dest);
@@ -396,16 +416,25 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = [], expectedD
         localTravelTotal: Number(st?.localTravelTotal) || (sIdx === 0 ? 0 : 100)
       });
     });
+
+    // Strict 3 spots per day guarantee
     while (stops.length < 3 && poolIdx < geoSpots.length) {
       const candidate = geoSpots[poolIdx++];
       const cKey = normalizeSpotKey(candidate.name, dest);
       if (!cKey || usedNames.has(cKey)) continue;
       usedNames.add(cKey);
       const sIdx = stops.length;
-      stops.push({ ...candidate, time: slots[sIdx] || 'Evening', foodPerPerson: candidate.foodPerPerson || (sIdx === 1 ? 180 : 120), localTravelTotal: sIdx === 0 ? 0 : (candidate.localTravelTotal || 100) });
+      stops.push({
+        ...candidate,
+        time: slots[sIdx] || 'Evening',
+        foodPerPerson: candidate.foodPerPerson || (sIdx === 1 ? 180 : 120),
+        localTravelTotal: sIdx === 0 ? 0 : (candidate.localTravelTotal || 100)
+      });
     }
+
     return { day: dayNum, dateLabel: formatDayDate(startDateStr, dayNum), stops: orderStopsGeographically(stops.slice(0, 3)) };
   });
+
   return ensureMallRuleOnDayPlans(plans, dest, geoSpots);
 }
 
@@ -414,12 +443,15 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
-  const mallRule = days >= 4 ? 'Include at least 2 famous shopping malls on DIFFERENT days.' : 'Include at least 1 famous shopping mall.';
+  const mallRule = days >= 4
+    ? 'Include at least 2 famous shopping malls on DIFFERENT days.'
+    : 'Include at least 1 famous shopping mall.';
   const catHint = Array.isArray(cats) && cats.length ? `Preferred categories: ${cats.join(', ')}.` : '';
   const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
-Return ALL ${days} days (day 1 through day ${days}), each with EXACTLY 3 famous, distinct popular spots spread across DIFFERENT parts of ${dest}.
+You MUST return ALL ${days} days (day 1 through day ${days}), each with EXACTLY 3 famous, distinct popular spots spread across ${dest}.
 ${catHint}
-No duplicates. ${mallRule}
+Never invent or use placeholder names. No duplicate places across the entire trip.
+${mallRule}
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.`;
@@ -464,7 +496,10 @@ async function buildGeoapifyItinerary(dest, days, startDateStr) {
       const seen = new Set(geoSpots.map(s => normalizeSpotKey(s.name, dest)));
       for (const p of geminiExplore.places) {
         const k = normalizeSpotKey(p.name, dest);
-        if (k && !seen.has(k)) { seen.add(k); geoSpots.push({ ...p, hasExactCoords: true, entryPerPerson: 150, foodPerPerson: 150, localTravelTotal: 100 }); }
+        if (k && !seen.has(k)) {
+          seen.add(k);
+          geoSpots.push({ ...p, hasExactCoords: true, entryPerPerson: 150, foodPerPerson: 150, localTravelTotal: 100 });
+        }
       }
     }
   }
@@ -538,7 +573,9 @@ async function fetchRoadDistanceKm(c1, c2) {
   const routeCoords = await fetchMapboxRouteCoords([c1, c2]);
   if (Array.isArray(routeCoords) && routeCoords.length >= 2) {
     let total = 0;
-    for (let i = 1; i < routeCoords.length; i++) total += haversineRawKm(routeCoords[i - 1][0], routeCoords[i - 1][1], routeCoords[i][0], routeCoords[i][1]);
+    for (let i = 1; i < routeCoords.length; i++) {
+      total += haversineRawKm(routeCoords[i - 1][0], routeCoords[i - 1][1], routeCoords[i][0], routeCoords[i][1]);
+    }
     if (total > 1) return Math.round(total);
   }
   return Math.max(20, haversineKm(c1[0], c1[1], c2[0], c2[1]));
@@ -570,11 +607,482 @@ async function resolveAnyIndiaCityCoords(cityName) {
   return null;
 }
 
-function haversineKm(lat1, lon1, lat2, lon2) { return Math.round(haversineRawKm(lat1, lon1, lat2, lon2) * 1.22); }
+function haversineKm(lat1, lon1, lat2, lon2) {
+  return Math.round(haversineRawKm(lat1, lon1, lat2, lon2) * 1.22);
+}
+
+const $ = id => document.getElementById(id);
+const MIN_SELECTED_CATEGORIES = 0;
+
+let otherExpenses = 0, otherExpenseRows = [], currentSummary = null;
+let estimatedDistanceKm = 0, lastResolvedRouteKey = '';
+let lastAutoOutboundFare = null, lastAutoReturnFare = null;
+let userEditedOutboundFare = false, userEditedReturnFare = false;
+let clearedOutboundFare = false, clearedReturnFare = false;
+let aiPlanState = null, activeAIDay = 1, itineraryGenerated = false;
+let damtourSession = null, damtourRestoringTrip = false;
+
+const geoState = { maps: {}, markers: {}, places: { stay: [], trip: [], general: [], arrival: [] }, selectedDayPlaces: {} };
+const categoryData = {
+  "Temples": { terms: "famous temples", slot: "Morning", cost: 100 },
+  "Parks": { terms: "public parks and gardens", slot: "Evening", cost: 60 },
+  "Malls": { terms: "shopping malls", slot: "Evening", cost: 500 },
+  "Historical Places": { terms: "famous historical places forts monuments", slot: "Morning", cost: 150 },
+  "Nature & Waterfalls": { terms: "nature places waterfalls viewpoints", slot: "Afternoon", cost: 200 },
+  "Beaches": { terms: "famous beaches", slot: "Evening", cost: 50 },
+  "Amusement & Water Parks": { terms: "amusement parks water parks theme parks", slot: "Afternoon", cost: 900 }
+};
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function money(n) { return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN'); }
+function indiaSearchText(place, city = '') {
+  const p = String(place || '').trim(), c = String(city || '').trim();
+  let q = p || c;
+  if (c && q && !q.toLowerCase().includes(c.toLowerCase())) q = `${q}, ${c}`;
+  if (q && !/\bindia\b/i.test(q)) q = `${q}, India`;
+  return q || 'India';
+}
+function safeValue(id, fallback = '') { return $(id)?.value ?? fallback; }
+function safeText(id, value) { const el = $(id); if (el) el.textContent = value; }
+
+function scrollToSection(id) {
+  if (!itineraryGenerated) return;
+  const el = $(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function toggleSpotFinder() {
+  if (!itineraryGenerated) return;
+  const box = $('spotFinderBox');
+  if (!box) return;
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) setTimeout(() => window.resizeMap?.('trip'), 150);
+}
+function toggleSpotFinderForDay(dayNum) {
+  if (!itineraryGenerated) return;
+  const box = $('spotFinderBox');
+  if (!box) return;
+  box.classList.remove('hidden');
+  document.querySelectorAll('#spotFinderBox .choose-day').forEach(sel => { sel.value = String(dayNum); });
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  setTimeout(() => window.resizeMap?.('trip'), 150);
+}
+function damtourFormatName(rawName) {
+  return String(rawName || '').trim().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+function damtourInitials(source) {
+  const clean = String(source || '').trim();
+  if (!clean) return 'DT';
+  const base = clean.includes('@') ? clean.split('@')[0].replace(/[._-]+/g, ' ') : clean;
+  const parts = base.split(/\s+/).filter(Boolean);
+  return parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : base.slice(0, 2).toUpperCase();
+}
+function damtourSyncAvatar() {
+  const savedName = safeValue('profileName').trim();
+  const email = damtourSession?.user?.email || '';
+  safeText('profileAvatar', damtourInitials(savedName || email || 'DT'));
+}
+
+const PAGE_TO_SCREEN = {
+  'index.html': 'homeScreen',
+  'trip-planner.html': 'tripScreen',
+  'explore.html': 'exploreScreen',
+  'saved-trips.html': 'historyScreen',
+  'profile.html': 'profileScreen'
+};
+
+function getCurrentPageFile() {
+  const path = window.location.pathname || '';
+  const file = path.split('/').pop() || 'index.html';
+  return PAGE_TO_SCREEN[file] ? file : 'trip-planner.html';
+}
+
+function updateDynamicSEO(canonicalRoute, skipPush = false) {
+  const file = getCurrentPageFile();
+  const params = new URLSearchParams(window.location.search);
+  const fromVal = safeValue('from').trim();
+  const toVal = safeValue('to').trim();
+  const daysVal = safeValue('days').trim();
+  if (file === 'trip-planner.html') {
+    if (toVal) params.set('dest', toVal);
+    if (fromVal) params.set('from', fromVal);
+    if (daysVal) params.set('days', daysVal.replace(/\s+/g, '-').toLowerCase());
+    document.title = (fromVal && toVal) ? `${fromVal} to ${toVal} Tour Plan | DAM Tour` : 'AI Trip Planner | Day-Wise Route & Budget Estimator';
+    if (!skipPush) {
+      const nextSearch = params.toString() ? `?${params.toString()}` : '';
+      if ((window.location.search || '') !== nextSearch) {
+        window.history.replaceState({ route: canonicalRoute }, document.title, file + nextSearch);
+      }
+    }
+  }
+}
+
+function navigateTo(route, skipPush = false) {
+  const targetMap = {
+    home: 'index.html', trip: 'trip-planner.html', ai: 'trip-planner.html',
+    explore: 'explore.html', history: 'saved-trips.html', saved: 'saved-trips.html', profile: 'profile.html'
+  };
+  const targetFile = targetMap[String(route || 'home').toLowerCase()] || 'index.html';
+  if (getCurrentPageFile() !== targetFile) {
+    window.location.href = targetFile;
+    return;
+  }
+  showScreen(PAGE_TO_SCREEN[targetFile]);
+  updateDynamicSEO(route, skipPush);
+}
+
+function handleRouteFromURL() {
+  const params = new URLSearchParams(window.location.search);
+  const from = params.get('from'), to = params.get('to') || params.get('dest');
+  if (from && $('from')) $('from').value = from;
+  if (to && $('to')) $('to').value = to;
+  const currentScreen = PAGE_TO_SCREEN[getCurrentPageFile()] || 'homeScreen';
+  showScreen(currentScreen);
+  if (from && to && currentScreen === 'tripScreen') autoCalculateRouteDistance();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id)?.classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.screen === id));
+  if (id === 'tripScreen' && !damtourRestoringTrip) {
+    window.syncGeneratedSectionsVisibility?.();
+    if (itineraryGenerated) {
+      window.renderDayExplore?.();
+      renderAIDayTabsAndMap();
+      window.updateLiveSummary?.();
+    }
+  }
+  if (id === 'exploreScreen') renderExploreCategories();
+  if (id === 'profileScreen') window.loadProfile?.();
+  if (id === 'historyScreen' && damtourSession?.user) window.damtourLoadHistory?.();
+}
+
+function startFromHome() {
+  const v = safeValue('homeDestination').trim();
+  if (!v) { alert('Please enter a destination.'); return; }
+  window.location.href = 'trip-planner.html?dest=' + encodeURIComponent(v);
+}
+function chooseCity(c) {
+  window.location.href = 'trip-planner.html?dest=' + encodeURIComponent(c);
+}
+function toggleAICategory(btn) {
+  if (!btn) return;
+  const activeChips = document.querySelectorAll('#aiCategoryChips .ai-chip.active');
+  if (!btn.classList.contains('active') && activeChips.length >= 5) { alert('You can pick up to 5 categories at a time.'); return; }
+  btn.classList.toggle('active');
+}
+function getSelectedAICategories() {
+  return Array.from(document.querySelectorAll('#aiCategoryChips .ai-chip.active')).map(b => b.dataset.cat).filter(Boolean).slice(0, 5);
+}
+function hasMinimumCategoriesSelected() { return true; }
+function formatDayDate(startDateStr, dayOffset) {
+  if (!startDateStr) return '';
+  const d = new Date(startDateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return '';
+  d.setDate(d.getDate() + (dayOffset - 1));
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+function getStayDaysCount() { return Math.max(1, tripDaysCount()); }
+function pickAvailableMode(preferredMode, source, dest, distKm) {
+  const m = String(preferredMode || '').toLowerCase();
+  if (m.includes('flight') && !(hasAirportCity(source) && hasAirportCity(dest) && distKm >= 350)) {
+    return hasRailwayStationCity(source) && hasRailwayStationCity(dest) ? 'Train' : 'Bus';
+  }
+  if (m.includes('train') && !(hasRailwayStationCity(source) && hasRailwayStationCity(dest))) return 'Bus';
+  return preferredMode || 'Train';
+}
+
+async function generateAITripPlan(silent = false) {
+  const source = safeValue('from').trim() || 'Kakinada';
+  const dest = safeValue('to').trim();
+  const startDate = safeValue('aiStartDate').trim();
+  const pax = peopleCount(), days = tripDaysCount();
+  if (!dest) { if (!silent) alert('Please enter a destination city.'); return; }
+
+  const demoCats = getSelectedAICategories();
+  const genBtn = $('generateTripBtn');
+  const prevBtnText = genBtn ? genBtn.innerHTML : '';
+  if (genBtn && !silent) { genBtn.disabled = true; genBtn.textContent = 'Generating itinerary...'; }
+
+  clearedOutboundFare = clearedReturnFare = userEditedOutboundFare = userEditedReturnFare = false;
+  itineraryGenerated = true;
+  triggerGenerationBlur();
+  window.syncGeneratedSectionsVisibility?.();
+
+  let dayPlans = null;
+  if (hasGeminiKey()) {
+    try { dayPlans = await fetchGeminiItinerary(source, dest, days, pax, demoCats, startDate); }
+    catch (err) { console.warn('Gemini fallback to Geoapify:', err); }
+  }
+  if (!dayPlans || !dayPlans.some(dp => dp.stops.length)) {
+    dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
+  }
+
+  const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(source), resolveAnyIndiaCityCoords(dest)]);
+  const roadKm = await fetchRoadDistanceKm(c1, c2);
+  const distKm = roadKm || estimatedDistanceKm || 220;
+  estimatedDistanceKm = distKm;
+
+  const effectiveOutboundMode = pickAvailableMode(safeValue('mode'), source, dest, distKm);
+  const effectiveReturnMode = pickAvailableMode(safeValue('returnMode'), dest, source, distKm);
+  const outboundPerPerson = calculateSlabFarePerPerson(effectiveOutboundMode, distKm);
+  const returnPerPerson = calculateSlabFarePerPerson(effectiveReturnMode, distKm);
+  const stayDays = getStayDaysCount();
+  const rooms = Math.max(1, Math.ceil(pax / 2));
+  const hotelName = `${dest} Stay (${stayDays} Day${stayDays > 1 ? 's' : ''})`;
+  const stayTotal = 1600 * stayDays * rooms;
+
+  aiPlanState = { source, dest, startDate, pax, days, cats: demoCats, distKm, outboundPerPerson, returnPerPerson, hotelName, stayTotal, dayPlans };
+
+  if ($('routeDistance')) $('routeDistance').value = String(distKm);
+  if ($('actualFare')) $('actualFare').value = String(outboundPerPerson);
+  if ($('returnFare')) $('returnFare').value = String(returnPerPerson);
+  if ($('selectedHotelName')) $('selectedHotelName').value = hotelName;
+  if ($('selectedHotelLabel')) $('selectedHotelLabel').textContent = hotelName;
+  if ($('hotelAmount')) $('hotelAmount').value = String(stayTotal);
+  if ($('stayArea') && !safeValue('stayArea').trim()) $('stayArea').value = dest;
+
+  if ($('dayExplore')) {
+    delete $('dayExplore').dataset.renderedDays;
+    window.renderDayExplore?.();
+    dayPlans.forEach(dp => {
+      const list = $('day-list-' + dp.day);
+      if (!list) return;
+      list.innerHTML = '';
+      dp.stops.slice(0, 3).forEach(st => {
+        window.appendSavedPlace?.(dp.day, {
+          name: st.name, lat: st.lat, lon: st.lon, formatted: dest,
+          foodPerPerson: st.foodPerPerson, localTravelTotal: st.localTravelTotal || 100,
+          showTransitByDefault: false, travelAdded: false
+        }, st.time);
+      });
+    });
+  }
+
+  activeAIDay = 1;
+  renderAIDayTabsAndMap();
+  window.updateAmountPreviews?.();
+  updateDynamicSEO('trip', false);
+
+  if (genBtn && !silent) { genBtn.disabled = false; genBtn.innerHTML = prevBtnText; }
+  if (!silent) setTimeout(() => scrollToSection('itinerarySection'), 120);
+}
+
+function renderAIDayTabsAndMap() {
+  const tabsEl = $('aiDayTabs'), mapEl = $('aiRouteMap');
+  if (!tabsEl || !aiPlanState || !itineraryGenerated) return;
+  tabsEl.innerHTML = aiPlanState.dayPlans.map(dp =>
+    `<button type="button" class="ai-day-tab ${dp.day === activeAIDay ? 'active' : ''}" onclick="selectAIDay(${dp.day})">Day ${dp.day}${dp.dateLabel ? ' · ' + esc(dp.dateLabel) : ''}</button>`
+  ).join('');
+  if (mapEl) { mapEl.classList.remove('hidden'); setTimeout(() => renderAIRouteMap(activeAIDay), 120); }
+}
+function selectAIDay(dayNum) {
+  if (!itineraryGenerated) return;
+  activeAIDay = dayNum;
+  document.querySelectorAll('#aiDayTabs .ai-day-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.trim().startsWith(`Day ${dayNum}`));
+  });
+  $('day-card-' + dayNum)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  setTimeout(() => renderAIRouteMap(dayNum), 120);
+}
+function getLiveDayStopsForMap(dayNum) {
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  const list = $('day-list-' + dayNum);
+  if (list) {
+    const cards = Array.from(list.querySelectorAll('.saved-place'));
+    if (cards.length > 0) {
+      return cards.map(card => {
+        const name = card.dataset.name || dest || 'Stop', time = card.dataset.time || 'Morning';
+        const exact = lookupSpotExactCoords(name, dest);
+        let lat = exact ? exact[0] : Number(card.dataset.lat), lon = exact ? exact[1] : Number(card.dataset.lon);
+        if (!isValidLatLon(lat, lon)) { const fallback = lookupFallbackCoords(dest); lat = fallback?.[0]; lon = fallback?.[1]; }
+        return { name, time, lat, lon, card };
+      });
+    }
+  }
+  return aiPlanState?.dayPlans?.find(d => d.day === dayNum)?.stops || [];
+}
+async function renderAIRouteMap(dayNum) {
+  if (!itineraryGenerated || !window.L || !$('aiRouteMap')) return;
+  const dest = safeValue('to').trim() || aiPlanState?.dest || '';
+  const stops = getLiveDayStopsForMap(dayNum);
+  if (!stops.length) return;
+  await Promise.all(stops.map(async st => {
+    if (!isValidLatLon(st.lat, st.lon)) {
+      const resolved = await resolveExactSpotCoordsAsync(st.name, dest).catch(() => null);
+      if (resolved) {
+        st.lat = resolved[0]; st.lon = resolved[1];
+        if (st.card) { st.card.dataset.lat = String(resolved[0]); st.card.dataset.lon = String(resolved[1]); }
+      }
+    }
+  }));
+  const coords = stops.filter(s => isValidLatLon(s.lat, s.lon)).map(s => [s.lat, s.lon]);
+  const center = coords[0] || (await resolveAnyIndiaCityCoords(dest)) || [20.5937, 78.9629];
+  const map = window.ensureMap?.('aiRoute', 'aiRouteMap', center, 13);
+  const layer = geoState.markers?.aiRoute;
+  if (!map || !layer) return;
+  coords.forEach((pt, idx) => { const stop = stops[idx]; L.marker(pt).addTo(layer).bindPopup(`<b>${idx + 1}. ${esc(stop.name)}</b><br>${esc(stop.time)}`); });
+  if (coords.length > 1) {
+    const routed = await fetchMapboxRouteCoords(coords);
+    const lineCoords = routed || coords;
+    L.polyline(lineCoords, { color: '#1e3a34', weight: 4, dashArray: routed ? undefined : '6,6' }).addTo(layer);
+    map.fitBounds(lineCoords, { padding: [28, 28] });
+  } else if (coords.length === 1) { map.setView(coords[0], 14); }
+  setTimeout(() => window.resizeMap?.('aiRoute'), 100);
+}
+
+async function autoCalculateRouteDistance() {
+  const from = safeValue('from').trim(), to = safeValue('to').trim();
+  if (!from || !to) return;
+  const routeKey = `${from.toLowerCase()}|${to.toLowerCase()}`;
+  if (routeKey === lastResolvedRouteKey && estimatedDistanceKm > 0) { window.updateAmountPreviews?.(); return; }
+  try {
+    const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(from), resolveAnyIndiaCityCoords(to)]);
+    if (c1 && c2) {
+      const km = await fetchRoadDistanceKm(c1, c2);
+      estimatedDistanceKm = km; lastResolvedRouteKey = routeKey;
+      if ($('routeDistance')) $('routeDistance').value = km;
+      safeText('distanceBadge', `~${km} km`);
+      window.updateAmountPreviews?.();
+    }
+  } catch (e) {}
+}
+function getActiveDistanceKm() { return Number(safeValue('routeDistance')) || Number(safeValue('distance')) || estimatedDistanceKm || 0; }
+function calculateSlabFarePerPerson(mode, distanceKm) {
+  const km = Number(distanceKm) || 0;
+  if (km <= 0) return 0;
+  const m = String(mode || '').toLowerCase();
+  if (m.includes('train')) return Math.max(120, Math.round((120 + Math.min(km, 250) * 0.9 + Math.max(0, km - 250) * 0.55) / 10) * 10);
+  if (m.includes('bus')) return Math.max(150, Math.round((100 + Math.min(km, 200) * 1.35 + Math.max(0, km - 200) * 0.95) / 50) * 50);
+  if (m.includes('flight')) return Math.round((1600 + Math.min(km, 600) * 4.2 + Math.max(0, km - 600) * 2.4) / 100) * 100;
+  return calculateSlabFarePerPerson('train', km);
+}
+function peopleCount() { const v = safeValue('people', '2'); return v.includes('6+') ? 6 : (parseInt(v) || 2); }
+function tripDaysCount() { return Math.max(1, parseInt(safeValue('days')) || 3); }
+
+function showTransportOptions() {
+  const mode = safeValue('mode'), box = $('transportOptions');
+  if (!box) return;
+  if (mode !== 'Own vehicle') { box.classList.add('hidden'); box.innerHTML = ''; window.updateAmountPreviews?.(); return; }
+  box.classList.remove('hidden');
+  const currentKm = getActiveDistanceKm();
+  box.innerHTML = `<h4 style="margin:0 0 10px">Road trip fuel &amp; toll details</h4><div class="grid"><div class="field"><label for="distance">ONE-WAY DISTANCE (KM)</label><input id="distance" type="number" min="1" value="${currentKm || ''}"></div><div class="field"><label for="fuelType">FUEL TYPE</label><select id="fuelType"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select></div><div class="field"><label for="mileage">MILEAGE (KM / UNIT)</label><input id="mileage" type="number" value="15" min="1"></div><div class="field"><label for="fuelPrice">FUEL PRICE (₹ / UNIT)</label><input id="fuelPrice" type="number" min="1" value="105"></div><div class="field full"><label for="toll">ROUND-TRIP TOLL (₹)</label><input id="toll" type="number" min="0" value="0"><small class="amount-preview" id="roadPreview"></small></div></div>`;
+  window.updateAmountPreviews?.();
+}
+
+async function searchArrival(kind = 'map') {
+  let p = safeValue('arrivalPoint').trim();
+  const dest = safeValue('to').trim(), status = $('arrivalMapStatus');
+  if (!status) return;
+  if (!p) {
+    if (kind === 'hotels' || kind === 'restaurants') { p = dest; if ($('arrivalPoint')) $('arrivalPoint').value = dest; }
+    else { status.textContent = 'Type a station, terminal, airport or arrival location first.'; return; }
+  }
+  if (itineraryGenerated && $('arrivalMap')) $('arrivalMap').classList.remove('hidden');
+  const resolvedQuery = indiaSearchText(p, dest);
+  if (kind === 'map') {
+    try {
+      const loc = await window.geocode?.(resolvedQuery), center = [Number(loc.lat), Number(loc.lon)];
+      const map = window.ensureMap?.('arrival', 'arrivalMap', center, 15);
+      if (!map) return;
+      L.marker(center).addTo(geoState.markers.arrival).bindPopup(`<b>${esc(loc.name || p)}</b>`).openPopup();
+      status.textContent = `Showing ${loc.name || p}.`;
+    } catch (e) { status.textContent = 'Unable to locate this point right now.'; }
+    return;
+  }
+  const category = kind === 'hotels' ? 'accommodation.hotel' : 'catering.restaurant';
+  try {
+    const r = await window.searchPlacesAround?.(resolvedQuery, category, 20);
+    if (!r) return;
+    geoState.places.arrival = r.places;
+    window.ensureMap?.('arrival', 'arrivalMap', r.center, 14);
+    window.addMapMarkers?.('arrival', r.places);
+    window.renderPlaceCards?.('arrivalResults', r.places, kind === 'hotels' ? 'stay' : 'arrival');
+    status.textContent = `Showing ${r.places.length} nearby ${kind === 'hotels' ? 'hotels' : 'places'}.`;
+  } catch (e) { status.textContent = 'No nearby results available.'; }
+}
+
+function renderPopularFallbackInExplore() { const resultsEl = $('generalExploreResults'); if (resultsEl) resultsEl.innerHTML = ''; }
+function renderExploreCategories() {
+  const el = $('exploreCity'), target = $('exploreCategories');
+  if (!el || !target) return;
+  const city = el.value.trim();
+  const catsHtml = categoriesFor(city || '').map(c =>
+    `<button type="button" class="explore-category-card" onclick="openExploreCategory('${esc(c)}',this)"><span class="explore-category-name">${esc(c)}</span></button>`
+  ).join('');
+  const genBtnHtml = `<button type="button" class="explore-category-card generate-cta" onclick="generateFromExplore()"><span class="explore-category-name">Generate Itinerary</span></button>`;
+  target.innerHTML = catsHtml + genBtnHtml;
+}
+function generateFromExplore() {
+  const city = safeValue('exploreCity').trim();
+  if (!city) { alert('First enter a city, town or village name.'); $('exploreCity')?.focus(); return; }
+  window.location.href = 'trip-planner.html?dest=' + encodeURIComponent(city);
+}
+function searchExploreCity() {
+  const city = safeValue('exploreCity').trim();
+  if (!city) { alert('First enter a city, town or village name.'); $('exploreCity')?.focus(); return; }
+  document.querySelectorAll('.explore-category-card').forEach(x => x.classList.remove('active'));
+  window.searchGeneralPlaces?.(city, 'tourism.attraction,tourism.sights,commercial.shopping_mall,leisure.park,natural', 'Popular Places');
+}
+function openExploreCategory(cat, button) {
+  const city = safeValue('exploreCity').trim();
+  if (!city) { alert('First enter a city, town or village name.'); $('exploreCity')?.focus(); return; }
+  document.querySelectorAll('.explore-category-card').forEach(x => x.classList.remove('active'));
+  if (button) button.classList.add('active');
+  const lookup =
+    cat === 'Temples' ? 'religion' : cat === 'Parks' ? 'leisure.park' :
+    cat === 'Malls' ? 'commercial.shopping_mall' : cat === 'Historical Places' ? 'tourism.sights' :
+    cat === 'Nature & Waterfalls' ? 'natural' : cat === 'Beaches' ? 'beach' : 'entertainment';
+  window.searchGeneralPlaces?.(city, lookup, cat);
+}
+function triggerGenerationBlur() {
+  document.querySelectorAll('.preview-blur-target, #heroPreviewImg').forEach(img => {
+    img.classList.remove('is-blurred');
+    img.style.filter = 'none';
+    img.onerror = function() { this.style.display = 'none'; };
+  });
+}
+
+Object.assign(window, {
+  hasGeminiKey, hasGeoKey, hasSupabaseConfig,
+  isCoastal, hasAmusement, hasMetroCity, hasAirportCity, hasRailwayStationCity,
+  categoriesFor, filterAllowedCategories, haversineRawKm, isValidLatLon,
+  normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName,
+  lookupFallbackCoords, isCoordsReasonableForCity, orderStopsGeographically,
+  isWrongCitySpot, lookupSpotExactCoords, resolveExactSpotCoordsAsync,
+  fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots,
+  getRequiredMallCount, ensureMallRuleOnDayPlans, sanitizeDayPlans,
+  fetchGeminiItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
+  fetchMapboxSuggestions, fetchMapboxRouteCoords, fetchRoadDistanceKm,
+  resolveAnyIndiaCityCoords, haversineKm, esc, money, indiaSearchText,
+  safeValue, safeText, scrollToSection, toggleSpotFinder, toggleSpotFinderForDay,
+  damtourFormatName, damtourInitials, damtourSyncAvatar, getCurrentPageFile,
+  updateDynamicSEO, navigateTo, handleRouteFromURL, showScreen,
+  startFromHome, chooseCity, toggleAICategory, getSelectedAICategories,
+  hasMinimumCategoriesSelected, formatDayDate, getStayDaysCount,
+  pickAvailableMode, generateAITripPlan, renderAIDayTabsAndMap,
+  selectAIDay, getLiveDayStopsForMap, renderAIRouteMap,
+  autoCalculateRouteDistance, getActiveDistanceKm, calculateSlabFarePerPerson,
+  peopleCount, tripDaysCount, showTransportOptions, searchArrival,
+  renderPopularFallbackInExplore, renderExploreCategories,
+  generateFromExplore, searchExploreCity, openExploreCategory,
+  triggerGenerationBlur
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  handleRouteFromURL();
+  renderExploreCategories();
+  $('from')?.addEventListener('change', autoCalculateRouteDistance);
+  $('to')?.addEventListener('change', autoCalculateRouteDistance);
+  $('mode')?.addEventListener('change', showTransportOptions);
+  $('exploreCity')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); searchExploreCity(); }
+  });
+});
 /* =========================================================
    EDITABLE CARDS, LIVE BUDGET SUMMARY & SUPABASE (PART 2)
    No Dummy DB Fallbacks, Gemini-First Explore + Geoapify Fallback,
-   Normalized Duplicate Guard, Anti-Cluster Map Sync, Menu Auth & Toast
+   Normalized Duplicate Guard, Live Map Sync, Menu Auth & Toast
 ========================================================= */
 
 const dayPickerState = {};
@@ -1086,25 +1594,14 @@ function ensureMap(key, id, center = [20.5937, 78.9629], zoom = 12) {
   return geoState.maps[key];
 }
 function resizeMap(key) { if (geoState.maps[key]) geoState.maps[key].invalidateSize(); }
-
 function addMapMarkers(key, places) {
   const layer = geoState.markers[key], map = geoState.maps[key];
   if (!layer) return;
   layer.clearLayers();
-  const bounds = [], placed = [];
-  places.forEach(p => {
-    if (!isValidLatLon(p.lat, p.lon)) return;
-    const lat = Number(p.lat), lon = Number(p.lon);
-    const tooClose = placed.some(([pLat, pLon]) => Math.abs(pLat - lat) < 0.0008 && Math.abs(pLon - lon) < 0.0008);
-    if (tooClose) return;
-    placed.push([lat, lon]);
-    bounds.push([lat, lon]);
-    L.marker([lat, lon]).addTo(layer).bindPopup(`<b>${esc(shortPlaceLabel(p.name, 'Place'))}</b>`);
-  });
-  if (map && bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
-  else if (map && bounds.length === 1) map.setView(bounds[0], 13);
+  const bounds = [];
+  places.forEach(p => { if (!isValidLatLon(p.lat, p.lon)) return; bounds.push([p.lat, p.lon]); L.marker([p.lat, p.lon]).addTo(layer).bindPopup(`<b>${esc(shortPlaceLabel(p.name, 'Place'))}</b>`); });
+  if (map && bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
 }
-
 function cleanGeoapifyPlaceName(props, fallbackCity = '') {
   const rawName = String(props?.name || '').trim();
   if (rawName && !isNumberedPlaceholderName(rawName)) return rawName;
@@ -1127,7 +1624,7 @@ async function searchPlacesAround(query, categories, limit = 20) {
       .filter(p => { if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false; const k = normalizeSpotKey(p.name, cityLabel); if (!k || seen.has(k)) return false; seen.add(k); return true; });
     return { center: [lat, lon], places, location: loc };
   }
-  const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) + '&filter=circle:' + lon + ',' + lat + ',15000&bias=proximity:' + lon + ',' + lat + '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
+  const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) + '&filter=circle:' + lon + ',' + lat + ',10000&bias=proximity:' + lon + ',' + lat + '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
   const data = await geoRequest(url), seen = new Set();
   const places = (data.features || []).map(f => ({ name: cleanGeoapifyPlaceName(f.properties, cityLabel), lat: Number(f.properties?.lat), lon: Number(f.properties?.lon), address: f.properties?.formatted || '' }))
     .filter(p => { if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false; const k = normalizeSpotKey(p.name, cityLabel); if (!k || seen.has(k)) return false; seen.add(k); return true; });
@@ -1169,9 +1666,9 @@ async function searchStayPlaces(category) {
   try {
     const r = await searchPlacesAround(area, category, 20);
     geoState.places.stay = r.places;
-    const map = ensureMap('stay', 'stayMap', r.center, 14);
+    const map = ensureMap('stay', 'stayMap', r.center, 15);
     addMapMarkers('stay', r.places);
-    if (map && r.places.length) map.setView(r.center, 14);
+    if (map && r.places.length) map.setView(r.center, 15);
     renderPlaceCards('stayResults', r.places, 'stay');
     renderHotelManagerTabContent();
   } catch (e) { if ($('stayResults')) $('stayResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
@@ -1184,9 +1681,9 @@ async function searchTripAttractions() {
     const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
     geoState.places.trip = r.places;
     if ($('tripExploreMap')) $('tripExploreMap').classList.remove('hidden');
-    const map = ensureMap('trip', 'tripExploreMap', r.center, 13);
+    const map = ensureMap('trip', 'tripExploreMap', r.center, 14);
     addMapMarkers('trip', r.places);
-    if (map && r.places.length) map.setView(r.center, 13);
+    if (map && r.places.length) map.setView(r.center, 14);
     renderPlaceCards('tripExploreResults', r.places, 'trip');
   } catch (e) { if ($('tripExploreResults')) $('tripExploreResults').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
@@ -1226,7 +1723,7 @@ async function searchGeneralPlaces(city, category, label) {
     if (!r || !r.places?.length) r = await searchPlacesAround(city, category, 20);
     geoState.places.general = r.places || [];
     const fallbackCenter = (await resolveAnyIndiaCityCoords(city)) || [20.5937, 78.9629];
-    ensureMap('general', 'generalExploreMap', r.center || fallbackCenter, 13);
+    ensureMap('general', 'generalExploreMap', r.center || fallbackCenter, 14);
     addMapMarkers('general', geoState.places.general);
     if (resultsEl) {
       resultsEl.innerHTML = `<div class="day-card-shell"><div class="day-heading"><h4>${esc(label || 'Places')} &ndash; ${esc(city)}</h4><span class="badge">${geoState.places.general.length}</span></div><div class="dam-clean-shell">${geoState.places.general.slice(0, 20).map((p, i) => `<div class="dam-clean-item"><div class="dam-clean-meta"><strong class="dam-clean-title">${esc(shortPlaceLabel(p.name, city))}</strong><span class="dam-clean-sub">${esc(p.address || city)}</span></div><button type="button" class="dam-clean-action" onclick="addGeneralExplorePlace(${i},this)">+ Add</button></div>`).join('')}</div></div>`;
