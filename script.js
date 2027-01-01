@@ -14,7 +14,6 @@ const MAPBOX_ROUTE_ENDPOINT = "/api/mapbox-route";
 let lastMapboxError = "";
 
 function hasGeminiKey() { return true; }
-function hasGroqKey() { return hasGeminiKey(); }
 function hasGeoKey() { return Boolean(GEOAPIFY_API_KEY && GEOAPIFY_API_KEY.trim() && !GEOAPIFY_API_KEY.startsWith("YOUR_")); }
 function hasSupabaseConfig() {
   return Boolean(
@@ -72,9 +71,8 @@ function normalizeSpotKey(name, dest = '') {
 function isNumberedPlaceholderName(name) {
   const s = String(name || '').trim();
   return !s
-    || /^\d/.test(s)
-    || /^(stop|spot|place|temple|mall|day|part|option|version|sample)\s*v?\s*\d+$/i.test(s)
-    || /\b(dummy|fallback|placeholder)\b/i.test(s);
+    || /^\s*\d+(\.\d+)?(\s|$)/.test(s)
+    || /\b(stop|spot|place|temple|mall|day|part|option|version|dummy|sample|fallback)\s*[v]?\s*\d*(\.\d+)?\b/i.test(s);
 }
 
 const CITY_COORDS_CACHE = {};
@@ -91,11 +89,22 @@ function isCoordsReasonableForCity(lat, lon, cityName, maxKm = 120) {
   return haversineRawKm(base[0], base[1], Number(lat), Number(lon)) <= maxKm;
 }
 function orderStopsGeographically(stops = []) {
+  if (stops.length <= 2) return stops.slice();
+  const remaining = stops.slice();
+  const ordered = [remaining.shift()];
+  while (remaining.length) {
+    const prev = ordered[ordered.length - 1];
+    let bestIdx = 0, bestDist = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const cur = remaining[i];
+      const d = (isValidLatLon(prev.lat, prev.lon) && isValidLatLon(cur.lat, cur.lon))
+        ? haversineRawKm(prev.lat, prev.lon, cur.lat, cur.lon) : i;
+      if (d < bestDist) { bestDist = d; bestIdx = i; }
+    }
+    ordered.push(remaining.splice(bestIdx, 1)[0]);
+  }
   const slots = ['Morning', 'Afternoon', 'Evening'];
-  return (Array.isArray(stops) ? stops : []).map((st, idx) => ({
-    ...st,
-    time: st?.time || slots[idx] || 'Evening'
-  }));
+  return ordered.map((st, idx) => ({ ...st, time: slots[idx] || st.time || 'Evening' }));
 }
 function isWrongCitySpot() { return false; }
 function lookupSpotExactCoords(spotName, cityName) {
@@ -146,7 +155,6 @@ async function fetchGeminiExplorePlaces(city, categoryLabel = '') {
 List real, famous, well-known places belonging strictly to ${cleanCity}, India for "${cleanCat || 'Popular Places'}".
 Do NOT include places from other cities or towns.
 No default/dummy/placeholder names, no duplicates.
-Return only famous tourist attractions, never streets, roads or localities.
 Return ONLY valid JSON array:
 [
   { "name": "Exact Place Name", "address": "Area/locality in ${cleanCity}", "category": "${cleanCat || 'Popular Places'}" }
@@ -155,13 +163,9 @@ Return ONLY valid JSON array:
     const res = await fetch('/api/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
     });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      console.error('Gemini Explore /api/generate failed:', res.status, errText);
-      return null;
-    }
+    if (!res.ok) return null;
     const data = await res.json();
-    const rawText = data?.text || (data?.raw?.candidates?.[0]?.content?.parts || []).map(p => p?.text || '').join('') || '';
+    const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const match = rawText.match(/\[[\s\S]*\]/);
     if (!match) return null;
     const parsed = JSON.parse(match[0]);
@@ -200,10 +204,6 @@ Return ONLY valid JSON array:
   }
 }
 
-async function fetchGroqExplorePlaces(city, categoryLabel = '') {
-  return fetchGeminiExplorePlaces(city, categoryLabel);
-}
-
 async function fetchGeoapifyPopularSpots(dest, limit = 18) {
   const cityCoords = await resolveAnyIndiaCityCoords(dest);
   if (!cityCoords) return [];
@@ -222,7 +222,7 @@ async function fetchGeoapifyPopularSpots(dest, limit = 18) {
     const seen = new Set(), spots = [];
     for (const f of features) {
       const p = f?.properties || {};
-      const name = String(p.name || '').trim();
+      const name = String(p.name || p.address_line1 || '').trim();
       const sLat = Number(p.lat ?? f?.geometry?.coordinates?.[1]);
       const sLon = Number(p.lon ?? f?.geometry?.coordinates?.[0]);
       if (!name || isNumberedPlaceholderName(name) || !isValidLatLon(sLat, sLon)) continue;
@@ -289,7 +289,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
         return {
           name: c.name,
           category: 'Malls',
-          time: 'Afternoon',
+          time: 'Evening',
           lat: Number((isValidLatLon(c.lat, c.lon) ? c.lat : baseCoords[0]).toFixed(5)),
           lon: Number((isValidLatLon(c.lat, c.lon) ? c.lon : baseCoords[1]).toFixed(5)),
           hasExactCoords: isValidLatLon(c.lat, c.lon),
@@ -303,7 +303,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
     return {
       name: label,
       category: 'Malls',
-      time: 'Afternoon',
+      time: 'Evening',
       lat: Number(baseCoords[0].toFixed(5)),
       lon: Number(baseCoords[1].toFixed(5)),
       hasExactCoords: false,
@@ -314,7 +314,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
   };
 
   const targetDays = requiredMalls === 1
-    ? [Math.floor(dayPlans.length / 2)]
+    ? [dayPlans.length - 1]
     : [Math.max(0, Math.min(dayPlans.length - 2, 1)), dayPlans.length - 1];
 
   for (const targetIdx of targetDays) {
@@ -325,7 +325,7 @@ function ensureMallRuleOnDayPlans(dayPlans, dest, geoSpots = []) {
     if (alreadyHas) continue;
     const mallStop = pickNextMall(targetIdx);
     if (!Array.isArray(dp.stops)) dp.stops = [];
-    if (dp.stops.length >= 3) dp.stops[1] = mallStop;
+    if (dp.stops.length >= 3) dp.stops[dp.stops.length - 1] = mallStop;
     else dp.stops.push(mallStop);
     seenMallDays.add(targetIdx);
     mallCount = seenMallDays.size;
@@ -383,14 +383,13 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
   const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
   const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
-  const minMalls = days >= 4 ? 2 : 1;
-
-  const prompt = `Plan a ${days}-day tourist itinerary inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
-Include ONLY the top popular places in and near ${dest} so all major popular locations are covered.
-Mix top attractions naturally across days (historical places, temples, parks, ${beachAllowed ? 'beaches, ' : ''}and shopping malls) without forcing a rigid route/circle order.
-Include at least ${minMalls} shopping mall(s) placed in the middle/afternoon of the trip (on different days if >= 4 days).
-No duplicate places across the trip, no dummy/placeholder/numbered names.
-Return only famous tourist attractions, never streets, roads or localities.
+  const mallRule = days >= 4
+    ? 'Include at least 2 famous shopping malls on DIFFERENT days.'
+    : 'Include at least 1 famous shopping mall.';
+  const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
+Pick ONLY real, famous, most visited places in and near ${dest}. Never invent or use placeholder names.
+No duplicate places across the entire trip.
+${mallRule}
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
 Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
@@ -406,13 +405,9 @@ Return ONLY valid JSON:
   const res = await fetch('/api/generate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
   });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.error('Gemini Itinerary /api/generate failed:', res.status, errText);
-    return null;
-  }
+  if (!res.ok) return null;
   const data = await res.json();
-  const rawText = data?.text || (data?.raw?.candidates?.[0]?.content?.parts || []).map(p => p?.text || '').join('') || '';
+  const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   let parsed = null;
   try { parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]); } catch (e) { return null; }
   if (!Array.isArray(parsed) || !parsed.length) return null;
@@ -437,10 +432,6 @@ Return ONLY valid JSON:
     dp.stops = orderStopsGeographically(uniqueStops);
   }
   return ensureMallRuleOnDayPlans(sanitized, dest, geoSpots);
-}
-
-async function fetchGroqItinerary(source, dest, days, pax, cats, startDateStr) {
-  return fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr);
 }
 
 async function buildGeoapifyItinerary(dest, days, startDateStr) {
@@ -905,7 +896,7 @@ function calculateSlabFarePerPerson(mode, distanceKm) {
   const m = String(mode || '').toLowerCase();
   if (m.includes('train')) return Math.max(120, Math.round((120 + Math.min(km, 250) * 0.9 + Math.max(0, km - 250) * 0.55) / 10) * 10);
   if (m.includes('bus')) return Math.max(150, Math.round((100 + Math.min(km, 200) * 1.35 + Math.max(0, km - 200) * 0.95) / 50) * 50);
-  if (m.includes('flight')) return Math.round((1600 + Math.min(km, 600) * 4.2 + Math.max(0, km - 600) * 2.4) / 100) * 100);
+  if (m.includes('flight')) return Math.round((1600 + Math.min(km, 600) * 4.2 + Math.max(0, km - 600) * 2.4) / 100) * 100;
   return calculateSlabFarePerPerson('train', km);
 }
 function peopleCount() { const v = safeValue('people', '2'); return v.includes('6+') ? 6 : (parseInt(v) || 2); }
@@ -995,15 +986,15 @@ function triggerGenerationBlur() {
 }
 
 Object.assign(window, {
-  hasGeminiKey, hasGroqKey, hasGeoKey, hasSupabaseConfig,
+  hasGeminiKey, hasGeoKey, hasSupabaseConfig,
   isCoastal, hasAmusement, hasMetroCity, hasAirportCity, hasRailwayStationCity,
   categoriesFor, filterAllowedCategories, haversineRawKm, isValidLatLon,
   normalizeCityKey, normalizeSpotKey, isNumberedPlaceholderName,
   lookupFallbackCoords, isCoordsReasonableForCity, orderStopsGeographically,
   isWrongCitySpot, lookupSpotExactCoords, resolveExactSpotCoordsAsync,
-  fetchGeminiExplorePlaces, fetchGroqExplorePlaces, fetchGeoapifyPopularSpots,
+  fetchGeminiExplorePlaces, fetchGeoapifyPopularSpots,
   getRequiredMallCount, ensureMallRuleOnDayPlans, sanitizeDayPlans,
-  fetchGeminiItinerary, fetchGroqItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
+  fetchGeminiItinerary, buildGeoapifyItinerary, fetchCitySuggestions,
   fetchMapboxSuggestions, fetchMapboxRouteCoords, fetchRoadDistanceKm,
   resolveAnyIndiaCityCoords, haversineKm, esc, money, indiaSearchText,
   safeValue, safeText, scrollToSection, toggleSpotFinder, toggleSpotFinderForDay,
@@ -1068,9 +1059,7 @@ function showToast(message, type = 'info') {
   const el = document.createElement('div');
   el.className = `damtour-toast damtour-toast-${type}`;
   el.textContent = text;
-  el.style.cssText = 'background:#1e3a34;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;transform:translateY(8px)';
-  el.style.transition = 'all .2s ease';
-  el.style.pointerEvents = 'auto';
+  el.style.cssText = 'background:#1e3a34;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;transform:translateY(8px);transition:all .2s ease;pointer-events:auto;';
   if (type === 'error') el.style.background = '#7f1d1d';
   host.appendChild(el);
   requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; });
@@ -1547,38 +1536,30 @@ function addMapMarkers(key, places) {
 function cleanGeoapifyPlaceName(props, fallbackCity = '') {
   const rawName = String(props?.name || '').trim();
   if (rawName && !isNumberedPlaceholderName(rawName)) return rawName;
-  return '';
+  const line1 = String(props?.address_line1 || '').trim();
+  if (line1 && !isNumberedPlaceholderName(line1)) return line1;
+  const formattedFirst = String(props?.formatted || '').split(',')[0].trim();
+  if (formattedFirst && !isNumberedPlaceholderName(formattedFirst)) return formattedFirst;
+  return fallbackCity ? `${fallbackCity}` : '';
 }
 
 async function searchPlacesAround(query, categories, limit = 20) {
   const cityLabel = String(safeValue('to') || query || '').trim();
   const loc = await geocode(indiaSearchText(query, cityLabel));
   const lat = Number(loc.lat), lon = Number(loc.lon);
-  const seen = new Set();
-  const mapFeatures = (features = []) => features
-    .map(f => ({
-      name: cleanGeoapifyPlaceName(f.properties, cityLabel),
-      lat: Number(f.properties?.lat ?? f?.geometry?.coordinates?.[1]),
-      lon: Number(f.properties?.lon ?? f?.geometry?.coordinates?.[0]),
-      address: f.properties?.formatted || ''
-    }))
-    .filter(p => {
-      if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false;
-      const k = normalizeSpotKey(p.name, cityLabel);
-      if (!k || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-
   if (!hasGeoKey()) {
     const res = await fetch(`${GEOAPIFY_PLACES_PROXY_ENDPOINT}?city=${encodeURIComponent(cityLabel)}&lat=${lat}&lon=${lon}&categories=${encodeURIComponent(categories)}&limit=${Math.min(limit, 20)}`);
     if (!res.ok) return { center: [lat, lon], places: [], location: loc };
-    const data = await res.json();
-    return { center: [lat, lon], places: mapFeatures(data.features || []), location: loc };
+    const data = await res.json(), seen = new Set();
+    const places = (data.features || []).map(f => ({ name: cleanGeoapifyPlaceName(f.properties, cityLabel), lat: Number(f.properties?.lat), lon: Number(f.properties?.lon), address: f.properties?.formatted || '' }))
+      .filter(p => { if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false; const k = normalizeSpotKey(p.name, cityLabel); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+    return { center: [lat, lon], places, location: loc };
   }
   const url = 'https://api.geoapify.com/v2/places?categories=' + encodeURIComponent(categories) + '&filter=circle:' + lon + ',' + lat + ',10000&bias=proximity:' + lon + ',' + lat + '&limit=' + Math.min(limit, 20) + '&apiKey=' + encodeURIComponent(GEOAPIFY_API_KEY);
-  const data = await geoRequest(url);
-  return { center: [lat, lon], places: mapFeatures(data.features || []), location: loc };
+  const data = await geoRequest(url), seen = new Set();
+  const places = (data.features || []).map(f => ({ name: cleanGeoapifyPlaceName(f.properties, cityLabel), lat: Number(f.properties?.lat), lon: Number(f.properties?.lon), address: f.properties?.formatted || '' }))
+    .filter(p => { if (!p.name || isNumberedPlaceholderName(p.name) || !isValidLatLon(p.lat, p.lon)) return false; const k = normalizeSpotKey(p.name, cityLabel); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  return { center: [lat, lon], places, location: loc };
 }
 
 function replaceSelectedHotel(hotelName) {
@@ -1628,10 +1609,7 @@ async function searchTripAttractions() {
   const city = safeValue('to').trim();
   if (!city) return;
   try {
-    const cat = safeValue('tripExploreCategory');
-    let r = null;
-    if (hasGeminiKey()) r = await fetchGeminiExplorePlaces(city, cat);
-    if (!r || !r.places?.length) r = await searchPlacesAround(city, cat, 20);
+    const r = await searchPlacesAround(city, safeValue('tripExploreCategory'), 20);
     geoState.places.trip = r.places;
     if ($('tripExploreMap')) $('tripExploreMap').classList.remove('hidden');
     const map = ensureMap('trip', 'tripExploreMap', r.center, 14);
@@ -1689,12 +1667,8 @@ function addGeneralExplorePlace(index, button) {
   try {
     const raw = sessionStorage.getItem('damtour_pending_spots');
     const list = raw ? JSON.parse(raw) : [];
-    const city = safeValue('to').trim() || safeValue('exploreCity').trim();
-    const key = normalizeSpotKey(place.name, city);
-    if (!list.some(item => normalizeSpotKey(item?.name, city) === key)) {
-      list.push(place);
-      sessionStorage.setItem('damtour_pending_spots', JSON.stringify(list));
-    }
+    list.push(place);
+    sessionStorage.setItem('damtour_pending_spots', JSON.stringify(list));
   } catch (e) {}
   if (button) { button.textContent = 'Added'; button.disabled = true; }
   showToast(`Queued ${shortPlaceLabel(place.name, 'Place')} for Trip Planner.`);
@@ -1985,17 +1959,9 @@ function consumePendingPlannerTransfers() {
       sessionStorage.removeItem('damtour_pending_spots');
       if (Array.isArray(spots) && spots.length) {
         itineraryGenerated = true; syncGeneratedSectionsVisibility(); delete $('dayExplore')?.dataset.renderedDays; renderDayExplore();
-        const city = safeValue('to').trim();
-        let addedCount = 0;
-        spots.forEach(sp => {
-          if (isDuplicateItinerarySpot(sp?.name, city)) return;
-          appendSavedPlace(1, sp, 'Morning');
-          addedCount++;
-        });
-        if (addedCount > 0) {
-          renderAIDayTabsAndMap();
-          updateLiveSummary();
-        }
+        spots.forEach(sp => appendSavedPlace(1, sp, 'Morning'));
+        renderAIDayTabsAndMap();
+        updateLiveSummary();
       }
     }
   } catch (e) {}
