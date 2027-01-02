@@ -1,252 +1,144 @@
-// api/generate.js (Vercel Serverless Function)
-// Connects Vercel env GEMINI_API_KEY to Gemini API and returns
-// both { itinerary: { days: [...] }, text: JSON_STRING } for compatibility.
-
-const ALLOWED_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.0-flash"
-];
-
-function setCorsHeaders(res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-}
-
-function extractFirstJsonObject(raw) {
-  const cleaned = String(raw || "")
-    .replace(/```json\s*/gi, "")
-    .replace(/```\s*/g, "")
-    .trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) return null;
-  try {
-    return JSON.parse(cleaned.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-}
-
-function extractFirstJsonArray(raw) {
-  const cleaned = String(raw || "")
-    .replace(/```json\s*/gi, "")
-    .replace(/```\s*/g, "")
-    .trim();
-  const start = cleaned.indexOf("[");
-  const end = cleaned.lastIndexOf("]");
-  if (start === -1 || end === -1 || end <= start) return null;
-  try {
-    const parsed = JSON.parse(cleaned.slice(start, end + 1));
-    return Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function buildExplorePrompt({ city, category, rawPrompt }) {
-  const cleanCity = String(city || "India").trim();
-  const cleanCategory = String(category || "Popular Places").trim();
-  const extraHint = String(rawPrompt || "").trim();
-
-  return [
-    `List 12 to 15 of the MOST FAMOUS, ICONIC, widely recognized ${cleanCategory} across the ENTIRE city of ${cleanCity}, India.`,
-    `CRITICAL GEOGRAPHY & QUALITY RULES:`,
-    `- Spread across DIFFERENT neighborhoods/zones of ${cleanCity} (do NOT cluster all results in one single ward, suburb, or PIN code).`,
-    `- Prioritize major tourist landmarks, famous temples, renowned beaches, historic forts, and top-rated attractions.`,
-    `- EXCLUDE tiny local street shrines, random municipal/colony parks, small shops, jewellers, or residential road/PIN entries unless globally famous.`,
-    extraHint ? `Additional user preference: ${extraHint}` : "",
-    `Return ONLY valid JSON array (no markdown, no explanation) of objects with keys: "name", "category", "address", "area".`
-  ].filter(Boolean).join("\n");
-}
-
-function buildItineraryPrompt({ prompt, city, days, style }) {
-  const cleanCity = String(city || "India").trim();
-  const dayCount = Math.max(1, Math.min(14, Number(days) || 3));
-  const cleanStyle = String(style || "Balanced").trim();
-  const userNotes = String(prompt || "").trim();
-
-  return [
-    `Plan a ${dayCount}-day sightseeing trip in ${cleanCity}, India.`,
-    `Style/categories: ${cleanStyle}.`,
-    userNotes ? `Extra preferences (still obey all rules below): ${userNotes}` : "",
-    `Return STRICT JSON only (no markdown, no explanation) in this exact shape:`,
-    `{`,
-    `  "days": [`,
-    `    {`,
-    `      "day": 1,`,
-    `      "spots": [`,
-    `        {`,
-    `          "name": "Exact Famous Landmark Name in ${cleanCity}",`,
-    `          "category": "Temples | Historical Places | Nature & Waterfalls | Parks | Malls | Beaches",`,
-    `          "timeSlot": "Morning",`,
-    `          "entryPerPerson": 100,`,
-    `          "foodPerPerson": 150,`,
-    `          "localTravelTotal": 100,`,
-    `          "address": "Distinct Area/Neighborhood in ${cleanCity}"`,
-    `        }`,
-    `      ]`,
-    `    }`,
-    `  ]`,
-    `}`,
-    `STRICT RULES:`,
-    `1. Every day from 1 to ${dayCount} MUST have EXACTLY 3 distinct, famous, real tourist landmarks in ${cleanCity}.`,
-    `2. Spread spots across DIFFERENT parts of ${cleanCity} across the trip; NEVER group all 3 spots of a day in one tiny ward/PIN code.`,
-    `3. Do NOT pick local shopping malls, jewellers, supermarkets, road names, postal codes, or obscure colony parks unless explicitly requested.`,
-    `4. No duplicate spots across days. No numbered/dummy names.`
-  ].filter(Boolean).join("\n");
-}
-
-function isLowSignalPlace(name) {
-  const n = String(name || "").toLowerCase();
-  return (
-    /\b(jewel|jewellers|jewellery|shopping mall|kirana|supermarket|pincode|pin\s*code|\b\d{6}\b)\b/.test(n)
-  );
-}
-
-function normalizeDaysArray(rawDays, city, dayCount) {
-  const slots = ["Morning", "Afternoon", "Evening"];
-  const used = new Set();
-
-  return Array.from({ length: dayCount }, (_, idx) => {
-    const dayNum = idx + 1;
-    const srcDay = Array.isArray(rawDays)
-      ? rawDays.find((d) => Number(d?.day) === dayNum) || rawDays[idx] || {}
-      : {};
-    const rawSpots = Array.isArray(srcDay?.spots)
-      ? srcDay.spots
-      : Array.isArray(srcDay?.stops)
-      ? srcDay.stops
-      : [];
-
-    const spots = [];
-    for (const sp of rawSpots) {
-      const name = String(sp?.name || "").trim();
-      const key = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      if (!name || !key || used.has(key) || isLowSignalPlace(name)) continue;
-      used.add(key);
-      const sIdx = spots.length;
-      spots.push({
-        name,
-        category: String(sp?.category || "Historical Places").trim(),
-        timeSlot: String(sp?.timeSlot || sp?.time || slots[sIdx] || "Evening").trim(),
-        entryPerPerson: Number(sp?.entryPerPerson) || 120,
-        foodPerPerson: Number(sp?.foodPerPerson) || (sIdx === 1 ? 180 : 140),
-        localTravelTotal: Number(sp?.localTravelTotal) || (sIdx === 0 ? 0 : 100),
-        address: String(sp?.address || city).trim()
-      });
-      if (spots.length === 3) break;
-    }
-
-    return { day: dayNum, spots };
-  });
-}
-
 export default async function handler(req, res) {
-  setCorsHeaders(res);
-
-  if (req.method === "OPTIONS") {
-    return res.status(200).end();
-  }
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed. Use POST." });
+    return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({
-      error: "Missing GEMINI_API_KEY in Vercel environment variables."
-    });
+    return res.status(500).json({ error: "Missing GEMINI_API_KEY on Vercel" });
   }
 
   try {
-    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-    const city = String(body.city || "").trim();
-    const days = Math.max(1, Math.min(14, Number(body.days) || 3));
-    const isExploreOnly =
-      !body.days &&
-      (/Return ONLY valid JSON array/i.test(String(body.prompt || "")) ||
-        body.mode === "explore" ||
-        Boolean(body.category));
-
-    const finalPrompt = isExploreOnly
-      ? buildExplorePrompt({
-          city,
-          category: body.category || body.style,
-          rawPrompt: body.prompt
-        })
-      : buildItineraryPrompt({
-          prompt: body.prompt,
-          city,
-          days,
-          style: body.style
-        });
-
-    let rawText = "";
-    let lastError = null;
-
-    for (const model of ALLOWED_MODELS) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const geminiRes = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: finalPrompt }] }],
-          generationConfig: {
-            temperature: 0.7,
-            responseMimeType: "application/json"
-          }
-        })
-      });
-
-      const data = await geminiRes.json().catch(() => ({}));
-      if (!geminiRes.ok) {
-        lastError = data?.error?.message || `Gemini API HTTP ${geminiRes.status}`;
-        continue;
-      }
-
-      rawText =
-        data?.candidates?.[0]?.content?.parts
-          ?.map((p) => p?.text || "")
-          .join("")
-          .trim() || "";
-
-      if (rawText) break;
+    const { prompt, city, days, style, budget } = req.body || {};
+    if (!prompt || typeof prompt !== "string") {
+      return res.status(400).json({ error: "Prompt is required" });
     }
 
-    if (!rawText) {
+    const dayCount = Math.min(Math.max(Number(days) || 3, 1), 14);
+    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+    const systemInstruction = `
+You are an itinerary planner for Indian and global travel apps.
+Follow these rules strictly:
+1. Never produce a temple-only or single-category itinerary. Balance every day across diverse categories: famous landmarks, shopping malls or markets, beaches/promenades/waterfronts (when coastal), parks/gardens/viewpoints, museums/heritage, and food/cafes.
+2. Geographic spread is mandatory: do NOT cluster all spots in one neighborhood or road. Distribute spots across distinct zones/areas of the target city across different days (for example, in Bengaluru, mix Central/MG Road, South/Lalbagh-JP Nagar, East/Indiranagar-Whitefield, West/Malleshwaram-Rajajinagar, North/Hebbal-Yelahanka).
+3. Prioritize well-known, recognizable tourist attractions and real venues over obscure side streets, road-name-only entries, numbered stops, or dummy/placeholder names.
+4. Keep place names clean, specific, and geocoder-friendly (such as Geoapify) so coordinates can be resolved accurately.
+5. When asked for a multi-day itinerary, return ALL ${dayCount} requested days (day 1 through ${dayCount}) with distinct, non-duplicate real places across the entire trip.
+6. Output ONLY valid JSON matching the requested schema.
+`.trim();
+
+    const contextLines = [
+      city ? `Target City: ${city}` : null,
+      `Duration: ${dayCount} days`,
+      style ? `Travel Style: ${style}` : null,
+      budget ? `Budget: ${budget}` : null,
+      prompt.trim(),
+    ].filter(Boolean);
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        system_instruction: {
+          parts: [{ text: systemInstruction }],
+        },
+        contents: [
+          {
+            parts: [{ text: contextLines.join("\n") }],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.55,
+          maxOutputTokens: 4096,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            required: ["city", "days"],
+            properties: {
+              city: { type: "STRING" },
+              days: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  required: ["day", "spots"],
+                  properties: {
+                    day: { type: "INTEGER" },
+                    title: { type: "STRING" },
+                    zone: { type: "STRING" },
+                    spots: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        required: ["name", "category"],
+                        properties: {
+                          name: { type: "STRING" },
+                          area: { type: "STRING" },
+                          category: { type: "STRING" },
+                          timeSlot: { type: "STRING" },
+                          entryPerPerson: { type: "INTEGER" },
+                          foodPerPerson: { type: "INTEGER" },
+                          localTravelTotal: { type: "INTEGER" },
+                          notes: { type: "STRING" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({ error: data });
+    }
+
+    const rawText =
+      data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p?.text || "")
+        .join("")
+        .trim() || "";
+
+    let itinerary = null;
+    try {
+      const cleaned = rawText
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```[\s\r\n]*$/i, "")
+        .trim();
+      itinerary = JSON.parse(cleaned);
+    } catch {
       return res.status(502).json({
-        error: lastError || "Empty response from Gemini API."
+        error: "Invalid JSON returned by Gemini",
+        text: rawText,
       });
     }
 
-    if (isExploreOnly) {
-      const arr = (extractFirstJsonArray(rawText) || []).filter(
-        (item) => item?.name && !isLowSignalPlace(item.name)
-      );
-      return res.status(200).json({
-        places: arr,
-        text: JSON.stringify(arr)
+    const hasSpots =
+      Array.isArray(itinerary?.days) &&
+      itinerary.days.some((d) => Array.isArray(d?.spots) && d.spots.length > 0);
+
+    if (!hasSpots) {
+      return res.status(502).json({
+        error: "Itinerary had no spots",
+        itinerary,
+        text: rawText,
       });
     }
-
-    const obj = extractFirstJsonObject(rawText);
-    const arrFallback = !obj ? extractFirstJsonArray(rawText) : null;
-    const rawDays = Array.isArray(obj?.days)
-      ? obj.days
-      : Array.isArray(obj?.itinerary?.days)
-      ? obj.itinerary.days
-      : arrFallback || [];
-
-    const normalizedDays = normalizeDaysArray(rawDays, city, days);
 
     return res.status(200).json({
-      itinerary: { days: normalizedDays },
-      text: JSON.stringify(normalizedDays)
+      itinerary,
+      text: JSON.stringify(itinerary),
     });
   } catch (err) {
-    return res.status(500).json({
-      error: err?.message || "Unexpected server error in /api/generate."
-    });
+    return res.status(500).json({ error: err.message || "Server error" });
   }
 }
