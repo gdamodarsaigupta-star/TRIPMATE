@@ -70,9 +70,11 @@ function normalizeSpotKey(name, dest = '') {
 }
 function isNumberedPlaceholderName(name) {
   const s = String(name || '').trim();
-  return !s
-    || /^\s*\d+(\.\d+)?(\s|$)/.test(s)
-    || /\b(stop|spot|place|temple|mall|day|part|option|version|dummy|sample|fallback)\s*[v]?\s*\d*(\.\d+)?\b/i.test(s);
+  if (!s) return true;
+  if (/^\d/.test(s)) return true;
+  if (/^(stop|spot|place|temple|mall|day|part|option|version|item)\s*[-:#]?\s*\d+$/i.test(s)) return true;
+  if (/\b(dummy|fallback|placeholder)\b/i.test(s)) return true;
+  return false;
 }
 
 const CITY_COORDS_CACHE = {};
@@ -163,7 +165,10 @@ Return ONLY valid JSON array:
     const res = await fetch('/api/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      showToast('Gemini failed: ' + res.status, 'error');
+      return null;
+    }
     const data = await res.json();
     const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const match = rawText.match(/\[[\s\S]*\]/);
@@ -222,7 +227,7 @@ async function fetchGeoapifyPopularSpots(dest, limit = 18) {
     const seen = new Set(), spots = [];
     for (const f of features) {
       const p = f?.properties || {};
-      const name = String(p.name || p.address_line1 || '').trim();
+      const name = String(p.name || '').trim();
       const sLat = Number(p.lat ?? f?.geometry?.coordinates?.[1]);
       const sLon = Number(p.lon ?? f?.geometry?.coordinates?.[0]);
       if (!name || isNumberedPlaceholderName(name) || !isValidLatLon(sLat, sLon)) continue;
@@ -389,6 +394,7 @@ async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr)
   const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
 Pick ONLY real, famous, most visited places in and near ${dest}. Never invent or use placeholder names.
 No duplicate places across the entire trip.
+Each day MUST have exactly 3 stops. Cover the most iconic must-visit attractions first, even if they are far apart. Never list streets, colonies or small unknown places.
 ${mallRule}
 Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
 Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
@@ -405,7 +411,10 @@ Return ONLY valid JSON:
   const res = await fetch('/api/generate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    showToast('Gemini failed: ' + res.status, 'error');
+    return null;
+  }
   const data = await res.json();
   const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   let parsed = null;
