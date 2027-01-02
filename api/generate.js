@@ -44,14 +44,32 @@ function extractFirstJsonArray(raw) {
   }
 }
 
+function buildExplorePrompt({ city, category, rawPrompt }) {
+  const cleanCity = String(city || "India").trim();
+  const cleanCategory = String(category || "Popular Places").trim();
+  const extraHint = String(rawPrompt || "").trim();
+
+  return [
+    `List 12 to 15 of the MOST FAMOUS, ICONIC, widely recognized ${cleanCategory} across the ENTIRE city of ${cleanCity}, India.`,
+    `CRITICAL GEOGRAPHY & QUALITY RULES:`,
+    `- Spread across DIFFERENT neighborhoods/zones of ${cleanCity} (do NOT cluster all results in one single ward, suburb, or PIN code).`,
+    `- Prioritize major tourist landmarks, famous temples, renowned beaches, historic forts, and top-rated attractions.`,
+    `- EXCLUDE tiny local street shrines, random municipal/colony parks, small shops, jewellers, or residential road/PIN entries unless globally famous.`,
+    extraHint ? `Additional user preference: ${extraHint}` : "",
+    `Return ONLY valid JSON array (no markdown, no explanation) of objects with keys: "name", "category", "address", "area".`
+  ].filter(Boolean).join("\n");
+}
+
 function buildItineraryPrompt({ prompt, city, days, style }) {
   const cleanCity = String(city || "India").trim();
   const dayCount = Math.max(1, Math.min(14, Number(days) || 3));
   const cleanStyle = String(style || "Balanced").trim();
+  const userNotes = String(prompt || "").trim();
 
   return [
-    prompt ? String(prompt).trim() : `Plan a ${dayCount}-day trip in ${cleanCity}, India.`,
+    `Plan a ${dayCount}-day sightseeing trip in ${cleanCity}, India.`,
     `Style/categories: ${cleanStyle}.`,
+    userNotes ? `Extra preferences (still obey all rules below): ${userNotes}` : "",
     `Return STRICT JSON only (no markdown, no explanation) in this exact shape:`,
     `{`,
     `  "days": [`,
@@ -59,20 +77,31 @@ function buildItineraryPrompt({ prompt, city, days, style }) {
     `      "day": 1,`,
     `      "spots": [`,
     `        {`,
-    `          "name": "Exact Famous Place Name in ${cleanCity}",`,
+    `          "name": "Exact Famous Landmark Name in ${cleanCity}",`,
     `          "category": "Temples | Historical Places | Nature & Waterfalls | Parks | Malls | Beaches",`,
     `          "timeSlot": "Morning",`,
     `          "entryPerPerson": 100,`,
     `          "foodPerPerson": 150,`,
-    `          "localTravelTotal": 100`,
-    `          "address": "Area in ${cleanCity}"`,
+    `          "localTravelTotal": 100,`,
+    `          "address": "Distinct Area/Neighborhood in ${cleanCity}"`,
     `        }`,
     `      ]`,
     `    }`,
     `  ]`,
     `}`,
-    `Rules: Every day from 1 to ${dayCount} MUST have EXACTLY 3 distinct, famous, real tourist spots in ${cleanCity}. No duplicate spots across days. No numbered/dummy names.`
-  ].join("\n");
+    `STRICT RULES:`,
+    `1. Every day from 1 to ${dayCount} MUST have EXACTLY 3 distinct, famous, real tourist landmarks in ${cleanCity}.`,
+    `2. Spread spots across DIFFERENT parts of ${cleanCity} across the trip; NEVER group all 3 spots of a day in one tiny ward/PIN code.`,
+    `3. Do NOT pick local shopping malls, jewellers, supermarkets, road names, postal codes, or obscure colony parks unless explicitly requested.`,
+    `4. No duplicate spots across days. No numbered/dummy names.`
+  ].filter(Boolean).join("\n");
+}
+
+function isLowSignalPlace(name) {
+  const n = String(name || "").toLowerCase();
+  return (
+    /\b(jewel|jewellers|jewellery|shopping mall|kirana|supermarket|pincode|pin\s*code|\b\d{6}\b)\b/.test(n)
+  );
 }
 
 function normalizeDaysArray(rawDays, city, dayCount) {
@@ -94,7 +123,7 @@ function normalizeDaysArray(rawDays, city, dayCount) {
     for (const sp of rawSpots) {
       const name = String(sp?.name || "").trim();
       const key = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      if (!name || !key || used.has(key)) continue;
+      if (!name || !key || used.has(key) || isLowSignalPlace(name)) continue;
       used.add(key);
       const sIdx = spots.length;
       spots.push({
@@ -134,10 +163,18 @@ export default async function handler(req, res) {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const city = String(body.city || "").trim();
     const days = Math.max(1, Math.min(14, Number(body.days) || 3));
-    const isExploreOnly = !body.days && /Return ONLY valid JSON array/i.test(String(body.prompt || ""));
+    const isExploreOnly =
+      !body.days &&
+      (/Return ONLY valid JSON array/i.test(String(body.prompt || "")) ||
+        body.mode === "explore" ||
+        Boolean(body.category));
 
     const finalPrompt = isExploreOnly
-      ? String(body.prompt).trim()
+      ? buildExplorePrompt({
+          city,
+          category: body.category || body.style,
+          rawPrompt: body.prompt
+        })
       : buildItineraryPrompt({
           prompt: body.prompt,
           city,
@@ -156,7 +193,7 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: finalPrompt }] }],
           generationConfig: {
-            temperature: 0.4,
+            temperature: 0.7,
             responseMimeType: "application/json"
           }
         })
@@ -184,7 +221,9 @@ export default async function handler(req, res) {
     }
 
     if (isExploreOnly) {
-      const arr = extractFirstJsonArray(rawText) || [];
+      const arr = (extractFirstJsonArray(rawText) || []).filter(
+        (item) => item?.name && !isLowSignalPlace(item.name)
+      );
       return res.status(200).json({
         places: arr,
         text: JSON.stringify(arr)
