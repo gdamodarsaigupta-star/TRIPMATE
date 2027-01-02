@@ -70,9 +70,11 @@ function normalizeSpotKey(name, dest = '') {
 }
 function isNumberedPlaceholderName(name) {
   const s = String(name || '').trim();
-  return !s
-    || /^\s*\d+(\.\d+)?(\s|$)/.test(s)
-    || /\b(stop|spot|place|temple|mall|day|part|option|version|dummy|sample|fallback)\s*[v]?\s*\d*(\.\d+)?\b/i.test(s);
+  if (!s) return true;
+  if (/^\d+(\.\d+)?(\s|$)/.test(s)) return true;
+  if (/\b(stop|spot|place|temple|mall|day|part|option|version)\s*[v]?\s*\d+(\.\d+)?\b/i.test(s)) return true;
+  if (/\b(dummy|fallback|placeholder)\b/i.test(s)) return true;
+  return false;
 }
 
 function extractJsonArraySafe(rawText) {
