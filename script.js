@@ -69,10 +69,12 @@ function normalizeSpotKey(name, dest = '') {
   return s.replace(/[^a-z0-9]+/g, ' ').trim();
 }
 function isNumberedPlaceholderName(name) {
-  const s = String(name || '').trim();
+  const s = String(name ?? '').trim();
   if (!s) return true;
   if (/^\d/.test(s)) return true;
-  if (/^(stop|spot|place|temple|mall|day|part|option|version|item)\s*[-:#]?\s*\d+$/i.test(s)) return true;
+  if (/^(place|spot|stop|temple|mall|monument|attraction|location|day|part|option|version|item)\s*[-:#]?\s*\d+$/i.test(s)) {
+    return true;
+  }
   if (/\b(dummy|fallback|placeholder)\b/i.test(s)) return true;
   return false;
 }
@@ -384,21 +386,56 @@ function sanitizeDayPlans(rawPlans, dest, startDateStr, geoSpots = []) {
 }
 
 async function fetchGeminiItinerary(source, dest, days, pax, cats, startDateStr) {
+  const safeDays = Math.max(1, Number(days) || 1);
   const destCoords = await resolveAnyIndiaCityCoords(dest);
   if (destCoords) CITY_COORDS_CACHE[normalizeCityKey(dest)] = destCoords;
-  const metroAllowed = hasMetroCity(dest), beachAllowed = isCoastal(dest);
-  const railAllowed = hasRailwayStationCity(source) && hasRailwayStationCity(dest);
-  const mallRule = days >= 4
-    ? 'Include at least 2 famous shopping malls on DIFFERENT days.'
-    : 'Include at least 1 famous shopping mall.';
-  const prompt = `Act as an Indian traveller planning a realistic ${days}-day trip inside ${dest}, India for ${pax} travellers going from ${source} to ${dest}.
-Pick ONLY real, famous, most visited places in and near ${dest}. Never invent or use placeholder names.
-No duplicate places across the entire trip.
-Each day MUST have exactly 3 stops. Cover the most iconic must-visit attractions first, even if they are far apart. Never list streets, colonies or small unknown places.
-${mallRule}
-Beach stops allowed: ${beachAllowed ? 'yes' : 'NO'}.
-Metro local transit allowed: ${metroAllowed ? 'yes' : 'NO'}.
-Direct rail transit assumed available: ${railAllowed ? 'yes' : 'NO'}.
+
+  const [popularResult, historicalResult] = await Promise.all([
+    fetchGeminiExplorePlaces(dest, 'Popular Places').catch(() => null),
+    fetchGeminiExplorePlaces(dest, 'Historical Places').catch(() => null),
+  ]);
+
+  const poolMap = new Map();
+  const poolByExactName = new Map();
+  for (const item of [...(popularResult?.places || []), ...(historicalResult?.places || [])]) {
+    const rawName = String(item?.name || '').trim();
+    if (!rawName || isNumberedPlaceholderName(rawName)) continue;
+    const key = normalizeSpotKey(rawName, dest);
+    if (!key || poolMap.has(key)) continue;
+
+    const lat = Number(item?.lat);
+    const lon = Number(item?.lon);
+    const hasCoords = isValidLatLon(lat, lon);
+    const entry = {
+      name: rawName,
+      category: String(item?.category || 'Popular Places').trim(),
+      lat: hasCoords ? Number(lat.toFixed(5)) : destCoords?.[0] ?? null,
+      lon: hasCoords ? Number(lon.toFixed(5)) : destCoords?.[1] ?? null,
+      hasExactCoords: hasCoords,
+    };
+    poolMap.set(key, entry);
+    poolByExactName.set(rawName.toLowerCase(), entry);
+
+    if (hasCoords) {
+      const cacheKey = `${rawName.toLowerCase()}|${normalizeCityKey(dest)}`;
+      spotGeocodeCache[cacheKey] = [entry.lat, entry.lon];
+    }
+  }
+
+  const pool = Array.from(poolMap.values());
+  const poolNames = pool.map(p => p.name);
+  const requiredCount = safeDays * 3;
+  const fallbackNote = poolNames.length < requiredCount
+    ? ` The list has fewer than ${requiredCount} places, so you may also include other very famous places if needed.`
+    : '';
+
+  const mallRule = safeDays >= 4
+    ? 'at least 1 shopping mall (2 on different days if 4+ days)'
+    : 'at least 1 shopping mall';
+
+  const prompt = `Create a ${safeDays}-day itinerary for ${dest}, India (${pax} travellers, from ${source}).
+Allowed place pool: ${JSON.stringify(poolNames)}
+Choose stops only from this list, most iconic first. Exactly 3 stops per day, group nearby places on the same day, no duplicates, ${mallRule}. Use the names exactly as written.${fallbackNote}
 Return ONLY valid JSON:
 [
   {
@@ -408,39 +445,76 @@ Return ONLY valid JSON:
     ]
   }
 ]`;
+
   const res = await fetch('/api/generate', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt })
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt })
   });
   if (!res.ok) {
     showToast('Gemini failed: ' + res.status, 'error');
     return null;
   }
+
   const data = await res.json();
   const rawText = data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   let parsed = null;
-  try { parsed = JSON.parse(rawText.match(/\[[\s\S]*\]/)[0]); } catch (e) { return null; }
+  try {
+    const match = rawText.match(/\[[\s\S]*\]/);
+    parsed = match ? JSON.parse(match[0]) : null;
+  } catch (e) {
+    return null;
+  }
   if (!Array.isArray(parsed) || !parsed.length) return null;
 
-  const geoSpots = await fetchGeoapifyPopularSpots(dest, Math.max(14, days * 4));
-  const sanitized = sanitizeDayPlans(parsed, dest, startDateStr, geoSpots);
+  const baseCoords = destCoords || lookupFallbackCoords(dest) || [20.5937, 78.9629];
+  const slots = ['Morning', 'Afternoon', 'Evening'];
   const seenKeys = new Set();
-  for (const dp of sanitized) {
-    const uniqueStops = [];
-    for (const st of dp.stops) {
-      const k = normalizeSpotKey(st.name, dest);
-      if (!k || seenKeys.has(k)) continue;
-      seenKeys.add(k);
-      uniqueStops.push(st);
+  const dayPlans = [];
+
+  for (let dIdx = 0; dIdx < parsed.length; dIdx++) {
+    const dp = parsed[dIdx] || {};
+    const dayNum = dp.day || (dIdx + 1);
+    const stops = [];
+
+    for (const st of (Array.isArray(dp.stops) ? dp.stops : []).slice(0, 3)) {
+      const rawName = String(st?.name || '').trim();
+      if (!rawName || isNumberedPlaceholderName(rawName)) continue;
+
+      const key = normalizeSpotKey(rawName, dest);
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+
+      const pooled = poolMap.get(key) || poolByExactName.get(rawName.toLowerCase()) || null;
+      const resolvedName = pooled ? pooled.name : rawName;
+      const cat = String(st?.category || pooled?.category || 'Historical Places').trim();
+      const meta = categoryData[cat] || { cost: 150 };
+
+      const poolLat = Number(pooled?.lat);
+      const poolLon = Number(pooled?.lon);
+      const hasPoolCoords = isValidLatLon(poolLat, poolLon);
+
+      stops.push({
+        name: resolvedName,
+        category: cat,
+        time: st?.time || slots[stops.length] || 'Morning',
+        lat: Number((hasPoolCoords ? poolLat : baseCoords[0]).toFixed(5)),
+        lon: Number((hasPoolCoords ? poolLon : baseCoords[1]).toFixed(5)),
+        hasExactCoords: Boolean(pooled?.hasExactCoords && hasPoolCoords),
+        entryPerPerson: Number(st?.entryPerPerson) || meta.cost,
+        foodPerPerson: Number(st?.foodPerPerson) || (stops.length === 1 ? 180 : 120),
+        localTravelTotal: Number(st?.localTravelTotal) || (stops.length === 0 ? 0 : 100)
+      });
     }
-    await Promise.all(uniqueStops.map(async st => {
-      if (!st.hasExactCoords) {
-        const resolved = await resolveExactSpotCoordsAsync(st.name, dest).catch(() => null);
-        if (resolved) { st.lat = Number(resolved[0].toFixed(5)); st.lon = Number(resolved[1].toFixed(5)); st.hasExactCoords = true; }
-      }
-    }));
-    dp.stops = orderStopsGeographically(uniqueStops);
+
+    dayPlans.push({
+      day: dayNum,
+      dateLabel: formatDayDate(startDateStr, dayNum),
+      stops: orderStopsGeographically(stops)
+    });
   }
-  return ensureMallRuleOnDayPlans(sanitized, dest, geoSpots);
+
+  return dayPlans.some(dp => dp.stops.length) ? dayPlans : null;
 }
 
 async function buildGeoapifyItinerary(dest, days, startDateStr) {
@@ -766,8 +840,6 @@ async function generateAITripPlan(silent = false) {
   if (!dayPlans || !dayPlans.some(dp => dp.stops.length)) {
     dayPlans = await buildGeoapifyItinerary(dest, days, startDate);
   }
-  const geoSpotsForMalls = await fetchGeoapifyPopularSpots(dest, Math.max(12, days * 4)).catch(() => []);
-  dayPlans = ensureMallRuleOnDayPlans(dayPlans, dest, geoSpotsForMalls);
 
   const [c1, c2] = await Promise.all([resolveAnyIndiaCityCoords(source), resolveAnyIndiaCityCoords(dest)]);
   const roadKm = await fetchRoadDistanceKm(c1, c2);
